@@ -298,6 +298,27 @@ function KockaEngine() {
   });
   const BASE_TOYS = deep(['mouse', 'feather', 'ball', 'laser']);
   const ROOMS = deep(['living', 'kitchen', 'hall', 'garden']);
+  // Clothes are bought once; slots can be combined independently.
+  const CLOTHES = deep({
+    snowCoat: { slot: 'body', color: '#edfaff', accent: '#a2d8f1' },
+    christmasCoat: { slot: 'body', color: '#da2440', accent: '#fff2db' },
+    grassCoat: { slot: 'body', color: '#53bf4d', accent: '#f5dc45' },
+    flowerCoat: { slot: 'body', color: '#ff8db8', accent: '#fff7b2' },
+    autumnCoat: { slot: 'body', color: '#d77b22', accent: '#f6d54d' },
+    starCoat: { slot: 'body', color: '#6343ba', accent: '#ffe071' },
+    rainbowCoat: { slot: 'body', color: '#fa567e', accent: '#5be1d2' },
+    oceanCoat: { slot: 'body', color: '#36a9d8', accent: '#e5ffff' },
+    santaHat: { slot: 'hat', color: '#d92b3f', accent: '#ffffff' },
+    snowHat: { slot: 'hat', color: '#eafaff', accent: '#86c9ee' },
+    flowerHat: { slot: 'hat', color: '#f483b1', accent: '#ffeb73' },
+    grassHat: { slot: 'hat', color: '#53b944', accent: '#fff58b' },
+    starHat: { slot: 'hat', color: '#674ac0', accent: '#ffdf6e' },
+    redMittens: { slot: 'mittens', color: '#e63d54', accent: '#fff7e2' },
+    snowMittens: { slot: 'mittens', color: '#f4fcff', accent: '#9ed5f0' },
+    grassMittens: { slot: 'mittens', color: '#70ce54', accent: '#ffed91' },
+    pinkMittens: { slot: 'mittens', color: '#f778b1', accent: '#fff4bd' },
+    violetMittens: { slot: 'mittens', color: '#8560d0', accent: '#ffe47d' },
+  });
   // the shop (Obchůdek); bond = the bond level (0–4) from which it is offered; room: where furniture goes (fixed: only there;
   // install: put there at once when bought, the player never places it)
   const SHOP = deep([
@@ -324,6 +345,7 @@ function KockaEngine() {
     { id: 'seedsStrawberry', kind: 'seed', price: 20, bond: 0, room: null, stock: 'seed_strawberry', n: 3 },
     { id: 'seedsTomato', kind: 'seed', price: 24, bond: 1, room: null, stock: 'seed_tomato', n: 3 },
     { id: 'seedsCatnip', kind: 'seed', price: 18, bond: 1, room: null, stock: 'seed_catnip', n: 3 },
+    ...Object.keys(CLOTHES).map(id => ({ id, kind: 'clothes', price: CLOTHES[id].slot === 'body' ? 18 : 10, bond: 0, room: null })),
   ]);
   const SHOP_BY = {}; for (const it of SHOP) SHOP_BY[it.id] = it;
   const STOCK_KEYS = ['pouch', 'chicken', 'tuna', 'stick'].concat(Object.keys(CROPS).map(c => 'seed_' + c));
@@ -370,7 +392,7 @@ function KockaEngine() {
   const ACTIONS = deep(['feed', 'water', 'stroke', 'scratch', 'pickUp', 'putDown', 'play', 'brush', 'cleanLitter', 'letOut', 'letIn', 'treat', 'vetCure', 'pill', 'call', 'vacuum', 'lapOn', 'lapOff',
     'goGarden', 'goHouse', 'fetchDown', 'sow', 'waterBeds', 'harvest', 'catnip', 'buy', 'place', 'sell', 'train', 'showTrick',
     'feedVisitor', 'strokeVisitor', 'photo', 'deletePhoto', 'treatVisitor', 'playVisitor', 'invite', 'nameKitten', 'pat', 'boop', 'splash', 'pester',
-    'seek', 'praise', 'leafJump', 'opened', 'kidTalk', 'kidFeather', 'kidPhoto']);
+    'seek', 'praise', 'leafJump', 'opened', 'kidTalk', 'kidFeather', 'kidPhoto', 'dress']);
   // hide and seek (SPEC §14.1): she hides by herself while the player watches, by day, now and then: a chance p per
   // 10-minute slot of the clock (keyed draws, salts 12–14), at most `max` a day, `gap` minutes apart; `len` ms hidden
   const HIDE = deep({
@@ -669,6 +691,7 @@ function KockaEngine() {
       traits: drawTraits(seed), cnt: {}, diary: { birthday: now }, day: freshDay(now), want: null, wantAt: {}, lap: null,
       yard: null, wet: 0, beds: Array(BEDS).fill(null), pantry: {}, postcards: [], presents: {},
       stock: {}, owned: { box: true }, furniture: { box: { room: 'living', x: BOX.gift.x, y: BOX.gift.y } }, gift: { box: 1 },
+      clothes: { body: null, hat: null, mittens: null }, clothesTry: {},
       records: {}, tricks: {}, earnDay: { key: dkey(now), n: 0 }, train: null,
       visitors: {}, visit: null, album: [], diaryCat: {}, guest: null, invDay: 0, jealous: null, jealousAt: 0,
       kits: [], litter: null, tease: freshTease(),
@@ -743,6 +766,16 @@ function KockaEngine() {
     for (const k of Object.keys(SK)) if (STOCK_KEYS.includes(k) && SK[k] >= 1) st.stock[k] = Math.floor(num(SK[k], 0, 0, CMAX));
     const OW = obj(st.owned); st.owned = {};
     for (const k of Object.keys(OW)) if (has(SHOP_BY, k) && !SHOP_BY[k].stock && OW[k] === true) st.owned[k] = true;
+    const worn = obj(st.clothes), attempts = obj(st.clothesTry);
+    st.clothes = {}; st.clothesTry = {};
+    for (const slot of ['body', 'hat', 'mittens']) {
+      const id = worn[slot];
+      st.clothes[slot] = typeof id === 'string' && has(CLOTHES, id) && CLOTHES[id].slot === slot && st.owned[id] ? id : null;
+    }
+    for (const id of Object.keys(attempts)) if (has(CLOTHES, id) && st.owned[id]) {
+      const n = attempts[id] === true ? 1 : attempts[id];
+      if (n === 1 || n === 2) st.clothesTry[id] = n;
+    }
     const FU = obj(st.furniture); st.furniture = {};
     for (const k of Object.keys(FU)) {
       const it = has(SHOP_BY, k) ? SHOP_BY[k] : null, p = obj(FU[k]);
@@ -867,7 +900,7 @@ function KockaEngine() {
     return st;
   }
   const STATE_KEYS = ['v', 'seed', 'n', 't', 'born', 'name', 'needs', 'weight', 'bond', 'lvl', 'pamlsky', 'asleep', 'sleepAt', 'wokeAt', 'held', 'heldAt', 'pickAt', 'place', 'out', 'ill', 'acc', 'off', 'scared', 'litterAt', 'walkMax', 'bday', 'pill', 'traits', 'cnt', 'diary', 'day', 'want', 'wantAt', 'lap', 'yard', 'wet', 'beds', 'pantry', 'postcards', 'presents', 'stock', 'owned', 'furniture', 'gift', 'records', 'tricks', 'earnDay', 'train', 'visitors', 'visit', 'album', 'diaryCat', 'guest', 'invDay', 'jealous', 'jealousAt', 'kits', 'litter', 'tease', 'bowl', 'dish', 'meal', 'drink', 'mealLog', 'sleepPlace',
-    'napAt', 'wakeAt', 'stroll', 'callAt', 'playAt', 'wx', 'hide', 'hides', 'mem', 'catch', 'catchDay', 'leaves', 'kid', 'due', 'owe', 'openAt'];
+    'napAt', 'wakeAt', 'stroll', 'callAt', 'playAt', 'wx', 'hide', 'hides', 'mem', 'catch', 'catchDay', 'leaves', 'kid', 'due', 'owe', 'openAt', 'clothes', 'clothesTry'];
   // the canonical st.tease (SPEC §13.3), after st.wet and st.off were repaired; st.off is never changed here
   function repairTease(Z, st, t) {
     const okT = v => typeof v === 'number' && Number.isFinite(v) && v >= T_MIN && v <= T_MAX;
@@ -1907,6 +1940,7 @@ function KockaEngine() {
     const t = st.t, N = st.needs, name = st.name, nm = moodName(moodValue(st));
     const no = (reason, p) => { ev.push(Object.assign({ type: 'refused' }, typeof reason === 'string' ? refusal(reason, p) : reason)); return { st, events: ev }; };
     if (typeof action !== 'string' || !ACTIONS.includes(action)) return no('cantNow');
+    if (action === 'dress' && st.lap) return no('cantNow');
     // hide and seek (SPEC §14.1): seek looks for her; any other action about her ends the hide first (she comes out)
     if (action === 'seek' && !st.hide) return no('notHiding');
     if (st.hide && action !== 'seek' && !HIDE_KEEP.includes(action)) unhide(st, action, ev);
@@ -2237,6 +2271,30 @@ function KockaEngine() {
         if (it.stock) st.stock[it.stock] = Math.min(CMAX, (st.stock[it.stock] || 0) + it.n); else st.owned[it.id] = true;
         ev.push({ type: 'bought', id: it.id, kind: it.kind });
         if (it.install) st.furniture[it.id] = { room: it.room, x: 0.5, y: 0.5 };   // the cat flap: in the předsíň door at once
+        break;
+      }
+      case 'dress': {
+        if (sleeping()) return no('asleep');
+        if (a.id == null) {
+          if (!['body', 'hat', 'mittens'].includes(a.slot)) return no('cantNow');
+          st.clothes[a.slot] = null;
+          ev.push({ type: 'dressed', id: null, slot: a.slot });
+          break;
+        }
+        const id = a.id, it = typeof id === 'string' && Object.prototype.hasOwnProperty.call(CLOTHES, id) ? CLOTHES[id] : null;
+        if (!it || !st.owned[id]) return no('notOwned');
+        const index = Object.keys(CLOTHES).indexOf(id);
+        // A stable individual preference. Full love reassures her after one escape;
+        // otherwise she may wriggle away twice. A later dressing starts a new attempt.
+        const tries = st.clothesTry[id] || 0, limit = N.love >= 100 ? 1 : 2;
+        if (hash32(st.seed, 0xC107, index) % 3 === 0 && tries < limit) {
+          st.clothesTry[id] = tries + 1;
+          ev.push({ type: 'dressEscape', id, slot: it.slot });
+          break;
+        }
+        delete st.clothesTry[id];
+        st.clothes[it.slot] = id;
+        ev.push({ type: 'dressed', id, slot: it.slot });
         break;
       }
       case 'place': {
@@ -3118,6 +3176,15 @@ function KockaEngine() {
     R.friend = Math.round(clamp(R.friend + d, 0, 5) * 4) / 4;
     if (Math.floor(R.friend) > before) ev.push({ type: 'visitorFriend', id, hearts: Math.floor(R.friend) });
   }
+  // Historical outfits are validated by slot and catalog, independently of current ownership.
+  function photoClothes(p, worn) {
+    const source = worn && typeof worn === 'object' ? worn : {}, saved = {};
+    for (const slot of ['body', 'hat', 'mittens']) {
+      const id = source[slot];
+      if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(CLOTHES, id) && CLOTHES[id].slot === slot) saved[slot] = id;
+    }
+    if (Object.keys(saved).length) p.clothes = saved;
+  }
   // feedVisitor / strokeVisitor / treatVisitor / playVisitor / photo / deletePhoto; returns a refusal or null
   function socialAct(st, action, a, t, ev) {
     if (action === 'photo') {
@@ -3139,6 +3206,7 @@ function KockaEngine() {
       };
       if (vis) photoVisitor(p, { vpose: str(a.vpose, 20), vx: a.vx, vflip: a.vflip });
       if (nokoxa) p.nokoxa = true;
+      else photoClothes(p, st.clothes);
       if (outside && st.visit && st.visit.kits) photoKits(st, p, st.visit.kits);   // the mother's small kittens are in it too
       st.album.push(p);
       ev.push({ type: 'photo', n: st.album.length });
@@ -3363,6 +3431,7 @@ function KockaEngine() {
       if (q.visitor) photoVisitor(q, p);
       if (p.kid === true && !q.visitor) { q.kid = true; q.kpose = str(p.kpose, 20, 'stand') || 'stand'; }   // Anička's photo (kidPhoto)
       if (p.nokoxa === true && (q.visitor || q.kid)) q.nokoxa = true;
+      if (!q.nokoxa) photoClothes(q, p.clothes);
       if (q.visitor && Array.isArray(p.kits)) photoKits(st, q, p.kits);
       st.album.push(q);
     }
@@ -3692,6 +3761,7 @@ function KockaEngine() {
       const p = { t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room: V.where === 'garden' ? 'garden' : 'living', mood: mood(st),
         phase: dayPhase(t), season: season(t), note: '', visitor: null, kid: true, kpose: str(a.kpose, 20) || V.act.kind };
       if (!here || a.nokoxa === true) p.nokoxa = true;
+      else photoClothes(p, st.clothes);
       st.album.push(p);
       ev.push({ type: 'photo', n: st.album.length, kid: true });
       return null;
@@ -3796,7 +3866,7 @@ function KockaEngine() {
 
   return {
     NEEDS, FOODS, TOYS, TEMPERS, REGIONS, FEARS, QUIRKS, ILLS, LEVELS, HOLIDAYS, ACTIONS, CROPS, PRESENTS, WEATHERS, POSTCARDS, BEDS,
-    SHOP, GAMES, TRICKS, ROOMS, EARN_CAP, VISITORS, VISIT_ACTS, VISITOR_LIKES, ALBUM_MAX, album, canInvite, visitorLikes,
+    SHOP, CLOTHES, GAMES, TRICKS, ROOMS, EARN_CAP, VISITORS, VISIT_ACTS, VISITOR_LIKES, ALBUM_MAX, album, canInvite, visitorLikes,
     KIT, KIT_NAMES, setKitNames, kitNames, visitor, visitorIds, kitsNew, TEASE, patTempo, BOWL, DISH, SLEEP_PLACES, bowls, mealTime, mealTimes, SLEEP, CALL, NOTICE,
     BOX, boxPeek, create, valid, repair, rename, advance, act, consumeTreats, minigameResult, shop, tricks,
     mood, moodValue, wants, needs, health, bondLevel, diary,

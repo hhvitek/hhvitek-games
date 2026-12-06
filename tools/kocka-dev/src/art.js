@@ -391,6 +391,7 @@ function KockaArt() {
     });
     R.region('ears', P(earPts(-1)) + P(earPts(1)), v(0, -1));
     R.headPt = m(0, 0).map(r1);
+    R.headAngle = rot; R.headScale = hs;
     if (!h.back) R.mouthPt = m(0, h.mouth === 'open' ? 21 : h.mouth === 'meow' ? 20 : 17).map(r1);
     if (!h.back) R.nosePt = m(0, 11).map(r1);
     // the nose (a tap on it is a boop): about 26 × 18 head units round the nose, before the chin and the head
@@ -1242,6 +1243,26 @@ function KockaArt() {
   const outlined = (s, w) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${s}" stroke="#2e2118" stroke-width="${w + 2.6}"/><path d="${s}" stroke="${C.ol}" stroke-width="${w}"/></g>`;
   function cat(pose, x) {
     const o = opts(x), { R, pose: p } = build(pose, o);
+    // The wardrobe supplies catalogue records, never arbitrary SVG. Anchor the accessories to the
+    // pose's own body and head points so they follow the same kitten, zoom and breathing transforms.
+    const clothes = o.clothes && typeof o.clothes === 'object' ? o.clothes : {};
+    const colour = (item, key, fallback) => item && /^#[0-9a-f]{6}$/i.test(item[key]) ? item[key] : fallback;
+    if (!/^hide/.test(p)) {
+      const [mx, my] = R.mid || [100, 140], body = clothes.body, hat = clothes.hat, mittens = clothes.mittens;
+      if (body && body.slot === 'body') {
+        const c = colour(body, 'color', '#db4466'), a = colour(body, 'accent', '#fff4bd');
+        R.top.unshift(`<g stroke="#493841" stroke-width="2" stroke-linejoin="round"><path d="M${mx-27} ${my-22} Q${mx} ${my-32} ${mx+27} ${my-22} L${mx+35} ${my+10} Q${mx} ${my+25} ${mx-35} ${my+10} Z" fill="${c}"/><path d="M${mx-31} ${my+7} Q${mx} ${my+20} ${mx+31} ${my+7}" fill="none" stroke="${a}" stroke-width="5"/><circle cx="${mx}" cy="${my-8}" r="4" fill="${a}" stroke="none"/></g>`);
+      }
+      if (hat && hat.slot === 'hat' && R.headPt) {
+        const [hx, hy] = R.headPt, c = colour(hat, 'color', '#d92b3f'), a = colour(hat, 'accent', '#ffffff');
+        R.top.push(`<g transform="translate(${hx} ${hy}) rotate(${R.headAngle || 0}) scale(${R.headScale || 1})" stroke="#493841" stroke-width="2" stroke-linejoin="round"><path d="M-20 -29q4-27 21-30q16 4 19 30z" fill="${c}"/><path d="M-22 -29q22-5 44 0v7q-22-5-44 0z" fill="${a}"/><circle cx="2" cy="-60" r="5" fill="${a}"/></g>`);
+      }
+      if (mittens && mittens.slot === 'mittens') {
+        const c = colour(mittens, 'color', '#e63d54'), a = colour(mittens, 'accent', '#fff7e2'), y = Math.min(184, my + 35);
+        const paws = p === 'groom' ? [[87, 177], [110, 92]] : p === 'swipe' ? [[96, 180], [28, 56]] : p === 'sit' ? [[87, 177], [113, 177]] : (p === 'loaf' || p === 'lapLoaf') ? [[64, 183], [87, 184]] : (p === 'sleep' || p === 'lapCurl') ? [[62, 182], [84, 184]] : p === 'sideLie' ? [[48, 188], [112, 190]] : [[mx - 18, y], [mx + 18, y]];
+        R.top.push(`<g fill="${c}" stroke="#493841" stroke-width="2">${paws.map(([x, py]) => `<ellipse cx="${x}" cy="${py}" rx="9" ry="6"/><path d="M${x-6} ${py-4}h12" fill="none" stroke="${a}" stroke-width="3"/>`).join('')}</g>`);
+      }
+    }
     if (o.asleep) {
       const [mx] = R.mid || [100, 140], curl = p === 'sleep' || p === 'lapCurl', [zx, zy] = R.zz || (curl ? [92, 112] : [mx - 6, 40]);
       R.top.push([[0, 0, 1, 0], [10, -12, 1.25, 1], [22, -26, 1.5, 2]].map(([dx, dy, k, d]) =>
@@ -1674,7 +1695,7 @@ function KockaArt() {
     s += `<path d="M68 238Q118 227 192 235V262H68Z" fill="${GROUND[se]}"/>`;
     s += '<path d="M96 242V200M96 214L84 200M96 208L108 194" stroke="#6b4a2e" stroke-width="5" stroke-linecap="round" fill="none"/>';
     s += crown(se, 96, 186, 1);
-    if (se === 'winter') s += '<g fill="#fff"><circle cx="80" cy="110" r="2"/><circle cx="120" cy="132" r="1.6"/><circle cx="150" cy="104" r="2"/><circle cx="176" cy="160" r="1.6"/><circle cx="100" cy="160" r="1.8"/><circle cx="140" cy="176" r="1.6"/><circle cx="182" cy="122" r="1.8"/></g><path d="M68 262V253Q90 246 112 252T152 250T192 253V262Z" fill="#fff"/>';
+    if (wx === 'snow') s += '<g fill="#fff"><circle cx="80" cy="110" r="2"/><circle cx="120" cy="132" r="1.6"/><circle cx="150" cy="104" r="2"/><circle cx="176" cy="160" r="1.6"/><circle cx="100" cy="160" r="1.8"/><circle cx="140" cy="176" r="1.6"/><circle cx="182" cy="122" r="1.8"/></g><path d="M68 262V253Q90 246 112 252T152 250T192 253V262Z" fill="#fff"/>';
     if (c.frost && se !== 'winter') s += '<path d="M68 262V246Q118 236 192 243V262Z" fill="#eef4f8" opacity=".5"/>';
     if (wx === 'fog') s += veil(GX, GY, GW, GH, MIST[ph], 0.3);
     else if (!clear) s += veil(GX, GY, GW, GH, '#5c6670', FLAT[wx]);
@@ -1745,10 +1766,10 @@ function KockaArt() {
     return `<path d="${s}" fill="${col}" opacity="${op}"/>`;
   }
   const flame = (x, y) => `<path d="M${x} ${y}q-3.5-5 0-10q3.5 5 0 10z" fill="#ffc94a"/>`;
-  function holidayProps(hol) {
+  function holidayProps(hol, c) {
     let s = '', glow = '';
-    if (hol.includes('vanoce') || hol.includes('silvestr')) s += '<rect x="30" y="384" width="22" height="18" fill="#9a5a3a" stroke="#4a2a1a" stroke-width="2"/><g fill="#2f6b3a" stroke="#1f4a28" stroke-width="2" stroke-linejoin="round"><path d="M41 290L66 334H16Z"/><path d="M41 314L72 360H10Z"/><path d="M41 338L78 388H4Z"/></g>' +
-      '<g><circle cx="30" cy="350" r="4" fill="#c0392b"/><circle cx="54" cy="372" r="4" fill="#e6b040"/><circle cx="44" cy="326" r="3.6" fill="#3f78a8"/><circle cx="22" cy="378" r="3.6" fill="#e6b040"/><circle cx="58" cy="346" r="3.6" fill="#c0392b"/></g><path d="M41 280l3 7h7l-6 4 2 7-6-4-6 4 2-7-6-4h7z" fill="#ffd04a" stroke="#a8781e" stroke-width="1"/>';
+    if (c.tree) s += '<rect x="30" y="384" width="22" height="18" fill="#9a5a3a" stroke="#4a2a1a" stroke-width="2"/><g fill="#2f6b3a" stroke="#1f4a28" stroke-width="2" stroke-linejoin="round"><path d="M41 290L66 334H16Z"/><path d="M41 314L72 360H10Z"/><path d="M41 338L78 388H4Z"/></g>' +
+      `<g>${[[30,350],[54,372],[44,326],[22,378],[58,346]].map(([x,y], i) => `<circle cx="${x}" cy="${y}" r="4" fill="${c.treeDecor === 'white' ? '#fff9e8' : ['#c0392b','#e6b040','#3f78a8'][i % 3]}" stroke="#bca77d" stroke-width=".7"/>`).join('')}</g>` + '<path d="M41 280l3 7h7l-6 4 2 7-6-4-6 4 2-7-6-4h7z" fill="#ffd04a" stroke="#a8781e" stroke-width="1"/>';
     if (hol.includes('advent') || hol.includes('mikulas')) {
       s += '<ellipse cx="130" cy="264" rx="28" ry="6" fill="none" stroke="#2f6b3a" stroke-width="7"/><g fill="#c0392b" stroke="#7a2015" stroke-width="1"><rect x="108" y="246" width="6" height="16"/><rect x="124" y="250" width="6" height="14"/><rect x="138" y="246" width="6" height="16"/><rect x="150" y="250" width="6" height="14"/></g>';
       glow += flame(111, 246) + flame(141, 246);
@@ -1766,6 +1787,27 @@ function KockaArt() {
       glow += flame(111, 240);
     }
     return { s, glow };
+  }
+  // Small wall decorations are deliberately deterministic: they change each week, never on a redraw.
+  function seasonalDecor(c, place) {
+    const christmas = c.month === 12 || (c.month === 1 && c.week === 0);
+    const hearts = c.month === 2 || c.month === 5;
+    const col = christmas ? '#d83e42' : hearts ? '#e05c83' : c.se === 'autumn' ? '#d98832' : c.se === 'winter' ? '#ccecf5' : c.se === 'spring' ? '#f5a9c1' : '#f5cb4e';
+    const points = place === 'living' ? [[292, 92], [316, 110], [340, 96], [365, 110]] : place === 'kitchen' ? [[196, 74], [220, 92], [246, 78], [272, 96]] : [[130, 72], [154, 88], [220, 86], [244, 72]];
+    const symbol = (x, y, i) => {
+      const a = (i + c.week) % 3;
+      if (hearts) return `<path d="M${x} ${y + 6}c-14-9-6-18 0-11c6-7 14 2 0 11Z" fill="${col}" stroke="#a3425e" stroke-width="1"/>`;
+      if (c.se === 'winter' && !christmas) return `<g stroke="#8ebbcf" stroke-width="2"><path d="M${x-7} ${y}h14M${x} ${y-7}v14M${x-5} ${y-5}l10 10M${x+5} ${y-5}l-10 10"/></g>`;
+      if (c.se === 'autumn') return `<path d="M${x-8} ${y}q8-11 16 0q-8 9-16 0Z" fill="${a ? col : '#b94f2f'}" stroke="#88471f" stroke-width="1"/>`;
+      if (christmas) return `<circle cx="${x}" cy="${y}" r="${5+a}" fill="${a ? col : '#e8b63e'}" stroke="#936b36" stroke-width="1"/><path d="M${x} ${y-7}v-5" stroke="#537445"/>`;
+      return `<g fill="${col}">${[[0,-5],[5,0],[0,5],[-5,0]].map(([dx,dy]) => `<circle cx="${x+dx}" cy="${y+dy}" r="4"/>`).join('')}<circle cx="${x}" cy="${y}" r="3" fill="#fff1a0"/></g>`;
+    };
+    // A second row sits lower on the wall or door, so it remains visible in a short scene crop.
+    const low = place === 'living' ? [[238, 210], [257, 218], [278, 214], [300, 218]]
+      : place === 'kitchen' ? [[194, 220], [213, 229], [238, 222], [260, 229]]
+        : [[136, 286], [154, 290], [205, 290], [224, 286]];
+    return `<path d="M${points[0][0]} ${points[0][1]-14}Q${(points[0][0]+points[3][0])/2} ${points[0][1]+14} ${points[3][0]} ${points[3][1]-14}" fill="none" stroke="#789067" stroke-width="1.5"/>` +
+      points.concat(low).map(([x,y],i) => symbol(x, y + ((c.week + i) % 3 - 1) * 3, i)).join('');
   }
   const AC = { fab: '#c9973e', dark: '#a87a2c', light: '#ddb25e', line: '#6a4a1e' };   // the armchair's mustard fabric
   const armchair = () => `<g stroke="${AC.line}" stroke-width="2.5" stroke-linejoin="round"><rect x="282" y="464" width="10" height="18" fill="#5a3a1e"/><rect x="378" y="464" width="10" height="18" fill="#5a3a1e"/>` +
@@ -1852,8 +1894,8 @@ function KockaArt() {
         s += hangLamp(232, c.ph === 'evening') + planks() + rug();
         // the sun patch only under a clear sky (stronger on a hot day), the moonlight only on a clear night
         if ((c.ph === 'day' || c.ph === 'morning') && c.wx === 'clear') s += panes(sunX0(c.sunX), c.ph === 'morning' ? '#ffd79a' : '#fff1b8', (c.ph === 'morning' ? 0.42 : 0.5) + (c.heat ? 0.14 : 0));
-        const hp = holidayProps(c.hol);
-        s += armchair() + blanket(c.hide === 'blanket') + hp.s + light(c, 232, 66);
+        const hp = holidayProps(c.hol, c);
+        s += armchair() + blanket(c.hide === 'blanket') + hp.s + seasonalDecor(c, 'living') + light(c, 232, 66);
         if (c.ph === 'night' && c.wx === 'clear') s += panes(150, '#bcd0ff', 0.12);
         return s + hp.glow;
       },
@@ -1879,7 +1921,7 @@ function KockaArt() {
           '<rect x="214" y="322" width="186" height="15" rx="3" fill="#b98552" stroke="#6b4426" stroke-width="2"/><ellipse cx="344" cy="321" rx="14" ry="3" fill="#2f3438"/><ellipse cx="380" cy="321" rx="14" ry="3" fill="#2f3438"/>' +
           '<path d="M364 318V292H398V318Z" fill="#c0503a" stroke="#6a1a10" stroke-width="2"/><path d="M362 292H400" stroke="#6a1a10" stroke-width="4" stroke-linecap="round"/><path d="M381 288v-4" stroke="#3a3f44" stroke-width="4" stroke-linecap="round"/>';
         s += '<ellipse cx="68" cy="478" rx="54" ry="12" fill="#3f78a8" opacity=".5"/><ellipse cx="48" cy="570" rx="44" ry="11" fill="#3f78a8" opacity=".5"/>';
-        return s + light(c, 306, 66);
+        return s + seasonalDecor(c, 'kitchen') + light(c, 306, 66);
       },
     },
     hall: {
@@ -1904,7 +1946,7 @@ function KockaArt() {
         s += wardrobe(c.hide === 'wardrobe');
         s += planks() + '<ellipse cx="180" cy="432" rx="66" ry="14" fill="#9a7040" stroke="#6a4a24" stroke-width="2"/><ellipse cx="180" cy="432" rx="52" ry="9" fill="none" stroke="#b88a54" stroke-width="2" stroke-dasharray="4 3"/>';
         s += '<path d="M62 548V524Q62 516 70 516H84Q90 516 90 524V534Q104 536 108 544V548Z" fill="#7a4a28" stroke="#3a2210" stroke-width="2.5" stroke-linejoin="round"/><path d="M62 548H110" stroke="#3a2210" stroke-width="4" stroke-linecap="round"/><path d="M70 526h12M72 532h10" stroke="#c9a070" stroke-width="1.6"/>';
-        return s + light(c, 186, 104);
+        return s + seasonalDecor(c, 'hall') + light(c, 186, 104);
       },
     },
     garden: {
@@ -1997,6 +2039,8 @@ function KockaArt() {
     const P = PLACES[o.id] || PLACES.living;
     const c = Object.assign({ ph: SKY[o.phase] ? o.phase : 'day', se: HILL[o.season] ? o.season : 'summer', sunX: Number.isFinite(o.sunX) ? Math.min(1, Math.max(0, o.sunX)) : 0.5,
       hol: [].concat(o.holiday || []), flap: !!o.flap, beds: o.beds === 6 ? 6 : 4, holes: [],
+      month: Number(o.month) || 0, week: Math.max(0, Math.min(4, Number(o.week) || 0)), treeDecor: o.treeDecor === 'white' ? 'white' : 'colour',
+      tree: Number(o.month) ? (o.month === 12 && o.day >= 10) || (o.month === 1 && o.day <= 6) : [].concat(o.holiday || []).includes('vanoce'),
       hide: HIDE_ROOM[o.hide] && HIDE_ROOM[o.hide].room === (PLACES[o.id] ? o.id : 'living') ? o.hide : null, leafPile: !!o.leafPile, pawTrail: o.pawTrail !== false }, wxOf(o));
     return `<svg class="kx-room" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${P.draw(c)}</svg>`;
   }

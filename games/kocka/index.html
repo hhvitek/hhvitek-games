@@ -342,6 +342,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .vkid{position:absolute;left:0;top:0;z-index:19;pointer-events:none;will-change:transform;transform-origin:0 0;transition:opacity .6s}
 .vkid.away{opacity:0}
 .vkid > div{width:100%;height:100%}
+.vkid.karm.pet > div{animation:kid-pet 1.3s ease-in-out infinite}
+@keyframes kid-pet{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){.vkid.karm.pet > div{animation:none}}
 #kbubble{position:absolute;z-index:31;pointer-events:none;transform:translate(-50%,-100%);max-width:72%;width:max-content;background:#fffaf0;color:#2b1a0e;border:2px solid #2e2118;border-radius:14px;padding:5px 10px;font-size:15px;font-weight:700;line-height:1.25;text-align:center;transition:opacity .25s}
 #kbubble.hide{opacity:0}
 .hearts small{font-size:15px;letter-spacing:0;color:var(--psoft);font-weight:700;margin-right:4px}
@@ -841,6 +844,7 @@ function KockaArt() {
     });
     R.region('ears', P(earPts(-1)) + P(earPts(1)), v(0, -1));
     R.headPt = m(0, 0).map(r1);
+    R.headAngle = rot; R.headScale = hs;
     if (!h.back) R.mouthPt = m(0, h.mouth === 'open' ? 21 : h.mouth === 'meow' ? 20 : 17).map(r1);
     if (!h.back) R.nosePt = m(0, 11).map(r1);
     // the nose (a tap on it is a boop): about 26 × 18 head units round the nose, before the chin and the head
@@ -1692,6 +1696,26 @@ function KockaArt() {
   const outlined = (s, w) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${s}" stroke="#2e2118" stroke-width="${w + 2.6}"/><path d="${s}" stroke="${C.ol}" stroke-width="${w}"/></g>`;
   function cat(pose, x) {
     const o = opts(x), { R, pose: p } = build(pose, o);
+    // The wardrobe supplies catalogue records, never arbitrary SVG. Anchor the accessories to the
+    // pose's own body and head points so they follow the same kitten, zoom and breathing transforms.
+    const clothes = o.clothes && typeof o.clothes === 'object' ? o.clothes : {};
+    const colour = (item, key, fallback) => item && /^#[0-9a-f]{6}$/i.test(item[key]) ? item[key] : fallback;
+    if (!/^hide/.test(p)) {
+      const [mx, my] = R.mid || [100, 140], body = clothes.body, hat = clothes.hat, mittens = clothes.mittens;
+      if (body && body.slot === 'body') {
+        const c = colour(body, 'color', '#db4466'), a = colour(body, 'accent', '#fff4bd');
+        R.top.unshift(`<g stroke="#493841" stroke-width="2" stroke-linejoin="round"><path d="M${mx-27} ${my-22} Q${mx} ${my-32} ${mx+27} ${my-22} L${mx+35} ${my+10} Q${mx} ${my+25} ${mx-35} ${my+10} Z" fill="${c}"/><path d="M${mx-31} ${my+7} Q${mx} ${my+20} ${mx+31} ${my+7}" fill="none" stroke="${a}" stroke-width="5"/><circle cx="${mx}" cy="${my-8}" r="4" fill="${a}" stroke="none"/></g>`);
+      }
+      if (hat && hat.slot === 'hat' && R.headPt) {
+        const [hx, hy] = R.headPt, c = colour(hat, 'color', '#d92b3f'), a = colour(hat, 'accent', '#ffffff');
+        R.top.push(`<g transform="translate(${hx} ${hy}) rotate(${R.headAngle || 0}) scale(${R.headScale || 1})" stroke="#493841" stroke-width="2" stroke-linejoin="round"><path d="M-20 -29q4-27 21-30q16 4 19 30z" fill="${c}"/><path d="M-22 -29q22-5 44 0v7q-22-5-44 0z" fill="${a}"/><circle cx="2" cy="-60" r="5" fill="${a}"/></g>`);
+      }
+      if (mittens && mittens.slot === 'mittens') {
+        const c = colour(mittens, 'color', '#e63d54'), a = colour(mittens, 'accent', '#fff7e2'), y = Math.min(184, my + 35);
+        const paws = p === 'groom' ? [[87, 177], [110, 92]] : p === 'swipe' ? [[96, 180], [28, 56]] : p === 'sit' ? [[87, 177], [113, 177]] : (p === 'loaf' || p === 'lapLoaf') ? [[64, 183], [87, 184]] : (p === 'sleep' || p === 'lapCurl') ? [[62, 182], [84, 184]] : p === 'sideLie' ? [[48, 188], [112, 190]] : [[mx - 18, y], [mx + 18, y]];
+        R.top.push(`<g fill="${c}" stroke="#493841" stroke-width="2">${paws.map(([x, py]) => `<ellipse cx="${x}" cy="${py}" rx="9" ry="6"/><path d="M${x-6} ${py-4}h12" fill="none" stroke="${a}" stroke-width="3"/>`).join('')}</g>`);
+      }
+    }
     if (o.asleep) {
       const [mx] = R.mid || [100, 140], curl = p === 'sleep' || p === 'lapCurl', [zx, zy] = R.zz || (curl ? [92, 112] : [mx - 6, 40]);
       R.top.push([[0, 0, 1, 0], [10, -12, 1.25, 1], [22, -26, 1.5, 2]].map(([dx, dy, k, d]) =>
@@ -2124,7 +2148,7 @@ function KockaArt() {
     s += `<path d="M68 238Q118 227 192 235V262H68Z" fill="${GROUND[se]}"/>`;
     s += '<path d="M96 242V200M96 214L84 200M96 208L108 194" stroke="#6b4a2e" stroke-width="5" stroke-linecap="round" fill="none"/>';
     s += crown(se, 96, 186, 1);
-    if (se === 'winter') s += '<g fill="#fff"><circle cx="80" cy="110" r="2"/><circle cx="120" cy="132" r="1.6"/><circle cx="150" cy="104" r="2"/><circle cx="176" cy="160" r="1.6"/><circle cx="100" cy="160" r="1.8"/><circle cx="140" cy="176" r="1.6"/><circle cx="182" cy="122" r="1.8"/></g><path d="M68 262V253Q90 246 112 252T152 250T192 253V262Z" fill="#fff"/>';
+    if (wx === 'snow') s += '<g fill="#fff"><circle cx="80" cy="110" r="2"/><circle cx="120" cy="132" r="1.6"/><circle cx="150" cy="104" r="2"/><circle cx="176" cy="160" r="1.6"/><circle cx="100" cy="160" r="1.8"/><circle cx="140" cy="176" r="1.6"/><circle cx="182" cy="122" r="1.8"/></g><path d="M68 262V253Q90 246 112 252T152 250T192 253V262Z" fill="#fff"/>';
     if (c.frost && se !== 'winter') s += '<path d="M68 262V246Q118 236 192 243V262Z" fill="#eef4f8" opacity=".5"/>';
     if (wx === 'fog') s += veil(GX, GY, GW, GH, MIST[ph], 0.3);
     else if (!clear) s += veil(GX, GY, GW, GH, '#5c6670', FLAT[wx]);
@@ -2195,10 +2219,10 @@ function KockaArt() {
     return `<path d="${s}" fill="${col}" opacity="${op}"/>`;
   }
   const flame = (x, y) => `<path d="M${x} ${y}q-3.5-5 0-10q3.5 5 0 10z" fill="#ffc94a"/>`;
-  function holidayProps(hol) {
+  function holidayProps(hol, c) {
     let s = '', glow = '';
-    if (hol.includes('vanoce') || hol.includes('silvestr')) s += '<rect x="30" y="384" width="22" height="18" fill="#9a5a3a" stroke="#4a2a1a" stroke-width="2"/><g fill="#2f6b3a" stroke="#1f4a28" stroke-width="2" stroke-linejoin="round"><path d="M41 290L66 334H16Z"/><path d="M41 314L72 360H10Z"/><path d="M41 338L78 388H4Z"/></g>' +
-      '<g><circle cx="30" cy="350" r="4" fill="#c0392b"/><circle cx="54" cy="372" r="4" fill="#e6b040"/><circle cx="44" cy="326" r="3.6" fill="#3f78a8"/><circle cx="22" cy="378" r="3.6" fill="#e6b040"/><circle cx="58" cy="346" r="3.6" fill="#c0392b"/></g><path d="M41 280l3 7h7l-6 4 2 7-6-4-6 4 2-7-6-4h7z" fill="#ffd04a" stroke="#a8781e" stroke-width="1"/>';
+    if (c.tree) s += '<rect x="30" y="384" width="22" height="18" fill="#9a5a3a" stroke="#4a2a1a" stroke-width="2"/><g fill="#2f6b3a" stroke="#1f4a28" stroke-width="2" stroke-linejoin="round"><path d="M41 290L66 334H16Z"/><path d="M41 314L72 360H10Z"/><path d="M41 338L78 388H4Z"/></g>' +
+      `<g>${[[30,350],[54,372],[44,326],[22,378],[58,346]].map(([x,y], i) => `<circle cx="${x}" cy="${y}" r="4" fill="${c.treeDecor === 'white' ? '#fff9e8' : ['#c0392b','#e6b040','#3f78a8'][i % 3]}" stroke="#bca77d" stroke-width=".7"/>`).join('')}</g>` + '<path d="M41 280l3 7h7l-6 4 2 7-6-4-6 4 2-7-6-4h7z" fill="#ffd04a" stroke="#a8781e" stroke-width="1"/>';
     if (hol.includes('advent') || hol.includes('mikulas')) {
       s += '<ellipse cx="130" cy="264" rx="28" ry="6" fill="none" stroke="#2f6b3a" stroke-width="7"/><g fill="#c0392b" stroke="#7a2015" stroke-width="1"><rect x="108" y="246" width="6" height="16"/><rect x="124" y="250" width="6" height="14"/><rect x="138" y="246" width="6" height="16"/><rect x="150" y="250" width="6" height="14"/></g>';
       glow += flame(111, 246) + flame(141, 246);
@@ -2216,6 +2240,27 @@ function KockaArt() {
       glow += flame(111, 240);
     }
     return { s, glow };
+  }
+  // Small wall decorations are deliberately deterministic: they change each week, never on a redraw.
+  function seasonalDecor(c, place) {
+    const christmas = c.month === 12 || (c.month === 1 && c.week === 0);
+    const hearts = c.month === 2 || c.month === 5;
+    const col = christmas ? '#d83e42' : hearts ? '#e05c83' : c.se === 'autumn' ? '#d98832' : c.se === 'winter' ? '#ccecf5' : c.se === 'spring' ? '#f5a9c1' : '#f5cb4e';
+    const points = place === 'living' ? [[292, 92], [316, 110], [340, 96], [365, 110]] : place === 'kitchen' ? [[196, 74], [220, 92], [246, 78], [272, 96]] : [[130, 72], [154, 88], [220, 86], [244, 72]];
+    const symbol = (x, y, i) => {
+      const a = (i + c.week) % 3;
+      if (hearts) return `<path d="M${x} ${y + 6}c-14-9-6-18 0-11c6-7 14 2 0 11Z" fill="${col}" stroke="#a3425e" stroke-width="1"/>`;
+      if (c.se === 'winter' && !christmas) return `<g stroke="#8ebbcf" stroke-width="2"><path d="M${x-7} ${y}h14M${x} ${y-7}v14M${x-5} ${y-5}l10 10M${x+5} ${y-5}l-10 10"/></g>`;
+      if (c.se === 'autumn') return `<path d="M${x-8} ${y}q8-11 16 0q-8 9-16 0Z" fill="${a ? col : '#b94f2f'}" stroke="#88471f" stroke-width="1"/>`;
+      if (christmas) return `<circle cx="${x}" cy="${y}" r="${5+a}" fill="${a ? col : '#e8b63e'}" stroke="#936b36" stroke-width="1"/><path d="M${x} ${y-7}v-5" stroke="#537445"/>`;
+      return `<g fill="${col}">${[[0,-5],[5,0],[0,5],[-5,0]].map(([dx,dy]) => `<circle cx="${x+dx}" cy="${y+dy}" r="4"/>`).join('')}<circle cx="${x}" cy="${y}" r="3" fill="#fff1a0"/></g>`;
+    };
+    // A second row sits lower on the wall or door, so it remains visible in a short scene crop.
+    const low = place === 'living' ? [[238, 210], [257, 218], [278, 214], [300, 218]]
+      : place === 'kitchen' ? [[194, 220], [213, 229], [238, 222], [260, 229]]
+        : [[136, 286], [154, 290], [205, 290], [224, 286]];
+    return `<path d="M${points[0][0]} ${points[0][1]-14}Q${(points[0][0]+points[3][0])/2} ${points[0][1]+14} ${points[3][0]} ${points[3][1]-14}" fill="none" stroke="#789067" stroke-width="1.5"/>` +
+      points.concat(low).map(([x,y],i) => symbol(x, y + ((c.week + i) % 3 - 1) * 3, i)).join('');
   }
   const AC = { fab: '#c9973e', dark: '#a87a2c', light: '#ddb25e', line: '#6a4a1e' };   // the armchair's mustard fabric
   const armchair = () => `<g stroke="${AC.line}" stroke-width="2.5" stroke-linejoin="round"><rect x="282" y="464" width="10" height="18" fill="#5a3a1e"/><rect x="378" y="464" width="10" height="18" fill="#5a3a1e"/>` +
@@ -2302,8 +2347,8 @@ function KockaArt() {
         s += hangLamp(232, c.ph === 'evening') + planks() + rug();
         // the sun patch only under a clear sky (stronger on a hot day), the moonlight only on a clear night
         if ((c.ph === 'day' || c.ph === 'morning') && c.wx === 'clear') s += panes(sunX0(c.sunX), c.ph === 'morning' ? '#ffd79a' : '#fff1b8', (c.ph === 'morning' ? 0.42 : 0.5) + (c.heat ? 0.14 : 0));
-        const hp = holidayProps(c.hol);
-        s += armchair() + blanket(c.hide === 'blanket') + hp.s + light(c, 232, 66);
+        const hp = holidayProps(c.hol, c);
+        s += armchair() + blanket(c.hide === 'blanket') + hp.s + seasonalDecor(c, 'living') + light(c, 232, 66);
         if (c.ph === 'night' && c.wx === 'clear') s += panes(150, '#bcd0ff', 0.12);
         return s + hp.glow;
       },
@@ -2329,7 +2374,7 @@ function KockaArt() {
           '<rect x="214" y="322" width="186" height="15" rx="3" fill="#b98552" stroke="#6b4426" stroke-width="2"/><ellipse cx="344" cy="321" rx="14" ry="3" fill="#2f3438"/><ellipse cx="380" cy="321" rx="14" ry="3" fill="#2f3438"/>' +
           '<path d="M364 318V292H398V318Z" fill="#c0503a" stroke="#6a1a10" stroke-width="2"/><path d="M362 292H400" stroke="#6a1a10" stroke-width="4" stroke-linecap="round"/><path d="M381 288v-4" stroke="#3a3f44" stroke-width="4" stroke-linecap="round"/>';
         s += '<ellipse cx="68" cy="478" rx="54" ry="12" fill="#3f78a8" opacity=".5"/><ellipse cx="48" cy="570" rx="44" ry="11" fill="#3f78a8" opacity=".5"/>';
-        return s + light(c, 306, 66);
+        return s + seasonalDecor(c, 'kitchen') + light(c, 306, 66);
       },
     },
     hall: {
@@ -2354,7 +2399,7 @@ function KockaArt() {
         s += wardrobe(c.hide === 'wardrobe');
         s += planks() + '<ellipse cx="180" cy="432" rx="66" ry="14" fill="#9a7040" stroke="#6a4a24" stroke-width="2"/><ellipse cx="180" cy="432" rx="52" ry="9" fill="none" stroke="#b88a54" stroke-width="2" stroke-dasharray="4 3"/>';
         s += '<path d="M62 548V524Q62 516 70 516H84Q90 516 90 524V534Q104 536 108 544V548Z" fill="#7a4a28" stroke="#3a2210" stroke-width="2.5" stroke-linejoin="round"/><path d="M62 548H110" stroke="#3a2210" stroke-width="4" stroke-linecap="round"/><path d="M70 526h12M72 532h10" stroke="#c9a070" stroke-width="1.6"/>';
-        return s + light(c, 186, 104);
+        return s + seasonalDecor(c, 'hall') + light(c, 186, 104);
       },
     },
     garden: {
@@ -2447,6 +2492,8 @@ function KockaArt() {
     const P = PLACES[o.id] || PLACES.living;
     const c = Object.assign({ ph: SKY[o.phase] ? o.phase : 'day', se: HILL[o.season] ? o.season : 'summer', sunX: Number.isFinite(o.sunX) ? Math.min(1, Math.max(0, o.sunX)) : 0.5,
       hol: [].concat(o.holiday || []), flap: !!o.flap, beds: o.beds === 6 ? 6 : 4, holes: [],
+      month: Number(o.month) || 0, week: Math.max(0, Math.min(4, Number(o.week) || 0)), treeDecor: o.treeDecor === 'white' ? 'white' : 'colour',
+      tree: Number(o.month) ? (o.month === 12 && o.day >= 10) || (o.month === 1 && o.day <= 6) : [].concat(o.holiday || []).includes('vanoce'),
       hide: HIDE_ROOM[o.hide] && HIDE_ROOM[o.hide].room === (PLACES[o.id] ? o.id : 'living') ? o.hide : null, leafPile: !!o.leafPile, pawTrail: o.pawTrail !== false }, wxOf(o));
     return `<svg class="kx-room" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${P.draw(c)}</svg>`;
   }
@@ -5068,6 +5115,27 @@ function KockaEngine() {
   });
   const BASE_TOYS = deep(['mouse', 'feather', 'ball', 'laser']);
   const ROOMS = deep(['living', 'kitchen', 'hall', 'garden']);
+  // Clothes are bought once; slots can be combined independently.
+  const CLOTHES = deep({
+    snowCoat: { slot: 'body', color: '#edfaff', accent: '#a2d8f1' },
+    christmasCoat: { slot: 'body', color: '#da2440', accent: '#fff2db' },
+    grassCoat: { slot: 'body', color: '#53bf4d', accent: '#f5dc45' },
+    flowerCoat: { slot: 'body', color: '#ff8db8', accent: '#fff7b2' },
+    autumnCoat: { slot: 'body', color: '#d77b22', accent: '#f6d54d' },
+    starCoat: { slot: 'body', color: '#6343ba', accent: '#ffe071' },
+    rainbowCoat: { slot: 'body', color: '#fa567e', accent: '#5be1d2' },
+    oceanCoat: { slot: 'body', color: '#36a9d8', accent: '#e5ffff' },
+    santaHat: { slot: 'hat', color: '#d92b3f', accent: '#ffffff' },
+    snowHat: { slot: 'hat', color: '#eafaff', accent: '#86c9ee' },
+    flowerHat: { slot: 'hat', color: '#f483b1', accent: '#ffeb73' },
+    grassHat: { slot: 'hat', color: '#53b944', accent: '#fff58b' },
+    starHat: { slot: 'hat', color: '#674ac0', accent: '#ffdf6e' },
+    redMittens: { slot: 'mittens', color: '#e63d54', accent: '#fff7e2' },
+    snowMittens: { slot: 'mittens', color: '#f4fcff', accent: '#9ed5f0' },
+    grassMittens: { slot: 'mittens', color: '#70ce54', accent: '#ffed91' },
+    pinkMittens: { slot: 'mittens', color: '#f778b1', accent: '#fff4bd' },
+    violetMittens: { slot: 'mittens', color: '#8560d0', accent: '#ffe47d' },
+  });
   // the shop (Obchůdek); bond = the bond level (0–4) from which it is offered; room: where furniture goes (fixed: only there;
   // install: put there at once when bought, the player never places it)
   const SHOP = deep([
@@ -5094,6 +5162,7 @@ function KockaEngine() {
     { id: 'seedsStrawberry', kind: 'seed', price: 20, bond: 0, room: null, stock: 'seed_strawberry', n: 3 },
     { id: 'seedsTomato', kind: 'seed', price: 24, bond: 1, room: null, stock: 'seed_tomato', n: 3 },
     { id: 'seedsCatnip', kind: 'seed', price: 18, bond: 1, room: null, stock: 'seed_catnip', n: 3 },
+    ...Object.keys(CLOTHES).map(id => ({ id, kind: 'clothes', price: CLOTHES[id].slot === 'body' ? 18 : 10, bond: 0, room: null })),
   ]);
   const SHOP_BY = {}; for (const it of SHOP) SHOP_BY[it.id] = it;
   const STOCK_KEYS = ['pouch', 'chicken', 'tuna', 'stick'].concat(Object.keys(CROPS).map(c => 'seed_' + c));
@@ -5140,7 +5209,7 @@ function KockaEngine() {
   const ACTIONS = deep(['feed', 'water', 'stroke', 'scratch', 'pickUp', 'putDown', 'play', 'brush', 'cleanLitter', 'letOut', 'letIn', 'treat', 'vetCure', 'pill', 'call', 'vacuum', 'lapOn', 'lapOff',
     'goGarden', 'goHouse', 'fetchDown', 'sow', 'waterBeds', 'harvest', 'catnip', 'buy', 'place', 'sell', 'train', 'showTrick',
     'feedVisitor', 'strokeVisitor', 'photo', 'deletePhoto', 'treatVisitor', 'playVisitor', 'invite', 'nameKitten', 'pat', 'boop', 'splash', 'pester',
-    'seek', 'praise', 'leafJump', 'opened', 'kidTalk', 'kidFeather', 'kidPhoto']);
+    'seek', 'praise', 'leafJump', 'opened', 'kidTalk', 'kidFeather', 'kidPhoto', 'dress']);
   // hide and seek (SPEC §14.1): she hides by herself while the player watches, by day, now and then: a chance p per
   // 10-minute slot of the clock (keyed draws, salts 12–14), at most `max` a day, `gap` minutes apart; `len` ms hidden
   const HIDE = deep({
@@ -5439,6 +5508,7 @@ function KockaEngine() {
       traits: drawTraits(seed), cnt: {}, diary: { birthday: now }, day: freshDay(now), want: null, wantAt: {}, lap: null,
       yard: null, wet: 0, beds: Array(BEDS).fill(null), pantry: {}, postcards: [], presents: {},
       stock: {}, owned: { box: true }, furniture: { box: { room: 'living', x: BOX.gift.x, y: BOX.gift.y } }, gift: { box: 1 },
+      clothes: { body: null, hat: null, mittens: null }, clothesTry: {},
       records: {}, tricks: {}, earnDay: { key: dkey(now), n: 0 }, train: null,
       visitors: {}, visit: null, album: [], diaryCat: {}, guest: null, invDay: 0, jealous: null, jealousAt: 0,
       kits: [], litter: null, tease: freshTease(),
@@ -5513,6 +5583,16 @@ function KockaEngine() {
     for (const k of Object.keys(SK)) if (STOCK_KEYS.includes(k) && SK[k] >= 1) st.stock[k] = Math.floor(num(SK[k], 0, 0, CMAX));
     const OW = obj(st.owned); st.owned = {};
     for (const k of Object.keys(OW)) if (has(SHOP_BY, k) && !SHOP_BY[k].stock && OW[k] === true) st.owned[k] = true;
+    const worn = obj(st.clothes), attempts = obj(st.clothesTry);
+    st.clothes = {}; st.clothesTry = {};
+    for (const slot of ['body', 'hat', 'mittens']) {
+      const id = worn[slot];
+      st.clothes[slot] = typeof id === 'string' && has(CLOTHES, id) && CLOTHES[id].slot === slot && st.owned[id] ? id : null;
+    }
+    for (const id of Object.keys(attempts)) if (has(CLOTHES, id) && st.owned[id]) {
+      const n = attempts[id] === true ? 1 : attempts[id];
+      if (n === 1 || n === 2) st.clothesTry[id] = n;
+    }
     const FU = obj(st.furniture); st.furniture = {};
     for (const k of Object.keys(FU)) {
       const it = has(SHOP_BY, k) ? SHOP_BY[k] : null, p = obj(FU[k]);
@@ -5637,7 +5717,7 @@ function KockaEngine() {
     return st;
   }
   const STATE_KEYS = ['v', 'seed', 'n', 't', 'born', 'name', 'needs', 'weight', 'bond', 'lvl', 'pamlsky', 'asleep', 'sleepAt', 'wokeAt', 'held', 'heldAt', 'pickAt', 'place', 'out', 'ill', 'acc', 'off', 'scared', 'litterAt', 'walkMax', 'bday', 'pill', 'traits', 'cnt', 'diary', 'day', 'want', 'wantAt', 'lap', 'yard', 'wet', 'beds', 'pantry', 'postcards', 'presents', 'stock', 'owned', 'furniture', 'gift', 'records', 'tricks', 'earnDay', 'train', 'visitors', 'visit', 'album', 'diaryCat', 'guest', 'invDay', 'jealous', 'jealousAt', 'kits', 'litter', 'tease', 'bowl', 'dish', 'meal', 'drink', 'mealLog', 'sleepPlace',
-    'napAt', 'wakeAt', 'stroll', 'callAt', 'playAt', 'wx', 'hide', 'hides', 'mem', 'catch', 'catchDay', 'leaves', 'kid', 'due', 'owe', 'openAt'];
+    'napAt', 'wakeAt', 'stroll', 'callAt', 'playAt', 'wx', 'hide', 'hides', 'mem', 'catch', 'catchDay', 'leaves', 'kid', 'due', 'owe', 'openAt', 'clothes', 'clothesTry'];
   // the canonical st.tease (SPEC §13.3), after st.wet and st.off were repaired; st.off is never changed here
   function repairTease(Z, st, t) {
     const okT = v => typeof v === 'number' && Number.isFinite(v) && v >= T_MIN && v <= T_MAX;
@@ -6677,6 +6757,7 @@ function KockaEngine() {
     const t = st.t, N = st.needs, name = st.name, nm = moodName(moodValue(st));
     const no = (reason, p) => { ev.push(Object.assign({ type: 'refused' }, typeof reason === 'string' ? refusal(reason, p) : reason)); return { st, events: ev }; };
     if (typeof action !== 'string' || !ACTIONS.includes(action)) return no('cantNow');
+    if (action === 'dress' && st.lap) return no('cantNow');
     // hide and seek (SPEC §14.1): seek looks for her; any other action about her ends the hide first (she comes out)
     if (action === 'seek' && !st.hide) return no('notHiding');
     if (st.hide && action !== 'seek' && !HIDE_KEEP.includes(action)) unhide(st, action, ev);
@@ -7007,6 +7088,30 @@ function KockaEngine() {
         if (it.stock) st.stock[it.stock] = Math.min(CMAX, (st.stock[it.stock] || 0) + it.n); else st.owned[it.id] = true;
         ev.push({ type: 'bought', id: it.id, kind: it.kind });
         if (it.install) st.furniture[it.id] = { room: it.room, x: 0.5, y: 0.5 };   // the cat flap: in the předsíň door at once
+        break;
+      }
+      case 'dress': {
+        if (sleeping()) return no('asleep');
+        if (a.id == null) {
+          if (!['body', 'hat', 'mittens'].includes(a.slot)) return no('cantNow');
+          st.clothes[a.slot] = null;
+          ev.push({ type: 'dressed', id: null, slot: a.slot });
+          break;
+        }
+        const id = a.id, it = typeof id === 'string' && Object.prototype.hasOwnProperty.call(CLOTHES, id) ? CLOTHES[id] : null;
+        if (!it || !st.owned[id]) return no('notOwned');
+        const index = Object.keys(CLOTHES).indexOf(id);
+        // A stable individual preference. Full love reassures her after one escape;
+        // otherwise she may wriggle away twice. A later dressing starts a new attempt.
+        const tries = st.clothesTry[id] || 0, limit = N.love >= 100 ? 1 : 2;
+        if (hash32(st.seed, 0xC107, index) % 3 === 0 && tries < limit) {
+          st.clothesTry[id] = tries + 1;
+          ev.push({ type: 'dressEscape', id, slot: it.slot });
+          break;
+        }
+        delete st.clothesTry[id];
+        st.clothes[it.slot] = id;
+        ev.push({ type: 'dressed', id, slot: it.slot });
         break;
       }
       case 'place': {
@@ -7888,6 +7993,15 @@ function KockaEngine() {
     R.friend = Math.round(clamp(R.friend + d, 0, 5) * 4) / 4;
     if (Math.floor(R.friend) > before) ev.push({ type: 'visitorFriend', id, hearts: Math.floor(R.friend) });
   }
+  // Historical outfits are validated by slot and catalog, independently of current ownership.
+  function photoClothes(p, worn) {
+    const source = worn && typeof worn === 'object' ? worn : {}, saved = {};
+    for (const slot of ['body', 'hat', 'mittens']) {
+      const id = source[slot];
+      if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(CLOTHES, id) && CLOTHES[id].slot === slot) saved[slot] = id;
+    }
+    if (Object.keys(saved).length) p.clothes = saved;
+  }
   // feedVisitor / strokeVisitor / treatVisitor / playVisitor / photo / deletePhoto; returns a refusal or null
   function socialAct(st, action, a, t, ev) {
     if (action === 'photo') {
@@ -7909,6 +8023,7 @@ function KockaEngine() {
       };
       if (vis) photoVisitor(p, { vpose: str(a.vpose, 20), vx: a.vx, vflip: a.vflip });
       if (nokoxa) p.nokoxa = true;
+      else photoClothes(p, st.clothes);
       if (outside && st.visit && st.visit.kits) photoKits(st, p, st.visit.kits);   // the mother's small kittens are in it too
       st.album.push(p);
       ev.push({ type: 'photo', n: st.album.length });
@@ -8133,6 +8248,7 @@ function KockaEngine() {
       if (q.visitor) photoVisitor(q, p);
       if (p.kid === true && !q.visitor) { q.kid = true; q.kpose = str(p.kpose, 20, 'stand') || 'stand'; }   // Anička's photo (kidPhoto)
       if (p.nokoxa === true && (q.visitor || q.kid)) q.nokoxa = true;
+      if (!q.nokoxa) photoClothes(q, p.clothes);
       if (q.visitor && Array.isArray(p.kits)) photoKits(st, q, p.kits);
       st.album.push(q);
     }
@@ -8462,6 +8578,7 @@ function KockaEngine() {
       const p = { t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room: V.where === 'garden' ? 'garden' : 'living', mood: mood(st),
         phase: dayPhase(t), season: season(t), note: '', visitor: null, kid: true, kpose: str(a.kpose, 20) || V.act.kind };
       if (!here || a.nokoxa === true) p.nokoxa = true;
+      else photoClothes(p, st.clothes);
       st.album.push(p);
       ev.push({ type: 'photo', n: st.album.length, kid: true });
       return null;
@@ -8566,7 +8683,7 @@ function KockaEngine() {
 
   return {
     NEEDS, FOODS, TOYS, TEMPERS, REGIONS, FEARS, QUIRKS, ILLS, LEVELS, HOLIDAYS, ACTIONS, CROPS, PRESENTS, WEATHERS, POSTCARDS, BEDS,
-    SHOP, GAMES, TRICKS, ROOMS, EARN_CAP, VISITORS, VISIT_ACTS, VISITOR_LIKES, ALBUM_MAX, album, canInvite, visitorLikes,
+    SHOP, CLOTHES, GAMES, TRICKS, ROOMS, EARN_CAP, VISITORS, VISIT_ACTS, VISITOR_LIKES, ALBUM_MAX, album, canInvite, visitorLikes,
     KIT, KIT_NAMES, setKitNames, kitNames, visitor, visitorIds, kitsNew, TEASE, patTempo, BOWL, DISH, SLEEP_PLACES, bowls, mealTime, mealTimes, SLEEP, CALL, NOTICE,
     BOX, boxPeek, create, valid, repair, rename, advance, act, consumeTreats, minigameResult, shop, tricks,
     mood, moodValue, wants, needs, health, bondLevel, diary,
@@ -8624,7 +8741,7 @@ const THEMES = [
 ];
 // realWeather: the real weather of the city wxCity (opt-in, off by default); wxAsked: the player has confirmed the
 // dialog that says what it sends (asked only the first time)
-const DEFAULTS = { name: 'Koxa', theme: 'cottage', vibrate: true, sound: true, mic: false, tilt: true, realWeather: false, wxAsked: false, wxCity: 'praha' };   // i18n-ignore: her default name, Koxa in every language (user's decision); a city id
+const DEFAULTS = { name: 'Koxa', theme: 'cottage', vibrate: true, sound: true, mic: false, tilt: true, realWeather: false, wxAsked: false, wxCity: 'praha', treeDecor: 'colour' };   // i18n-ignore: her default name, Koxa in every language (user's decision); a city id
 const A = KockaArt(), I = KockaInput(), E = KockaEngine();
 
 /* ---------- State ---------- */
@@ -8669,6 +8786,7 @@ function saveKept() { let kept = false; try { kept = localStorage.getItem(KEY) !
 function normalize(s) {
   s.name = typeof s.name === 'string' && s.name.trim() ? s.name.trim().slice(0, 20) : DEFAULTS.name;
   if (!THEMES.some(t => t.id === s.theme)) s.theme = DEFAULTS.theme;
+  if (!['colour', 'white'].includes(s.treeDecor)) s.treeDecor = DEFAULTS.treeDecor;
   for (const k of ['vibrate', 'sound', 'mic', 'tilt', 'realWeather', 'wxAsked']) s[k] = !!s[k];
   if (!WX_CITIES.some(c => c.id === s.wxCity)) s.wxCity = DEFAULTS.wxCity;
   if (!s.wxAsked) s.realWeather = false;   // never on without the player's yes in the dialog
@@ -8708,7 +8826,7 @@ const SHOP_KEY = {
   catFlap: 'kocka.shop.item.catFlap', visitorBowl: 'kocka.shop.item.visitorBowl', seedsRadish: 'kocka.shop.item.seedsRadish', seedsCarrot: 'kocka.shop.item.seedsCarrot',
   seedsStrawberry: 'kocka.shop.item.seedsStrawberry', seedsTomato: 'kocka.shop.item.seedsTomato', seedsCatnip: 'kocka.shop.item.seedsCatnip',
 };
-const shopName = id => (SHOP_KEY[id] ? I18N.t(SHOP_KEY[id]) : id);
+const shopName = id => (SHOP_KEY[id] ? I18N.t(SHOP_KEY[id]) : E.CLOTHES && E.CLOTHES[id] ? I18N.t(`kocka.clothes.item.${id}`) : id);
 const FOOD_KEY = { kibble: 'kocka.food.kibble', pouch: 'kocka.food.pouch', chicken: 'kocka.food.chicken', tuna: 'kocka.food.tuna' };
 const foodName = k => I18N.t(FOOD_KEY[k] || FOOD_KEY.kibble);   // lower case: granule, kapsička, kuře, tuňák
 const CROP_KEY = { radish: 'kocka.crop.radish', carrot: 'kocka.crop.carrot', strawberry: 'kocka.crop.strawberry', tomato: 'kocka.crop.tomato', catnip: 'kocka.crop.catnip' };
@@ -8739,7 +8857,17 @@ function hideToast() { clearTimeout(toastT); keepOnly(); toastOn = false; $('#to
 // kept notifications waiting for a closed screen
 setInterval(() => { if (!toastOn && queue.length && nothingOpen()) nextToast(); }, 700);
 const tipAt = {};
-function tip(key, msg, gap = 6000) { const t = perf(); if (tipAt[key] && t - tipAt[key] < gap) return; tipAt[key] = t; toast(msg); }
+let chatterRoom = null, chatterCounts = Object.create(null);
+function chatter(key) {
+  if (chatterRoom !== G.view) { chatterRoom = G.view; chatterCounts = Object.create(null); }
+  const n = chatterCounts[key] || 0; chatterCounts[key] = n + 1;
+  return n % 6 === 0;
+}
+function tip(key, msg, gap = 6000) {
+  const t = perf(); if (tipAt[key] && t - tipAt[key] < gap) return;
+  if (['sleepTap', 'vpurr', 'flop'].includes(key) && !chatter('tip:' + key)) return;
+  tipAt[key] = t; toast(msg);
+}
 // rule: a delayed dialog never opens over Settings, Help or another dialog (whenFree)
 const nothingOpen = () => ['#modal', '#screenSettings', '#screenHelp', '#screenCredits', '#screenDiary', '#screenVet', '#screenShop'].every(s => { const el = document.querySelector(s); return !el || el.hidden; });
 function whenFree(g0, ms, fn) {
@@ -8865,9 +8993,9 @@ const weatherNow = () => (typeof E.weather === 'function' ? E.weather(now(), G.s
 const skyNow = () => (typeof E.sky === 'function' ? E.sky(now(), G.st) : { w: weatherNow(), temp: null });
 // what the art needs to draw place p now
 function roomOpts(p) {
-  const t = now(), sk = skyNow();
+  const t = now(), sk = skyNow(), date = new Date(t);
   const hol = E.holiday(t, G.st).map(x => x === 'birthday' ? 'narozeniny' : x);
-  const o = { id: p, phase: E.dayPhase(t), season: E.season(t), sunX: sunX(), holiday: hol, flap: !!((G.st.furniture && G.st.furniture.catFlap) || (G.st.owned && G.st.owned.catFlap)), weather: sk.w, temp: sk.temp };
+  const o = { id: p, phase: E.dayPhase(t), season: E.season(t), sunX: sunX(), holiday: hol, flap: !!((G.st.furniture && G.st.furniture.catFlap) || (G.st.owned && G.st.owned.catFlap)), weather: sk.w, temp: sk.temp, treeDecor: S.treeDecor, month: date.getMonth() + 1, day: date.getDate(), week: Math.floor((date.getDate() - 1) / 7) };
   if (p === 'garden') {
     o.beds = bedsNow();
     if (LV.hold || (typeof E.leafPile === 'function' && E.leafPile(G.st, t))) o.leafPile = true;   // the autumn pile (SPEC §14)
@@ -9040,6 +9168,7 @@ function go(p, dir, dragged) {
     if (r.events.some(e => e.type === 'refused')) toast(I18N.t('kocka.staysGarden', { name: nm() }));
   }
   if (G.seat) G.seat = null;
+  if (G.view !== p) { chatterRoom = p; chatterCounts = Object.create(null); }
   G.view = p; save();
   worldEl.classList.remove('slideL', 'slideR'); void worldEl.offsetWidth;
   if (!dragged) worldEl.classList.add(dir > 0 ? 'slideR' : 'slideL');   // a dragged room has slid in already
@@ -9368,6 +9497,7 @@ const feetY = b => b.by + 186 * KC * b.sc;
 function drawCat(ps, o, flip, step) {
   K.flip = !!flip; flipEl.classList.toggle('flip', K.flip);
   if (step) artEl.style.setProperty('--kx-step', step.toFixed(2) + 's');
+  o = Object.assign({}, o, { clothes: Object.fromEntries(['body', 'hat', 'mittens'].map(slot => [slot, E.CLOTHES && E.CLOTHES[G.st.clothes && G.st.clothes[slot]] || null])) });
   const key = ps + JSON.stringify(o);
   if (key !== K.key) {
     K.key = key; K.pose = ps; K.opts = o; K.regs = null;
@@ -11119,7 +11249,8 @@ function carryTo(p, dir) {
   if (laser.on) setLaser(false);
   G.her = p; G.seat = null; K.idle = null; targets([], null);
   carrySlide(p, dir, () => {
-    G.view = p; save();
+    if (G.view !== p) { chatterRoom = p; chatterCounts = Object.create(null); }
+  G.view = p; save();
     roomKey = ''; drawRoom(); layout(); refresh();
     if (CE.drop) { const w = CE.drop; CE.drop = null; if (K.carry) dropCat(null, w); }
     else if (K.carry) { placeCarry(K.carry); targets(carryTargets(), null); }
@@ -11520,7 +11651,7 @@ function tick() {
   // the player was away and she stayed in the garden alone: the player is back in the house (by the door to the garden)
   if (h.gardenAlone && places().includes('garden')) {
     G.her = 'garden';
-    if (G.view === 'garden' && places().includes('hall')) { G.view = 'hall'; G.seat = null; roomKey = ''; layout(); }
+    if (G.view === 'garden' && places().includes('hall')) { chatterRoom = 'hall'; chatterCounts = Object.create(null); G.view = 'hall'; G.seat = null; roomKey = ''; layout(); }
   }
   save(); drawRoom(); refresh(); mealTip();
 }
@@ -11587,15 +11718,17 @@ $('#btnMore').addEventListener('click', () => {
 const SHOP_ART = { pouch5: 'pouchPack', chicken5: 'chickenPack', tuna5: 'tunaPack', sticks5: 'treatBag', catnipMouse: 'catnipMouse', bellBall: 'ballBell',
   box: 'box', featherWand: 'featherWand', tunnel: 'tunnel', scratcher: 'scratcher', rug: 'rugRound', lamp: 'lamp', birdFeeder: 'birdFeeder',
   sillCushion: 'sillCushion', bedDeluxe: 'bedDeluxe', catTree: 'catTree', catFlap: 'catFlap', visitorBowl: 'bowl' };
+const clothesArt = id => { const c = E.CLOTHES[id]; return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${c.slot === 'hat' ? 'M10 44 Q12 12 32 8 Q52 12 54 44 L54 51 H10Z' : c.slot === 'mittens' ? 'M8 48 V25 Q8 17 15 17 Q22 17 22 25 V32 Q30 22 34 29 L27 48 Z M38 48 V25 Q38 17 45 17 Q52 17 52 25 V32 Q60 22 63 29 L57 48 Z' : 'M10 18 L23 10 Q32 21 41 10 L54 18 L49 30 L45 27 V53 H19 V27 L15 30 Z'}" fill="${c.color}" stroke="#493841" stroke-width="2"/><path d="M20 42 H44" stroke="${c.accent}" stroke-width="5"/></svg>`; };
 const shopArt = id => artOr(SHOP_ART[id] || (/^seeds/.test(id) ? 'seedPacket' : 'treat'), /^seeds/.test(id) ? 'treat' : 'treat');
-const KINDS = [['food', 'kocka.shop.kind.food'], ['treat', 'kocka.shop.kind.treat'], ['toy', 'kocka.shop.kind.toy'], ['furniture', 'kocka.shop.kind.furniture'], ['seed', 'kocka.shop.kind.seed']];
+const KINDS = [['food', 'kocka.shop.kind.food'], ['treat', 'kocka.shop.kind.treat'], ['toy', 'kocka.shop.kind.toy'], ['furniture', 'kocka.shop.kind.furniture'], ['seed', 'kocka.shop.kind.seed'], ['clothes', 'kocka.clothes.title']];
 function renderShop() {
   const st = G.st, list = E.shop ? E.shop(st) : [];
   const locked = (E.SHOP || []).filter(it => !list.some(x => x.id === it.id));
   const row = it => {
     const own = it.owned, have = it.have != null ? `<small>${I18N.th('kocka.shop.have', { n: it.have })}</small>` : '';
-    const btn = own ? `<span class="own">${I18N.th('kocka.shop.owned')}</span>` : `<button class="buy${it.affordable ? '' : ' dim'}" data-buy="${it.id}">${it.price} ${icon('pamlsky')}</button>`;
-    return `<div class="srow"><span class="sic">${A.item(shopArt(it.id))}</span><span class="snm"><b>${esc(shopName(it.id))}</b>${have}</span>${btn}</div>`;
+    const worn = it.kind === 'clothes' && st.clothes && st.clothes[E.CLOTHES[it.id].slot] === it.id;
+    const btn = own && it.kind === 'clothes' ? `<button class="buy" data-dress="${it.id}">${I18N.th(worn ? 'kocka.clothes.remove' : 'kocka.clothes.wear')}</button>` : own ? `<span class="own">${I18N.th('kocka.shop.owned')}</span>` : `<button class="buy${it.affordable ? '' : ' dim'}" data-buy="${it.id}">${it.price} ${icon('pamlsky')}</button>`;
+    return `<div class="srow"><span class="sic">${it.kind === 'clothes' ? clothesArt(it.id) : A.item(shopArt(it.id))}</span><span class="snm"><b>${esc(shopName(it.id))}</b>${have}</span>${btn}</div>`;
   };
   const pantry = Object.keys(st.pantry || {}).filter(k => st.pantry[k] > 0 && E.CROPS[k]);
   $('#shopIn').innerHTML = `
@@ -11604,19 +11737,23 @@ function renderShop() {
     <div class="stat card">${icon('pamlsky')}<span>${I18N.th('kocka.shop.yours')}</span><b>${st.pamlsky}</b></div>
     ${KINDS.map(([k, key]) => { const its = list.filter(i => i.kind === k); return its.length ? `<section class="card"><h3>${I18N.th(key)}</h3>${its.map(row).join('')}</section>` : ''; }).join('')}
     ${pantry.length ? `<section class="card"><h3>${I18N.th('kocka.shop.sell')}</h3>${pantry.map(k => `<div class="srow"><span class="sic">${typeof A.crop === 'function' ? A.crop(k, 3) : ''}</span><span class="snm"><b>${esc(cropName(k))}</b><small>${I18N.th('kocka.shop.have', { n: st.pantry[k] })}</small></span>${E.CROPS[k].sell ? `<button class="buy" data-sell="${k}">+${E.CROPS[k].sell} ${icon('pamlsky')}</button>` : `<span class="own">${I18N.th('kocka.shop.forCat')}</span>`}</div>`).join('')}</section>` : ''}
-    ${locked.length ? `<section class="card"><h3>${I18N.th('kocka.shop.soon')}</h3>${locked.map(it => `<div class="srow lock"><span class="sic">${A.item(shopArt(it.id))}</span><span class="snm"><b>${esc(shopName(it.id))}</b><small>${I18N.th('kocka.shop.fromLevel', { level: levelName(it.bond) })}</small></span><span class="own">${it.price} ${icon('pamlsky')}</span></div>`).join('')}</section>` : ''}
+    ${locked.length ? `<section class="card"><h3>${I18N.th('kocka.shop.soon')}</h3>${locked.map(it => `<div class="srow lock"><span class="sic">${it.kind === 'clothes' ? clothesArt(it.id) : A.item(shopArt(it.id))}</span><span class="snm"><b>${esc(shopName(it.id))}</b><small>${I18N.th('kocka.shop.fromLevel', { level: levelName(it.bond) })}</small></span><span class="own">${it.price} ${icon('pamlsky')}</span></div>`).join('')}</section>` : ''}
     <p class="fnote">${I18N.th('kocka.shop.note')}</p>
     <button class="big" data-act="close">${I18N.th('kocka.backToCat')}</button>`;
 }
+let wardrobeEscape = false;
 function openShop() { hideToast(); renderShop(); $('#screenShop').hidden = false; $('#screenShop').scrollTop = 0; }
 $('#shopIn').addEventListener('click', e => {
-  if (e.target.closest('[data-act="close"]')) { $('#screenShop').hidden = true; refresh(); return; }
-  const b = e.target.closest('[data-buy],[data-sell]'); if (!b) return;
+  if (e.target.closest('[data-act="close"]')) { $('#screenShop').hidden = true; refresh(); if (wardrobeEscape) { wardrobeEscape = false; if (G.her === G.view && !K.lapView && !K.gone) { actHere('wardrobeWriggle', 'wriggle', {}, 1100, () => { const c = kPos(); K.place = { p: { room: G.her, pose: 'sit', fx: clamp(c.x + (c.x < 200 ? 100 : -100), 60, 340), fy: clamp(c.y, 450, 590), fast: 'run' }, until: perf() + 4000 }; update(); }); } } return; }
+  const b = e.target.closest('[data-buy],[data-sell],[data-dress]'); if (!b) return;
   const y = $('#screenShop').scrollTop;
-  const evs = b.dataset.buy ? doAct('buy', { id: b.dataset.buy }) : doAct('sell', { crop: b.dataset.sell, n: 1 });
+  const id = b.dataset.dress, slot = id && E.CLOTHES[id].slot;
+  const evs = id ? doAct('dress', G.st.clothes[slot] === id ? { slot } : { id }) : b.dataset.buy ? doAct('buy', { id: b.dataset.buy }) : doAct('sell', { crop: b.dataset.sell, n: 1 });
+  if (evs.some(e => e.type === 'dressed')) wardrobeEscape = false;
+  if (evs.some(e => e.type === 'dressEscape')) { toast(I18N.t('kocka.clothes.escape', { name: nm() }), 2600); wardrobeEscape = true; }
   const bad = evs.find(x => x.type === 'refused');
   renderShop(); $('#screenShop').scrollTop = y;
-  if (bad) toast(refusalText(bad), 2400);
+  if (bad && !id) toast(refusalText(bad), 2400);
 });
 
 /* ---------- Food, treats and seeds from the stock ---------- */
@@ -13195,6 +13332,7 @@ function palText(n, V, p) {
 // the engine says they are together (E.kid().koxa) and nobody else wants her.
 const KZ = { m: null, key: '', gen: 0, t: 0, s: 0, leaving: false, kAct: null, want: null, arrive: false, where: '', over: null, play: 0 };
 const GB = () => A.girlBox || { w: 240, h: 340, ax: 120, ay: 330 };
+const kidDepth = y => depth(y) * 0.78;
 const KID_SPEED = 95;                                            // room units a second (at scale 1)
 const kidRoom = where => (where === 'garden' ? 'garden' : 'living');
 const KID_AT = { garden: { x: 118, y: 505 }, house: { x: 140, y: 556 } };   // her place in the scene (a house visit: the obývák rug)
@@ -13237,7 +13375,7 @@ function kPath(m, pts, done) {
     if (i >= pts.length) { m.walking = false; if (done) done(); return; }
     const q = pts[i++], c = kCur(m), dist = Math.hypot(q.x - c.x, q.y - c.y);
     if (dist < 3) { next(); return; }
-    const sc = depth(q.y), dur = clamp(dist / (KID_SPEED * sc), 0.3, 8);
+    const sc = kidDepth(q.y), dur = clamp(dist / (KID_SPEED * sc), 0.3, 8);
     kSet(m, c.x, c.y, c.sc, 0); m.el.getBoundingClientRect();
     const step = ((A.girlStride || 144) / KID_SPEED).toFixed(2) + 's';
     for (const e of [m.el, m.arm]) e.style.setProperty('--kx-step', step);
@@ -13296,7 +13434,7 @@ function releaseKidKoxa() {
 // the engine's act as a scene: her place and pose (g), Koxa's part (KZ.want)
 function kidStage(k, show) {
   KZ.gen++; clearTimeout(KZ.t);
-  const gen = KZ.gen, room = kidRoom(k.where), B = KID_AT[k.where] || KID_AT.garden, H = E.health(G.st), sc = depth(B.y), joint = k.koxa;
+  const gen = KZ.gen, room = kidRoom(k.where), B = KID_AT[k.where] || KID_AT.garden, H = E.health(G.st), sc = kidDepth(B.y), joint = k.koxa;
   const g = { x: B.x, y: B.y, pose: 'stand', o: { mood: 'happy' }, seat: false };
   let kp = null;
   switch (k.act) {
@@ -13319,7 +13457,7 @@ function kidStage(k, show) {
       g.pose = 'sit'; g.o = { mood: 'happy', floor, lapCat: joint, layered: joint };
       if (!floor && bn) { g.x = bn.x; g.y = bn.y; g.seat = true; }
       if (joint) {
-        const s2 = g.seat ? depth(g.y + 60) : sc, lp = gPt('sit', g.o, 'lap', g, s2);
+        const s2 = g.seat ? kidDepth(g.y + 60) : sc, lp = gPt('sit', g.o, 'lap', g, s2);
         kp = { pose: pose('lapCurl', 'sleep'), fx: lp.x, fy: lp.y, sc: (A.girlLapCat || 130) / CAT * s2, raised: lp.y < RAISED_Y, o: { mood: 'happy', asleep: H.asleep || undefined, purring: H.asleep ? undefined : true } };
       }
       break;
@@ -13352,10 +13490,11 @@ function kidStage(k, show) {
   }
   const m = KZ.m;
   if (!show || !m || KZ.leaving) return;
+  m.arm.classList.toggle('pet', k.act === 'stroke' && joint);
   const put = () => {
     if (gen !== KZ.gen) return;
-    if (g.seat) { const P = A.girlPoints(g.pose, g.o); kSet(m, g.x, g.y, depth(g.y + 60), 0, P.anchor.x, P.anchor.y); }
-    else kSet(m, g.x, g.y, depth(g.y), 0);
+    if (g.seat) { const P = A.girlPoints(g.pose, g.o); kSet(m, g.x, g.y, kidDepth(g.y + 60), 0, P.anchor.x, P.anchor.y); }
+    else kSet(m, g.x, g.y, kidDepth(g.y), 0);
     kDraw(m, g.pose, g.o);
   };
   const c = kCur(m), to = g.seat ? { x: g.x + 6, y: 470 } : { x: g.x, y: g.y };
@@ -13372,7 +13511,7 @@ function drawKid() {
   if (show && !KZ.m) {
     KZ.m = kidMover(); KZ.s = V.s; KZ.key = '';
     const B = KID_AT[k.where] || KID_AT.garden, e = KZ.arrive && k.act === 'arrive' ? kidEntry(k.where) : B;
-    kSet(KZ.m, e.x, e.y, depth(e.y), 0); kDraw(KZ.m, 'stand', { mood: 'happy' });
+    kSet(KZ.m, e.x, e.y, kidDepth(e.y), 0); kDraw(KZ.m, 'stand', { mood: 'happy' });
     if (e !== B) { KZ.m.el.classList.add('away'); KZ.m.arm.classList.add('away'); void KZ.m.el.offsetWidth; KZ.m.el.classList.remove('away'); KZ.m.arm.classList.remove('away'); }
   } else if (show && KZ.s !== V.s) { KZ.s = V.s; kSet(KZ.m, KZ.m.x, KZ.m.y, KZ.m.sc, 0, KZ.m.ax, KZ.m.ay); }
   if (k.act !== 'arrive') KZ.arrive = false;
@@ -13439,7 +13578,7 @@ function kidEvent(ev, events) {
       if (ev.where === 'garden' && ev.noticed === false) break;
       if (ev.where === 'garden' && !E.health(G.st).garden && !E.health(G.st).gardenAlone && ev.noticed) kidWindow(false);
       break;
-    case 'kidAct': if (k.here && kidShown(k)) { const s = kidActText(ev); if (s) toast(s, 2600); } break;
+    case 'kidAct': if (k.here && kidShown(k)) { const s = kidActText(ev); if (s && chatter('kid:' + ev.kind)) toast(s, 2600); } break;
     case 'kidNoticed': kidWindow(true); break;
     case 'kidLeave':
       if (K.place && K.place.p && K.place.p.room === 'living' && K.place.p.pose === 'window') K.place.until = Math.min(K.place.until, perf() + 4000);
@@ -13458,9 +13597,19 @@ function kidMenu() {
   showModal(`<h2>${I18N.th('kocka.kid.name')}</h2><p class="vwho">${I18N.th('kocka.kid.who')}</p><p class="hearts"><small>${I18N.th('kocka.album.withHer', withHerP(nm()))}</small> ${heartsOf(k.hearts)}</p>`, [
     { text: I18N.th('kocka.kid.talkBtn'), fn: () => doAct('kidTalk') },
     { text: I18N.th('kocka.kid.featherBtn'), cls: 'alt', fn: () => doAct('kidFeather', { toy }) },
+    { text: I18N.th('kocka.kid.offerBun'), cls: 'alt', fn: () => kidOffer('bun') },
+    { text: I18N.th('kocka.kid.offerBraid'), cls: 'alt', fn: () => kidOffer('braid') },
     { text: I18N.th('kocka.kid.photoBtn'), cls: 'alt', fn: kidPhoto },
     { text: I18N.th('kocka.vis.leave'), cls: 'alt' },
   ], 'vmenu');
+}
+// A small treat for Anička: her response is visual and does not change Koxa's food inventory.
+function kidOffer(kind) {
+  if (!kidShown(kidInfo()) || !KZ.m || KZ.leaving) return;
+  const m = KZ.m, previous = { pose: m.pose, o: m.o }, gen = KZ.gen;
+  kDraw(m, 'wave', { mood: 'happy' });
+  kidBubble(I18N.t(kind === 'bun' ? 'kocka.kid.thanksBun' : 'kocka.kid.thanksBraid'));
+  setTimeout(() => { if (KZ.m === m && KZ.gen === gen && !KZ.leaving) kDraw(m, previous.pose, previous.o); }, 3000);
 }
 // a photo of Anička (with Koxa when she is here too)
 const KID_PHOTO_POSE = { stand: 'stand', wave: 'wave', call: 'call', ribbon: 'ribbon', crouch: 'crouch', whisper: 'whisper' };
@@ -13535,7 +13684,7 @@ function photoHTML(p) {
   const room = p.room === 'lap' ? (typeof A.lap === 'function' ? A.lap({ phase: p.phase, season: p.season, place: 'chair' }) : '') : A.room({ id: p.room === 'walk' ? 'garden' : p.room, phase: p.phase, season: p.season, sunX: 0.5 });
   const pair = typeof p.vx === 'number' && p.visitor && p.room !== 'lap';   // Phase B: Koxa opposite the visitor
   const kid = p.kid && typeof A.girl === 'function' ? `<div class="ph-kid">${A.girl(KID_PHOTO_POSE[p.kpose] || 'wave', { mood: 'happy' })}</div>` : '';
-  const cat = p.nokoxa ? '' : `<div class="ph-cat${p.room === 'lap' ? ' lap' : ''}${kid ? ' withKid' : ''}"${pair ? ` style="left:${((400 - p.vx) / 4 - 32).toFixed(1)}%"` : ''}>${A.cat(p.room === 'lap' && hasPose('lapLoaf') && !/^lap/.test(p.pose) ? 'lapLoaf' : p.pose, { mood: p.mood })}</div>`;
+  const cat = p.nokoxa ? '' : `<div class="ph-cat${p.room === 'lap' ? ' lap' : ''}${kid ? ' withKid' : ''}"${pair ? ` style="left:${((400 - p.vx) / 4 - 32).toFixed(1)}%"` : ''}>${A.cat(p.room === 'lap' && hasPose('lapLoaf') && !/^lap/.test(p.pose) ? 'lapLoaf' : p.pose, { mood: p.mood, clothes: Object.fromEntries(['body', 'hat', 'mittens'].map(slot => [slot, E.CLOTHES && E.CLOTHES[p.clothes && p.clothes[slot]] || null])) })}</div>`;
   let vis = '', kits = '';
   if (p.visitor && typeof A.neighbour === 'function') {
     // where it stood (Phase B photos: vpose, vx, vflip), else the older place on the right
@@ -13806,6 +13955,9 @@ function renderSettings() {
     <section class="card"><h3>${I18N.th('common.look')}</h3>
       <div class="tiles">${THEMES.map(m => `<button class="tile" data-act="theme:${m.id}" aria-pressed="${S.theme === m.id}"><span class="swatch" data-theme="${m.id}"></span>${I18N.th(m.nameKey)}</button>`).join('')}</div>
     </section>
+    <section class="card"><h3>${I18N.th('kocka.settings.treeDecor')}</h3>
+      <div class="tiles">${['colour', 'white'].map(k => `<button class="tile" data-act="treeDecor:${k}" aria-pressed="${S.treeDecor === k}">${I18N.th(`kocka.settings.treeDecor.${k}`)}</button>`).join('')}</div>
+    </section>
     <section class="card"><h3>${I18N.th('kocka.settings.controls')}</h3>
       ${toggleRow('sound', I18N.th('kocka.settings.sound'), I18N.th('kocka.settings.soundNote'))}${toggleRow('vibrate', I18N.th('common.vibrate'))}
       ${toggleRow('tilt', I18N.th('kocka.settings.tilt'), I18N.th('kocka.settings.tiltNote'))}
@@ -13836,6 +13988,7 @@ $('#settingsIn').addEventListener('click', e => {
     if (s === 'none') { S.tilt = false; tilt.wanted = false; I.tilt.stop(); save(); toast(I18N.t('kocka.settings.tiltDenied')); } const y = $('#screenSettings').scrollTop; renderSettings(); $('#screenSettings').scrollTop = y; }); return; }
   if (act === 'toggle' && arg === 'realWeather') { wxToggle(); return; }   // its own flow: the first time asks first
   if (act === 'theme') S.theme = arg;
+  else if (act === 'treeDecor' && ['colour', 'white'].includes(arg)) { S.treeDecor = arg; roomKey = ''; }
   else if (act === 'wxCity') { if (arg !== S.wxCity && WX_CITIES.some(c => c.id === arg)) { S.wxCity = arg; wxCityChanged(); } }
   else if (act === 'toggle') {
     S[arg] = !S[arg];

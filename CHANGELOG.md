@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+- Kočka má nové oblečky, živější Aničku a dům, který se během roku proměňuje; opakované hlášky jsou méně časté.
+
 ## 1.0.35 – 2026-11-25
 
 - Sudoku: nové tlačítko **Pokus**. Když váháš, zkus číslo: co pak napíšeš, má jinou barvu a jedním ťuknutím na Zahodit se mřížka vrátí, jak byla (číslo, které vedlo ke sporu, může hra z políčka rovnou vyškrtnout). Pokus jde vnořit až třikrát, každý má svou barvu.

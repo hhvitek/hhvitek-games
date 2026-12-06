@@ -1160,6 +1160,56 @@ section('Shop');
   const pl = E.act(ty, 'play', 'bellBall', t0).events.find(e => e.type === 'played');
   ok(pl && pl.fav === (ty.traits.toy === 'ball') && pl.gain >= 30, `the bell ball plays (+${pl && pl.gain})`);
 }
+section('Clothes');
+{
+  const t = at(2026, 12, 12, 12), st = E.create(23, t, 'Koxa');
+  st.pamlsky = 1000;
+  const ids = ['snowCoat', 'santaHat', 'redMittens'];
+  const unowned = E.act(st, 'dress', { id: ids[0] }, t).events;
+  ok(unowned.some(e => e.type === 'refused') && !st.clothes.body, 'cannot dress in an unowned item');
+  for (const id of ids) {
+    const item = E.SHOP.find(x => x.id === id), before = st.pamlsky;
+    const bought = E.act(st, 'buy', { id }, t).events;
+    ok(!!item && bought.some(e => e.type === 'bought' && e.id === id) && st.owned[id] && st.pamlsky === before - item.price, `buy ${id} once at its listed price`);
+    const duplicate = E.act(st, 'buy', { id }, t).events;
+    ok(duplicate.some(e => e.type === 'refused') && st.pamlsky === before - item.price, `do not buy ${id} twice`);
+    let result = E.act(st, 'dress', { id }, t).events;
+    for (let i = 0; i < 2 && result.some(e => e.type === 'dressEscape'); i++) result = E.act(st, 'dress', { id }, t).events;
+    ok(result.some(e => e.type === 'dressed' && e.id === id) && st.clothes[E.CLOTHES[id].slot] === id, `dress ${id}`);
+  }
+  ok(ids.every(id => st.clothes[E.CLOTHES[id].slot] === id), 'three clothing slots can be combined');
+  const saved = clone(st); E.repair(saved);
+  ok(JSON.stringify(saved.clothes) === JSON.stringify(st.clothes), 'worn owned items survive save repair');
+  E.act(st, 'dress', { slot: 'hat' }, t);
+  ok(st.clothes.hat === null && st.clothes.body === ids[0] && st.clothes.mittens === ids[2], 'undressing one slot keeps the others');
+  const old = E.create(2, t, 'Koxa'); delete old.clothes; delete old.clothesTry; E.repair(old);
+  ok(['body', 'hat', 'mittens'].every(slot => old.clothes[slot] === null), 'older saves get an empty wardrobe');
+  const bad = clone(saved); bad.clothes = { body: 'santaHat', hat: 'snowHat', mittens: '__proto__' }; bad.clothesTry = { snowHat: true, santaHat: 'bad' }; E.repair(bad);
+  ok(Object.values(bad.clothes).every(id => id === null) && Object.keys(bad.clothesTry).length === 0, 'repair discards wrong slots, unowned and malformed clothing');
+  let escaped = false;
+  for (let seed = 0; seed < 100 && !escaped; seed++) {
+    const cat = E.create(seed, t, 'Koxa'); cat.needs.love = 100; cat.owned.snowCoat = true;
+    const first = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
+    if (first.some(e => e.type === 'dressEscape')) {
+      escaped = true;
+      ok(cat.clothes.body === null, 'escape leaves clothing unchanged');
+      const again = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
+      ok(again.some(e => e.type === 'dressed') && cat.clothes.body === 'snowCoat', 'a second attempt succeeds with full love');
+      E.act(cat, 'dress', { slot: 'body' }, t);
+      cat.needs.love = 30;
+      const low1 = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
+      const low2 = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
+      const low3 = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
+      ok(low1.some(e => e.type === 'dressEscape') && low2.some(e => e.type === 'dressEscape') && low3.some(e => e.type === 'dressed'), 'the preference returns later; lower love requires one more try');
+    }
+  }
+  ok(escaped, 'some cats resist a particular item');
+  const lap = E.create(31, t, 'Koxa'); E.act(lap, 'lapOn', null, t);
+  if (lap.lap) {
+    const result = E.act(lap, 'dress', { id: 'unknown' }, t).events;
+    ok(!!lap.lap && result.some(e => e.type === 'refused'), 'an attempt to dress her on the lap does not put her down');
+  } else ok(false, 'lap setup for clothing test');
+}
 section('Minigames');
 {
   const t0 = at(2026, 6, 10, 10), st = E.create(30, t0, 'Koxa'); st.pamlsky = 0; st.needs.fun = 20; st.needs.energy = 80;
@@ -1433,6 +1483,19 @@ section('Visitors');
 section('Album');
 {
   const t0 = at(2026, 6, 10, 10), st = E.create(70, t0, 'Koxa');
+  const dressed = E.create(702, t0, 'Koxa');
+  dressed.owned.snowCoat = true; dressed.owned.santaHat = true;
+  dressed.clothes.body = 'snowCoat'; dressed.clothes.hat = 'santaHat';
+  E.act(dressed, 'photo', {}, t0);
+  dressed.clothes.body = null; dressed.clothes.hat = null;
+  ok(JSON.stringify(dressed.album[0].clothes) === JSON.stringify({ body: 'snowCoat', hat: 'santaHat' }), 'photo keeps a snapshot after undressing');
+  delete dressed.owned.snowCoat; E.repair(dressed);
+  ok(JSON.stringify(dressed.album[0].clothes) === JSON.stringify({ body: 'snowCoat', hat: 'santaHat' }), 'photo outfit survives repair even without current ownership');
+  dressed.album[0].clothes = { body: 'santaHat', hat: '__proto__', mittens: 'redMittens' };
+  E.repair(dressed);
+  ok(JSON.stringify(dressed.album[0].clothes) === JSON.stringify({ mittens: 'redMittens' }), 'repair drops unknown and wrong-slot photo outfits');
+  delete dressed.album[0].clothes; E.repair(dressed);
+  ok(!('clothes' in dressed.album[0]), 'old photos remain without an outfit');
   const r = E.act(st, 'photo', { pose: 'stretch', room: 'kitchen', note: '  První fotka  ' }, t0).events;
   const p = st.album[0];
   ok(r.some(e => e.type === 'photo' && e.n === 1) && p.t === t0 && p.pose === 'stretch' && p.room === 'kitchen' && p.note === 'První fotka' && p.mood === E.mood(st) && p.phase === 'day' && p.season === 'summer', 'a photo record: pose, room, mood, phase, season, note, date');
@@ -4221,6 +4284,24 @@ section('Art: rearUp lifts her rear right under the finger (the Cat art block)')
   let A = null;
   try { A = new Function(asrc + '\nreturn KockaArt;')()(); } catch (e) { ok(false, 'Cat art block loads: ' + e.message); }
   if (A) {
+    // Seasonal scenes: assert the drawn elements, rather than generated SVG IDs.
+    const scene = (month, day, extra = {}) => A.room(Object.assign({ id: 'living', phase: 'day', season: 'winter', month, day, week: Math.floor((day - 1) / 7), weather: 'clear' }, extra));
+    const hasTree = svg => svg.includes('M41 290L66 334H16Z');
+    ok(!hasTree(scene(12, 9)) && hasTree(scene(12, 10)), 'Christmas tree appears on 10 December');
+    ok(hasTree(scene(1, 6)) && !hasTree(scene(1, 7)), 'Christmas tree remains through 6 January');
+    const white = scene(12, 15, { treeDecor: 'white' }), coloured = scene(12, 15, { treeDecor: 'colour' });
+    ok(white.includes('cx="30" cy="350" r="4" fill="#fff9e8"') && coloured.includes('cx="30" cy="350" r="4" fill="#c0392b"'), 'tree decorations follow the colour choice');
+    for (const id of ['living', 'kitchen', 'hall']) {
+      const opts = { id, phase: 'day', season: 'spring', month: 5, weather: 'clear' };
+      const first = A.room(Object.assign({}, opts, { day: 1, week: 0 }));
+      const second = A.room(Object.assign({}, opts, { day: 8, week: 1 }));
+      const heartPaths = svg => (svg.match(/<path d="M[^"\n]*c-14-9-6-18 0-11c6-7 14 2 0 11Z"/g) || []).join('');
+      ok(heartPaths(first) && heartPaths(first) !== heartPaths(second), id + ': seasonal decorations change with the week');
+    }
+    for (const id of ['living', 'kitchen', 'hall']) {
+      const clear = scene(1, 15, { id }), snow = scene(1, 15, { id, weather: 'snow' });
+      ok(!clear.includes('class="kx-snow"') && snow.includes('class="kx-snow"'), id + ': snow is shown through the window only while snowing');
+    }
     // a region path → polygons (M L H V C S Q T Z, absolute and relative; curves in 12 steps), hit by the nonzero rule
     const flatten = d => {
       const tok = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e-?\d+)?/g) || [], subs = [];
@@ -4963,9 +5044,11 @@ section('Anička');
     ok(E.act(k, 'kidFeather', {}, k.t + 2000).events.some(e => e.reason === 'kidResting'), 'one game a minute');
     for (let i = 0; i < 20; i++) E.act(k, 'kidFeather', {}, k.t + MIN + 1000);
     ok(k.kid.visit.fx.fun <= E.KID.cap.fun + 1e-9 && k.kid.visit.fg <= 0.5, `the feather is capped (fun ${k.kid.visit.fx.fun}, liking +${k.kid.visit.fg})`);
+    k.owned.flowerHat = true; k.clothes.hat = 'flowerHat';
     const n0 = k.album.length, ph = E.act(k, 'kidPhoto', { kpose: 'ribbon' }, k.t + 1000).events.find(e => e.type === 'photo');
     const p = k.album[k.album.length - 1], al = E.album(k);
     ok(ph && ph.kid && k.album.length === n0 + 1 && p.kid === true && p.kpose === 'ribbon' && p.room === 'living' && !p.nokoxa, 'kidPhoto: a record with kid and kpose in the album');
+    ok(JSON.stringify(p.clothes) === JSON.stringify({ hat: 'flowerHat' }), 'photo with Annie saves the outfit');
     ok(al.kid && al.kid.photos.length === 1 && al.photos.every(x => !x.kid) && al.kid.visits === 1 && al.kid.met === k.kid.met, 'album(st).kid: her own part; the other photos without hers');
     const r = clone(k); E.repair(r); ok(JSON.stringify(r) === JSON.stringify(k), 'canonical with her photo');
     E.act(k, 'kidPhoto', null, k.t + 2000);

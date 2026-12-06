@@ -1289,3 +1289,8 @@ passes silently.
 **14.4 The leaf pile.** `leafPile(st, t)`: autumn (Sep–Nov) and not scattered that local day. `leafJump` (in the garden,
 awake, not cross): fun +3, scattered until the next day; by herself in the garden with the player, a keyed chance 0.15 per
 10-minute slot (salts 19, 20), so at most once a day. Paw prints in the snow are the UI's.
+
+
+## Wardrobe and seasonal rooms
+
+The shop sells clothes for treats. Owned clothes have independent body, hat and mittens slots, validated on load. The cat has stable preferences; on disliked pieces she may escape before accepting a later attempt, more readily with full love. Dressing on the lap is refused without disturbing her. The room renderer receives the local calendar date and tree decoration preference; seasonal room decorations vary by week and the Christmas tree appears from 10 December through 6 January. Annie can be offered a bun or Christmas bread. Routine repeated descriptions are reduced per room.
