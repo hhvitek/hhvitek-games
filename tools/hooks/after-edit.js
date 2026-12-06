@@ -22,7 +22,7 @@ function targetsOf(rel) {
   }
   // a game file, its texts.js too (games/<id>/texts.js)
   const m = /^games\/([^/]+)\//.exec(rel);
-  if (m) return [m[1]];
+  if (m) return [fs.existsSync(path.join(ROOT, 'games', m[1], 'index.html')) ? m[1] : ''];
   if (rel === 'games/registry.js' || rel === 'README.md' || rel === 'tools/check.js') return ['']; // '' = everything
   // the shared texts and the texts checker: every game (and the shared texts, checked with the launcher)
   if (/^i18n\/[^/]+\.(js|json)$/.test(rel) || rel === 'tools/i18n.js') return [''];
@@ -30,22 +30,44 @@ function targetsOf(rel) {
   return null;
 }
 
-let input = '';
-process.stdin.on('data', d => { input += d; });
-process.stdin.on('end', () => {
-  let file = '';
-  try { file = (JSON.parse(input).tool_input || {}).file_path || ''; } catch (e) { process.exit(0); }
-  if (!file) process.exit(0);
-  if (process.platform === 'win32') file = file.replace(/^\/([a-z])\//i, '$1:/'); // a Git Bash path /c/… = C:/…
-  const rel =path.relative(ROOT, path.resolve(file)).split(path.sep).join('/');
-  const targets = targetsOf(rel);
-  if (!targets || !targets.length) process.exit(0);
+function relativeFile(file, cwd = process.cwd()) {
+  if (process.platform === 'win32') file = file.replace(/^\/([a-z])\//i, '$1:/'); // Git Bash /c/… = C:/…
+  const rel = path.relative(ROOT, path.resolve(cwd, file)).split(path.sep).join('/');
+  return rel && !path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('../') ? rel : null;
+}
+
+function checkTargets(targets) {
+  const unique = new Set(targets);
   const problems = [];
-  for (const t of targets) {
+  for (const t of unique.has('') ? [''] : unique) {
     const r = spawnSync(process.execPath, [CHECK, ...(t ? [t] : [])], { cwd: ROOT, encoding: 'utf8' });
-    if (r.status !== 0) problems.push((r.stdout || '').split('\n').filter(l => /^(FAIL|\s+- |no game)/.test(l)).join('\n'));
+    if (r.status === 0) continue;
+    const report = (r.stdout || '').split('\n').filter(l => /^(FAIL|\s+- |no game)/.test(l)).join('\n');
+    problems.push(report || r.error?.message || r.stderr?.trim() || `Check exited with ${r.signal || r.status}`);
   }
-  if (!problems.length) process.exit(0);
-  process.stderr.write(`tools/check.js found problems after the edit of ${rel} (fix them before you finish; see CLAUDE.md):\n${problems.join('\n')}\n`);
-  process.exit(2);
-});
+  return problems;
+}
+
+function checkAfterEdit(files) {
+  const problems = checkTargets(files.flatMap(file => targetsOf(file) || []));
+  if (!problems.length) return;
+  console.error(`tools/check.js found problems after editing ${files.join(', ')} (see CLAUDE.md):\n${problems.join('\n')}`);
+  process.exitCode = 2;
+}
+
+async function readHookInput() {
+  process.stdin.setEncoding('utf8');
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  return JSON.parse(input || '{}');
+}
+
+if (require.main === module) {
+  readHookInput().catch(() => null).then(data => {
+    const file = data?.tool_input?.file_path;
+    const rel = typeof file === 'string' && relativeFile(file);
+    if (rel) checkAfterEdit([rel]);
+  });
+}
+
+module.exports = { relativeFile, targetsOf, checkTargets, checkAfterEdit, readHookInput };

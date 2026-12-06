@@ -14,6 +14,7 @@
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { isPlayerFile } = require('./player-files.js');
 
 const ROOT = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -25,8 +26,6 @@ const die = msg => { console.error(`release: ${msg}`); process.exit(1); };
 const UNRELEASED = 'Nevydáno';
 const RELEASE_TITLE = /^(\d+\.\d+\.\d+) – (\d{4}-\d{2}-\d{2})$/;
 const VERSION_LINE = /^globalThis\.APP_VERSION = \{ version: '(\d+\.\d+\.\d+)', date: '(\d{4}-\d{2}-\d{2})' \};\r?$/m; // \r?: a copy saved with Windows line ends
-// Files the player never gets (tools/release.js asks for at least one other changed file since the last tag)
-const NOT_FOR_PLAYERS = [/^(tools|docs|\.claude|\.github|\.playwright-mcp|games\/_template)\//, /\.md$/, /^\.git/, /^LICENSE$/, /^\.mcp\.json$/];
 
 function readVersion() {
   const m = VERSION_LINE.exec(read('version.js'));
@@ -107,7 +106,7 @@ function release(kind, { dryRun, push, trailers }) {
 
   // something the player gets must have changed since the last release
   const changed = (last ? git('diff', '--name-only', `${last}..HEAD`) : git('ls-files')).split('\n').filter(Boolean);
-  const forPlayers = changed.filter(f => !NOT_FOR_PLAYERS.some(re => re.test(f)));
+  const forPlayers = changed.filter(isPlayerFile);
   if (!forPlayers.length) die(changed.length ? `nothing for the players changed since ${last}, only ${changed.join(', ')}` : `nothing changed since ${last}`);
 
   const log = parseChangelog(read('CHANGELOG.md'));

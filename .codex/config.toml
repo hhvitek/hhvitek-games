@@ -1,0 +1,6 @@
+# Start Codex at the project root for the same screenshot paths used by Claude Code.
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@latest", "--headless", "--isolated", "--browser", "chrome", "--output-dir", ".playwright-mcp"]
+startup_timeout_sec = 60
+tool_timeout_sec = 300

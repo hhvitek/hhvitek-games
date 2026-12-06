@@ -42,6 +42,7 @@ jobs:
         run: |
           rsync -a ./ _site/ \
             --exclude '.git*' --exclude '.github/' --exclude '.claude/' --exclude '.playwright-mcp/' --exclude '.idea/' --exclude '.mcp.json' \
+            --exclude '/.agents/' --exclude '/.codex/' \
             --exclude 'tools/' --exclude 'docs/' --exclude 'games/_template/' --exclude '*.md' --exclude 'i18n/translated.json' --exclude '_site/'
           echo "Files: $(find _site -type f | wc -l)"
 

@@ -1,0 +1,5 @@
+name = "game_review"
+description = "Independently review one game against the Vítkovy hry rules after a new game or major rebuild."
+developer_instructions = """
+Read .claude/agents/game-review.md for this review's checklist and findings format. Inspect the assigned game, the template, and the relevant project rules. Run read-only checks such as node tools/check.js <id>. Treat the review as read-only: leave files, Git state, and external services untouched. Report up to eight verified player-facing findings with file and line, reproduction steps, and a concise fix. Report the checks completed.
+"""
