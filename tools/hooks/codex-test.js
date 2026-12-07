@@ -79,6 +79,17 @@ test('a patch path is relative to the Codex working directory and Claude still a
   assert.equal(invoke('before-stop.js', { stop_hook_active: true }).status, 0);
 });
 
+test('Stop detects a previously dirty file restored to its committed contents', t => {
+  const { write, codex } = fixture(t);
+  write('games/sample/index.html', 'dirty before the prompt');
+  assert.equal(codex('UserPromptSubmit').status, 0);
+  write('games/sample/index.html', 'working');
+  const stop = codex('Stop');
+  assert.equal(stop.status, 2);
+  assert.match(stop.stderr, /CHANGELOG\.md/);
+  assert.match(stop.stderr, /Screenshots are missing or out of date for sample/);
+});
+
 test('Codex-only edits require no player changelog', t => {
   const { write, codex } = fixture(t);
   assert.equal(codex('UserPromptSubmit').status, 0);

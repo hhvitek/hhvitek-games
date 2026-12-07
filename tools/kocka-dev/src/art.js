@@ -708,6 +708,11 @@ function KockaArt() {
     R.limb(line(px, py, px, ky), w, { fill, edge: !q.far });
     R.open(q.knee ? `rotate(${r1(q.knee)} ${px} ${ky})` : '', q.ph ? `kx-knee ${q.ph}` : '', px, ky);
     R.limb(line(px, ky, px, ky + l2), w - 1, { fill, edge: !q.far, paw: [w * 0.68, 4.5], toes: !q.far });
+    const mitten = q.front && R.o.clothes && R.o.clothes.mittens;
+    if (mitten && mitten.slot === 'mittens') {
+      const color = /^#[0-9a-f]{6}$/i.test(mitten.color) ? mitten.color : '#e63d54', accent = /^#[0-9a-f]{6}$/i.test(mitten.accent) ? mitten.accent : '#fff7e2';
+      R.raw(`<ellipse cx="${px}" cy="${ky + l2}" rx="9" ry="6" fill="${color}" stroke="#493841" stroke-width="2"/><path d="M${px - 6} ${ky + l2 - 4}h12" fill="none" stroke="${accent}" stroke-width="3"/>`);
+    }
     R.close(); R.close();
   }
   // the same curves as the CSS keyframes (kx-stride / kx-bend and the trot ones), for still frames: t = 0..1 of a step
@@ -728,7 +733,7 @@ function KockaArt() {
     const ph = k => (still ? Object.assign({}, legAngles('walk', t + (k ? 0.5 : 0))) : { ph: k ? 'kx-phB' : 'kx-phA' });
     const sh = trot ? [92, 126] : [96, 128], hip = trot ? [148, 124] : [146, 128];
     // far legs (behind the body): front B, hind A; near legs: front A, hind B (diagonal pairs move together)
-    leg(R, sh[0] + 4, sh[1] + 4, 25, 28, 12, Object.assign({ far: true }, ph(1)));
+    leg(R, sh[0] + 4, sh[1] + 4, 25, 28, 12, Object.assign({ far: true, front: true }, ph(1)));
     leg(R, hip[0] - 3, hip[1] + 4, 23, 30, 13, Object.assign({ far: true }, ph(0)));
     R.open('', still ? '' : 'kx-bobber', 118, 186);
     R.open(btfY(o, 128));
@@ -738,7 +743,7 @@ function KockaArt() {
     tail(R, trot ? [166, 118, 182, 114, 192, 112, 199, 102] : [164, 120, 182, 106, 182, 82, 192, 72]);
     R.close();
     leg(R, hip[0] + 2, hip[1] + 8, 22, 30, 13, ph(1));
-    leg(R, sh[0], sh[1] + 6, 24, 27, 12, ph(0));
+    leg(R, sh[0], sh[1] + 6, 24, 27, 12, Object.assign({ front: true }, ph(0)));
     head(R, trot ? 62 : 66, trot ? 112 : 110, 0.88, trot ? -2 : -6, trot ? H(e, { eyes: o.asleep || o.ill ? e.eyes : 'wide', ears: o.ears || 'up' }) : e);
     R.region('back', trot ? ellPoly(120, 124, 52, 19) : ellPoly(120, 128, 48, 21), [1, 0]);
     R.mid = [120, 126];
@@ -972,7 +977,7 @@ function KockaArt() {
   function run(R, o, e) {
     R.cls = 'kx-gait kx-run';
     R.shadow = [116, 186, 62, 5];
-    leg(R, 92, 126, 25, 29, 12, { far: true, ph: 'kx-phC' });
+    leg(R, 92, 126, 25, 29, 12, { far: true, front: true, ph: 'kx-phC' });
     leg(R, 146, 124, 24, 31, 13, { far: true, ph: 'kx-phE' });
     R.open('', 'kx-rocker', 118, 124);
     R.open(btfY(o, 122));
@@ -982,7 +987,7 @@ function KockaArt() {
     tail(R, [170, 114, 184, 110, 194, 104, 199, 92]);
     R.close();
     leg(R, 154, 128, 23, 31, 13, { ph: 'kx-phD' });
-    leg(R, 86, 128, 25, 29, 12, { ph: 'kx-phA' });
+    leg(R, 86, 128, 25, 29, 12, { front: true, ph: 'kx-phA' });
     head(R, 54, 108, 0.84, 2, H(e, { eyes: wide(o, e), ears: o.ears || 'turned', blush: false }));
     R.region('back', ellPoly(118, 120, 58, 17), [1, 0]);
     R.mid = [118, 120];
@@ -1257,7 +1262,7 @@ function KockaArt() {
         const [hx, hy] = R.headPt, c = colour(hat, 'color', '#d92b3f'), a = colour(hat, 'accent', '#ffffff');
         R.top.push(`<g transform="translate(${hx} ${hy}) rotate(${R.headAngle || 0}) scale(${R.headScale || 1})" stroke="#493841" stroke-width="2" stroke-linejoin="round"><path d="M-20 -29q4-27 21-30q16 4 19 30z" fill="${c}"/><path d="M-22 -29q22-5 44 0v7q-22-5-44 0z" fill="${a}"/><circle cx="2" cy="-60" r="5" fill="${a}"/></g>`);
       }
-      if (mittens && mittens.slot === 'mittens') {
+      if (mittens && mittens.slot === 'mittens' && !['walk', 'trot', 'run'].includes(p) && !/^walk[0-9]/.test(p)) {
         const c = colour(mittens, 'color', '#e63d54'), a = colour(mittens, 'accent', '#fff7e2'), y = Math.min(184, my + 35);
         const paws = p === 'groom' ? [[87, 177], [110, 92]] : p === 'swipe' ? [[96, 180], [28, 56]] : p === 'sit' ? [[87, 177], [113, 177]] : (p === 'loaf' || p === 'lapLoaf') ? [[64, 183], [87, 184]] : (p === 'sleep' || p === 'lapCurl') ? [[62, 182], [84, 184]] : p === 'sideLie' ? [[48, 188], [112, 190]] : [[mx - 18, y], [mx + 18, y]];
         R.top.push(`<g fill="${c}" stroke="#493841" stroke-width="2">${paws.map(([x, py]) => `<ellipse cx="${x}" cy="${py}" rx="9" ry="6"/><path d="M${x-6} ${py-4}h12" fill="none" stroke="${a}" stroke-width="3"/>`).join('')}</g>`);

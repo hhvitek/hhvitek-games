@@ -2274,7 +2274,7 @@ function KockaEngine() {
         break;
       }
       case 'dress': {
-        if (sleeping()) return no('asleep');
+        if (sleeping()) break;
         if (a.id == null) {
           if (!['body', 'hat', 'mittens'].includes(a.slot)) return no('cantNow');
           st.clothes[a.slot] = null;

@@ -1164,6 +1164,9 @@ section('Clothes');
 {
   const t = at(2026, 12, 12, 12), st = E.create(23, t, 'Koxa');
   st.pamlsky = 1000;
+  const sleeper = clone(st); sleeper.asleep = true; sleeper.sleepAt = t; sleeper.wakeAt = t + H;
+  const sleepingDress = E.act(sleeper, 'dress', { slot: 'hat' }, t).events;
+  ok(sleepingDress.filter(e => e.type === 'refused' && e.reason === 'asleep').length === 1, 'dressing asleep emits one refusal');
   const ids = ['snowCoat', 'santaHat', 'redMittens'];
   const unowned = E.act(st, 'dress', { id: ids[0] }, t).events;
   ok(unowned.some(e => e.type === 'refused') && !st.clothes.body, 'cannot dress in an unowned item');

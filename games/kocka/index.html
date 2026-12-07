@@ -1161,6 +1161,11 @@ function KockaArt() {
     R.limb(line(px, py, px, ky), w, { fill, edge: !q.far });
     R.open(q.knee ? `rotate(${r1(q.knee)} ${px} ${ky})` : '', q.ph ? `kx-knee ${q.ph}` : '', px, ky);
     R.limb(line(px, ky, px, ky + l2), w - 1, { fill, edge: !q.far, paw: [w * 0.68, 4.5], toes: !q.far });
+    const mitten = q.front && R.o.clothes && R.o.clothes.mittens;
+    if (mitten && mitten.slot === 'mittens') {
+      const color = /^#[0-9a-f]{6}$/i.test(mitten.color) ? mitten.color : '#e63d54', accent = /^#[0-9a-f]{6}$/i.test(mitten.accent) ? mitten.accent : '#fff7e2';
+      R.raw(`<ellipse cx="${px}" cy="${ky + l2}" rx="9" ry="6" fill="${color}" stroke="#493841" stroke-width="2"/><path d="M${px - 6} ${ky + l2 - 4}h12" fill="none" stroke="${accent}" stroke-width="3"/>`);
+    }
     R.close(); R.close();
   }
   // the same curves as the CSS keyframes (kx-stride / kx-bend and the trot ones), for still frames: t = 0..1 of a step
@@ -1181,7 +1186,7 @@ function KockaArt() {
     const ph = k => (still ? Object.assign({}, legAngles('walk', t + (k ? 0.5 : 0))) : { ph: k ? 'kx-phB' : 'kx-phA' });
     const sh = trot ? [92, 126] : [96, 128], hip = trot ? [148, 124] : [146, 128];
     // far legs (behind the body): front B, hind A; near legs: front A, hind B (diagonal pairs move together)
-    leg(R, sh[0] + 4, sh[1] + 4, 25, 28, 12, Object.assign({ far: true }, ph(1)));
+    leg(R, sh[0] + 4, sh[1] + 4, 25, 28, 12, Object.assign({ far: true, front: true }, ph(1)));
     leg(R, hip[0] - 3, hip[1] + 4, 23, 30, 13, Object.assign({ far: true }, ph(0)));
     R.open('', still ? '' : 'kx-bobber', 118, 186);
     R.open(btfY(o, 128));
@@ -1191,7 +1196,7 @@ function KockaArt() {
     tail(R, trot ? [166, 118, 182, 114, 192, 112, 199, 102] : [164, 120, 182, 106, 182, 82, 192, 72]);
     R.close();
     leg(R, hip[0] + 2, hip[1] + 8, 22, 30, 13, ph(1));
-    leg(R, sh[0], sh[1] + 6, 24, 27, 12, ph(0));
+    leg(R, sh[0], sh[1] + 6, 24, 27, 12, Object.assign({ front: true }, ph(0)));
     head(R, trot ? 62 : 66, trot ? 112 : 110, 0.88, trot ? -2 : -6, trot ? H(e, { eyes: o.asleep || o.ill ? e.eyes : 'wide', ears: o.ears || 'up' }) : e);
     R.region('back', trot ? ellPoly(120, 124, 52, 19) : ellPoly(120, 128, 48, 21), [1, 0]);
     R.mid = [120, 126];
@@ -1425,7 +1430,7 @@ function KockaArt() {
   function run(R, o, e) {
     R.cls = 'kx-gait kx-run';
     R.shadow = [116, 186, 62, 5];
-    leg(R, 92, 126, 25, 29, 12, { far: true, ph: 'kx-phC' });
+    leg(R, 92, 126, 25, 29, 12, { far: true, front: true, ph: 'kx-phC' });
     leg(R, 146, 124, 24, 31, 13, { far: true, ph: 'kx-phE' });
     R.open('', 'kx-rocker', 118, 124);
     R.open(btfY(o, 122));
@@ -1435,7 +1440,7 @@ function KockaArt() {
     tail(R, [170, 114, 184, 110, 194, 104, 199, 92]);
     R.close();
     leg(R, 154, 128, 23, 31, 13, { ph: 'kx-phD' });
-    leg(R, 86, 128, 25, 29, 12, { ph: 'kx-phA' });
+    leg(R, 86, 128, 25, 29, 12, { front: true, ph: 'kx-phA' });
     head(R, 54, 108, 0.84, 2, H(e, { eyes: wide(o, e), ears: o.ears || 'turned', blush: false }));
     R.region('back', ellPoly(118, 120, 58, 17), [1, 0]);
     R.mid = [118, 120];
@@ -1710,7 +1715,7 @@ function KockaArt() {
         const [hx, hy] = R.headPt, c = colour(hat, 'color', '#d92b3f'), a = colour(hat, 'accent', '#ffffff');
         R.top.push(`<g transform="translate(${hx} ${hy}) rotate(${R.headAngle || 0}) scale(${R.headScale || 1})" stroke="#493841" stroke-width="2" stroke-linejoin="round"><path d="M-20 -29q4-27 21-30q16 4 19 30z" fill="${c}"/><path d="M-22 -29q22-5 44 0v7q-22-5-44 0z" fill="${a}"/><circle cx="2" cy="-60" r="5" fill="${a}"/></g>`);
       }
-      if (mittens && mittens.slot === 'mittens') {
+      if (mittens && mittens.slot === 'mittens' && !['walk', 'trot', 'run'].includes(p) && !/^walk[0-9]/.test(p)) {
         const c = colour(mittens, 'color', '#e63d54'), a = colour(mittens, 'accent', '#fff7e2'), y = Math.min(184, my + 35);
         const paws = p === 'groom' ? [[87, 177], [110, 92]] : p === 'swipe' ? [[96, 180], [28, 56]] : p === 'sit' ? [[87, 177], [113, 177]] : (p === 'loaf' || p === 'lapLoaf') ? [[64, 183], [87, 184]] : (p === 'sleep' || p === 'lapCurl') ? [[62, 182], [84, 184]] : p === 'sideLie' ? [[48, 188], [112, 190]] : [[mx - 18, y], [mx + 18, y]];
         R.top.push(`<g fill="${c}" stroke="#493841" stroke-width="2">${paws.map(([x, py]) => `<ellipse cx="${x}" cy="${py}" rx="9" ry="6"/><path d="M${x-6} ${py-4}h12" fill="none" stroke="${a}" stroke-width="3"/>`).join('')}</g>`);
@@ -7091,7 +7096,7 @@ function KockaEngine() {
         break;
       }
       case 'dress': {
-        if (sleeping()) return no('asleep');
+        if (sleeping()) break;
         if (a.id == null) {
           if (!['body', 'hat', 'mittens'].includes(a.slot)) return no('cantNow');
           st.clothes[a.slot] = null;
@@ -11744,7 +11749,19 @@ function renderShop() {
 let wardrobeEscape = false;
 function openShop() { hideToast(); renderShop(); $('#screenShop').hidden = false; $('#screenShop').scrollTop = 0; }
 $('#shopIn').addEventListener('click', e => {
-  if (e.target.closest('[data-act="close"]')) { $('#screenShop').hidden = true; refresh(); if (wardrobeEscape) { wardrobeEscape = false; if (G.her === G.view && !K.lapView && !K.gone) { actHere('wardrobeWriggle', 'wriggle', {}, 1100, () => { const c = kPos(); K.place = { p: { room: G.her, pose: 'sit', fx: clamp(c.x + (c.x < 200 ? 100 : -100), 60, 340), fy: clamp(c.y, 450, 590), fast: 'run' }, until: perf() + 4000 }; update(); }); } } return; }
+  if (e.target.closest('[data-act="close"]')) {
+    $('#screenShop').hidden = true; refresh();
+    const escaped = wardrobeEscape; wardrobeEscape = false;
+    if (!escaped || G.her !== G.view || K.lapView || K.gone) return;
+    const cat = G.st, room = G.her;
+    actHere('wardrobeWriggle', 'wriggle', {}, 1100, () => {
+      if (G.st !== cat || G.her !== room || G.view !== room || K.lapView || K.gone || K.carry || K.act) return;
+      const c = kPos();
+      K.place = { p: { room, pose: 'sit', fx: clamp(c.x + (c.x < 200 ? 100 : -100), 60, 340), fy: clamp(c.y, 450, 590), fast: 'run' }, until: perf() + 4000 };
+      update();
+    });
+    return;
+  }
   const b = e.target.closest('[data-buy],[data-sell],[data-dress]'); if (!b) return;
   const y = $('#screenShop').scrollTop;
   const id = b.dataset.dress, slot = id && E.CLOTHES[id].slot;
@@ -13358,9 +13375,13 @@ function kCur(m) {
   try { const t = new DOMMatrixReadOnly(getComputedStyle(m.el).transform), sc = t.a || m.sc, r = toRoom(t.e + m.ax * V.s * sc, t.f + m.ay * V.s * sc); return { x: r.x, y: r.y, sc }; } catch (e) { return { x: m.x, y: m.y, sc: m.sc }; }
 }
 function kDraw(m, ps, o) {
+  m.pose = ps; m.o = o;
+  kPaint(m, m.offer ? 'wave' : ps, m.offer ? { mood: 'happy' } : o);
+}
+function kPaint(m, ps, o) {
   const key = ps + JSON.stringify(o);
   if (key === m.key) return;
-  m.key = key; m.pose = ps; m.o = o;
+  m.key = key; m.drawnPose = ps; m.drawnOptions = o;
   const q = Object.assign({}, o); delete q.layered; m.layered = !!o.layered;
   m.el.firstChild.innerHTML = A.girl(ps, m.layered ? Object.assign({}, q, { layer: 'body' }) : q);
   m.arm.firstChild.innerHTML = m.layered ? A.girl(ps, Object.assign({}, q, { layer: 'arm' })) : '';
@@ -13402,7 +13423,7 @@ function dropKidMover() {
 function kidLeaveShow() {
   const m = KZ.m; releaseKidKoxa(); KZ.key = '';
   if (!m || KZ.leaving) return;
-  KZ.leaving = true; KZ.gen++; clearTimeout(KZ.t); kidBubble(null);
+  KZ.leaving = true; m.offer = null; KZ.gen++; clearTimeout(KZ.t); kidBubble(null);
   kPath(m, [kidEntry(KZ.where)], () => {
     m.el.classList.add('away'); m.arm.classList.add('away');
     setTimeout(() => { m.gen++; m.el.remove(); m.arm.remove(); if (KZ.m === m) { KZ.m = null; KZ.leaving = false; } }, 700);
@@ -13533,7 +13554,7 @@ let kbT = 0;
 function kidBubble(text, ms = 3400) {
   const b = $('#kbubble'); clearTimeout(kbT);
   if (!text || !KZ.m) { b.classList.add('hide'); return; }
-  const m = KZ.m, P = A.girlPoints(m.pose || 'stand', m.o || {}), r = m.el.getBoundingClientRect(), s = sceneEl.getBoundingClientRect();
+  const m = KZ.m, P = A.girlPoints(m.drawnPose || 'stand', m.drawnOptions || {}), r = m.el.getBoundingClientRect(), s = sceneEl.getBoundingClientRect();
   const x = r.left - s.left + P.head.x / GB().w * r.width, y = r.top - s.top + (P.head.y - 46) / GB().h * r.height;
   b.textContent = text;
   Object.assign(b.style, { left: clamp(x, 90, V.W - 90) + 'px', top: Math.max(70, y) + 'px' });
@@ -13606,10 +13627,10 @@ function kidMenu() {
 // A small treat for Anička: her response is visual and does not change Koxa's food inventory.
 function kidOffer(kind) {
   if (!kidShown(kidInfo()) || !KZ.m || KZ.leaving) return;
-  const m = KZ.m, previous = { pose: m.pose, o: m.o }, gen = KZ.gen;
-  kDraw(m, 'wave', { mood: 'happy' });
+  const m = KZ.m, offer = {};
+  m.offer = offer; kPaint(m, 'wave', { mood: 'happy' });
   kidBubble(I18N.t(kind === 'bun' ? 'kocka.kid.thanksBun' : 'kocka.kid.thanksBraid'));
-  setTimeout(() => { if (KZ.m === m && KZ.gen === gen && !KZ.leaving) kDraw(m, previous.pose, previous.o); }, 3000);
+  setTimeout(() => { if (m.offer !== offer) return; m.offer = null; if (KZ.m === m && !KZ.leaving) kPaint(m, m.pose, m.o); }, 3000);
 }
 // a photo of Anička (with Koxa when she is here too)
 const KID_PHOTO_POSE = { stand: 'stand', wave: 'wave', call: 'call', ribbon: 'ribbon', crouch: 'crouch', whisper: 'whisper' };
@@ -13618,7 +13639,7 @@ function kidPhoto() {
   const f = $('#flash'); f.hidden = false; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); setTimeout(() => { f.hidden = true; }, 500);
   buzz(15);
   const pz = K.pose && !/^(walk|trot|jump|carried|wriggle|lap)/.test(K.pose) ? K.pose : 'sit';
-  doAct('kidPhoto', { pose: pz, kpose: (KZ.m && KID_PHOTO_POSE[KZ.m.pose]) || 'wave', nokoxa: !kIn || undefined });
+  doAct('kidPhoto', { pose: pz, kpose: (KZ.m && KID_PHOTO_POSE[KZ.m.drawnPose]) || 'wave', nokoxa: !kIn || undefined });
 }
 // the game was opened (Phase 4b): the engine may let a guest come a few minutes later (st.due). Called at start, on a
 // pageshow from the back-forward cache and when the page is shown again after more than 10 min hidden, always after
@@ -13997,6 +14018,7 @@ $('#settingsIn').addEventListener('click', e => {
   }
   else if (act === 'reset') { S = Object.assign({}, DEFAULTS, { name: G.st.name }); wxDrop(); toast(I18N.t('kocka.settings.resetDone')); }
   normalize(S); applySettings(); save();
+  if (act === 'treeDecor' || act === 'reset') drawRoom();
   const y = $('#screenSettings').scrollTop; renderSettings(); $('#screenSettings').scrollTop = y;
 });
 function applySettings() {

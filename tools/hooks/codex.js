@@ -54,8 +54,10 @@ function run(data) {
   }
   if (data.hook_event_name === 'Stop' && baseline?.turn === data.turn_id) {
     fs.rmSync(stateFile, { force: true });
-    const changed = Object.entries(fingerprints()).filter(([file, signature]) =>
-      !Object.hasOwn(baseline.files, file) || baseline.files[file] !== signature).map(([file]) => file);
+    const current = fingerprints();
+    const changed = [...new Set([...Object.keys(baseline.files), ...Object.keys(current)])]
+      .filter(file => !Object.hasOwn(baseline.files, file) || !Object.hasOwn(current, file) ||
+        baseline.files[file] !== current[file]);
     if (changed.length) checkBeforeStop(changed);
   }
 }
