@@ -3185,6 +3185,18 @@ function KockaEngine() {
     }
     if (Object.keys(saved).length) p.clothes = saved;
   }
+  // Only a complete, validated environment is kept; old or damaged photos keep the old defaults.
+  function photoEnvironment(p, e) {
+    const holidays = ['advent', 'mikulas', 'vanoce', 'silvestr', 'masopust', 'velikonoce', 'carodejnice', 'dusicky', 'narozeniny'];
+    if (!e || typeof e !== 'object' || !['clear', 'cloudy', 'fog', 'rain', 'storm', 'snow'].includes(e.weather) ||
+        !(e.temp === null || (typeof e.temp === 'number' && Number.isFinite(e.temp) && e.temp >= -100 && e.temp <= 100)) ||
+        !Number.isFinite(e.sunX) || e.sunX < 0 || e.sunX > 1 || !['white', 'colour'].includes(e.treeDecor) ||
+        !Number.isInteger(e.month) || e.month < 1 || e.month > 12 || !Number.isInteger(e.day) || e.day < 1 || e.day > 31 ||
+        !Number.isInteger(e.week) || e.week !== Math.floor((e.day - 1) / 7) || !Array.isArray(e.holiday) ||
+        e.holiday.length > holidays.length || e.holiday.some(h => !holidays.includes(h)) || new Set(e.holiday).size !== e.holiday.length) return;
+    p.environment = { weather: e.weather, temp: e.temp, sunX: e.sunX, treeDecor: e.treeDecor,
+      month: e.month, day: e.day, week: e.week, holiday: e.holiday.slice() };
+  }
   // feedVisitor / strokeVisitor / treatVisitor / playVisitor / photo / deletePhoto; returns a refusal or null
   function socialAct(st, action, a, t, ev) {
     if (action === 'photo') {
@@ -3208,6 +3220,8 @@ function KockaEngine() {
       if (nokoxa) p.nokoxa = true;
       else photoClothes(p, st.clothes);
       if (outside && st.visit && st.visit.kits) photoKits(st, p, st.visit.kits);   // the mother's small kittens are in it too
+      photoEnvironment(p, a.environment);
+      if (room === 'lap' && ['chair', 'bench'].includes(a.place)) p.place = a.place;
       st.album.push(p);
       ev.push({ type: 'photo', n: st.album.length });
       return null;
@@ -3433,6 +3447,8 @@ function KockaEngine() {
       if (p.nokoxa === true && (q.visitor || q.kid)) q.nokoxa = true;
       if (!q.nokoxa) photoClothes(q, p.clothes);
       if (q.visitor && Array.isArray(p.kits)) photoKits(st, q, p.kits);
+      photoEnvironment(q, p.environment);
+      if (q.room === 'lap' && ['chair', 'bench'].includes(p.place)) q.place = p.place;
       st.album.push(q);
     }
   }
@@ -3762,6 +3778,7 @@ function KockaEngine() {
         phase: dayPhase(t), season: season(t), note: '', visitor: null, kid: true, kpose: str(a.kpose, 20) || V.act.kind };
       if (!here || a.nokoxa === true) p.nokoxa = true;
       else photoClothes(p, st.clothes);
+      photoEnvironment(p, a.environment);
       st.album.push(p);
       ev.push({ type: 'photo', n: st.album.length, kid: true });
       return null;

@@ -7,6 +7,14 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+- Kočka: pamlsky se bezpečně převedou i po potížích s uložením a starší otevřená karta nepřepíše novější hru.
+- Kočka: při přerušení dotyku se pilulka vrátí na své místo.
+
+- Kočka: laser v minihře zhasne i po puštění prstu mimo scénu.
+- Kočka: fotky v deníčku si pamatují počasí, výzdobu i posezení na zahradní lavičce z okamžiku pořízení.
+- Kočka: minihry se při opuštění hry nebo otevření obrazovky pozastaví.
+- Kočka: smazaná uložená hra se už neobnoví ze starší otevřené karty.
+
 ## 1.0.36 – 2026-12-07
 
 - Kočka má nové oblečky, živější Aničku a dům, který se během roku proměňuje. Ozdoby na vánočním stromku si můžeš vybrat a běžné hlášky se opakují méně často.

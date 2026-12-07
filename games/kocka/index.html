@@ -371,6 +371,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .ph > svg{position:relative;display:block;width:100%;height:auto;aspect-ratio:200/236}
 .ph-in{position:absolute;left:6%;top:5.08%;width:88%;height:74.58%;overflow:hidden;background:#ead7b6}
 .ph-in > svg{position:absolute;inset:0;width:100%;height:100%}
+.ph-in > .kx-room *{animation:none}
 .ph-cat{position:absolute;left:18%;bottom:2%;width:64%;aspect-ratio:1}
 .ph-cat.lap{left:-5%;bottom:-6%;width:110%}
 .ph-vis{position:absolute;right:-4%;bottom:4%;width:42%;aspect-ratio:1}
@@ -8007,6 +8008,18 @@ function KockaEngine() {
     }
     if (Object.keys(saved).length) p.clothes = saved;
   }
+  // Only a complete, validated environment is kept; old or damaged photos keep the old defaults.
+  function photoEnvironment(p, e) {
+    const holidays = ['advent', 'mikulas', 'vanoce', 'silvestr', 'masopust', 'velikonoce', 'carodejnice', 'dusicky', 'narozeniny'];
+    if (!e || typeof e !== 'object' || !['clear', 'cloudy', 'fog', 'rain', 'storm', 'snow'].includes(e.weather) ||
+        !(e.temp === null || (typeof e.temp === 'number' && Number.isFinite(e.temp) && e.temp >= -100 && e.temp <= 100)) ||
+        !Number.isFinite(e.sunX) || e.sunX < 0 || e.sunX > 1 || !['white', 'colour'].includes(e.treeDecor) ||
+        !Number.isInteger(e.month) || e.month < 1 || e.month > 12 || !Number.isInteger(e.day) || e.day < 1 || e.day > 31 ||
+        !Number.isInteger(e.week) || e.week !== Math.floor((e.day - 1) / 7) || !Array.isArray(e.holiday) ||
+        e.holiday.length > holidays.length || e.holiday.some(h => !holidays.includes(h)) || new Set(e.holiday).size !== e.holiday.length) return;
+    p.environment = { weather: e.weather, temp: e.temp, sunX: e.sunX, treeDecor: e.treeDecor,
+      month: e.month, day: e.day, week: e.week, holiday: e.holiday.slice() };
+  }
   // feedVisitor / strokeVisitor / treatVisitor / playVisitor / photo / deletePhoto; returns a refusal or null
   function socialAct(st, action, a, t, ev) {
     if (action === 'photo') {
@@ -8030,6 +8043,8 @@ function KockaEngine() {
       if (nokoxa) p.nokoxa = true;
       else photoClothes(p, st.clothes);
       if (outside && st.visit && st.visit.kits) photoKits(st, p, st.visit.kits);   // the mother's small kittens are in it too
+      photoEnvironment(p, a.environment);
+      if (room === 'lap' && ['chair', 'bench'].includes(a.place)) p.place = a.place;
       st.album.push(p);
       ev.push({ type: 'photo', n: st.album.length });
       return null;
@@ -8255,6 +8270,8 @@ function KockaEngine() {
       if (p.nokoxa === true && (q.visitor || q.kid)) q.nokoxa = true;
       if (!q.nokoxa) photoClothes(q, p.clothes);
       if (q.visitor && Array.isArray(p.kits)) photoKits(st, q, p.kits);
+      photoEnvironment(q, p.environment);
+      if (q.room === 'lap' && ['chair', 'bench'].includes(p.place)) q.place = p.place;
       st.album.push(q);
     }
   }
@@ -8584,6 +8601,7 @@ function KockaEngine() {
         phase: dayPhase(t), season: season(t), note: '', visitor: null, kid: true, kpose: str(a.kpose, 20) || V.act.kind };
       if (!here || a.nokoxa === true) p.nokoxa = true;
       else photoClothes(p, st.clothes);
+      photoEnvironment(p, a.environment);
       st.album.push(p);
       ev.push({ type: 'photo', n: st.album.length, kid: true });
       return null;
@@ -8753,19 +8771,60 @@ const A = KockaArt(), I = KockaInput(), E = KockaEngine();
 // S = settings, G = { st } where st is Koxa's life state from the engine (SPEC §10)
 let S, G;
 const now = () => (window.__kockaNow != null ? window.__kockaNow : Date.now()); // tests may move the clock (setNow)
-function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
-// ahead: how she will be while the game is closed (see forecast), written when the page is left
-function save(ahead) {
-  if (!G) return;
+/* ---------- Save ownership ---------- */
+// Every life has an identity shared by tabs. Removing the save and creating another life changes it, so an old
+// document cannot restore deleted data or overwrite a new cat, even if it missed a storage event in the BFCache.
+let saveSnapshot = null, lifeId = null, staleLife = false, treatTransfer = null;
+function newLifeId() {
+  try { const a = new Uint32Array(4); crypto.getRandomValues(a); return Array.from(a, n => n.toString(16).padStart(8, '0')).join(''); }
+  catch (e) { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2); }
+}
+function load() {
+  try { saveSnapshot = localStorage.getItem(KEY); const s = JSON.parse(saveSnapshot); lifeId = s && typeof s.lifeId === 'string' ? s.lifeId : null; treatTransfer = s && s.treatTransfer || null; return s; }
+  catch (e) { return null; }
+}
+function saveCurrent() {
+  if (staleLife) return false;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ v: 1, settings: S, st: G.st, unread: G.unread || 0, view: G.view, her: G.her, seat: G.seat || null, kitAsk: G.kitAsk || null }));
+    const raw = localStorage.getItem(KEY);
+    return raw === saveSnapshot; // reject every intervening save, including one from the same life
+  } catch (e) { return true; } // blocked storage: play without persistence
+}
+function resumeCurrent() {
+  if (saveCurrent()) return true;
+  if (!document.hidden) location.reload();
+  return false;
+}
+function storageChanged(e) {
+  if (e.storageArea !== localStorage || (e.key !== KEY && e.key !== null)) return;
+  // A queued removal still matters if another tab already made a new save before this event was delivered.
+  if (e.key === null || e.newValue === null || !saveCurrent()) {
+    staleLife = true;
+    wxStop();
+    // Same-life changes wait for the next player action or return, avoiding reload loops between tabs.
+    let sameLife = false;
+    try { sameLife = e.newValue !== null && JSON.parse(e.newValue).lifeId === lifeId; } catch (err) {}
+    if (!document.hidden && !sameLife) resumeCurrent();
+  }
+}
+/* ---------- Save ownership end ---------- */
+// ahead: how she will be while the game is closed (see forecast), written when the page is left
+function save(ahead, restart) {
+  if (!G || !saveCurrent()) return false;
+  const nextLifeId = restart || !lifeId ? newLifeId() : lifeId;
+  let written = false;
+  try {
+    const raw = JSON.stringify({ v: 1, lifeId: nextLifeId, revision: newLifeId(), treatTransfer, settings: S, st: G.st, unread: G.unread || 0, view: G.view, her: G.her, seat: G.seat || null, kitAsk: G.kitAsk || null });
+    localStorage.setItem(KEY, raw);
+    saveSnapshot = raw; lifeId = nextLifeId; written = true;
     const w = E.wants(G.st), h = E.health(G.st);
     // contract: "Rozehráno" while she wants something or is ill
     if (w || h.ill) localStorage.setItem(BADGE, '1'); else localStorage.removeItem(BADGE);
     // a save while the page is hidden (a timer of a page left open in the background) keeps a forecast too
     const fc = Array.isArray(ahead) ? ahead : document.hidden ? forecast() : [];
-    localStorage.setItem(MOOD, JSON.stringify({ name: G.st.name, mood: E.mood(G.st), wants: w, ill: h.ill, ahead: fc }));
+    try { localStorage.setItem(MOOD, JSON.stringify({ name: G.st.name, mood: E.mood(G.st), wants: w, ill: h.ill, ahead: fc })); } catch (e) {}
   } catch (e) {} // rule: storage may be full or blocked; the game goes on
+  return written;
 }
 // Her needs go on while the game is closed, but the launcher cannot run the engine: so on leaving, a copy of her is
 // moved on in time (every half hour for 12 h, then every hour up to 48 h) and every change of what the launcher shows
@@ -8787,7 +8846,7 @@ function forecast() {
 }
 // leaving the page: saved only while our save is still there (the launcher's "Smazat uložená data" or a test may
 // have removed it meanwhile; then the next start is a fresh one)
-function saveKept() { let kept = false; try { kept = localStorage.getItem(KEY) !== null; } catch (e) {} if (kept) save(forecast()); }
+function saveKept() { if (lifeId && saveCurrent()) save(forecast()); }
 function normalize(s) {
   s.name = typeof s.name === 'string' && s.name.trim() ? s.name.trim().slice(0, 20) : DEFAULTS.name;
   if (!THEMES.some(t => t.id === s.theme)) s.theme = DEFAULTS.theme;
@@ -9946,6 +10005,10 @@ function setLaser(on, quiet) {
 $('#dot').innerHTML = A.item('laserDot');
 function stepLaser(dt) {
   if (!laser.on) return;
+  if (MODE.game && MODE.game.id === 'laserRun') {
+    syncGamePause();
+    if (MODE.game.pausedAt != null) { laser.finger = null; return; }
+  }
   if (!MODE.game && !laser.finger && perf() - laser.lastFinger > 20000) { setLaser(false, 'tell'); return; }   // forgotten: off by itself
   if (laser.finger) { laser.lastFinger = perf(); if (!laser.dot) laser.dot = Object.assign({}, laser.finger); I.follow(laser.dot, laser.finger, dt * 1000); laser.until = perf() + 1200; }
   const show = !!laser.dot && laser.until > perf();
@@ -9985,6 +10048,7 @@ requestAnimationFrame(frame);
 
 /* ---------- Acting: the engine decides, the scene shows it ---------- */
 function doAct(name, arg) {
+  if (!resumeCurrent()) return [];
   const r = E.act(G.st, name, arg, now()); G.st = r.st;
   handle(r.events);
   save(); refresh();
@@ -10778,9 +10842,10 @@ function hideGameStep(g, t) {
       g.secs += HG.round; g.state = 'out'; const sp = g.hidden.spot; g.hidden = null;
       if (G.her === G.view) jumpOut(sp, 'boo'); else update();
       toast(I18N.t('kocka.mg.hide.gaveUp', { name: nm() }), 2400);
-      setTimeout(() => hideRound(g), 2600);
+      g.until = t + 2600;
     }
   }
+  if (g.state === 'out' && t >= g.until) { hideRound(g); if (MODE.game !== g) return ''; }
   const left = g.state === 'seek' ? (g.until - t) / (HG.round * 1000) : g.state === 'count' ? 1 : 0;
   $('#hudScore').textContent = I18N.t('kocka.mg.hide.hud', { round: g.round, of: HG.rounds, found: g.found });
   $('#hudTime i').style.width = clamp(left, 0, 1) * 100 + '%';
@@ -10795,7 +10860,7 @@ function hideGameSeek(sp) {
   g.found++; g.secs += secs; g.state = 'out'; g.hidden = null;
   jumpOut(sp, secs <= 10 ? 'quick' : 'found');
   toast(I18N.t('kocka.mg.hide.found', { n: Math.max(1, Math.round(secs)) }), 2000);
-  setTimeout(() => hideRound(g), 2600);
+  g.until = perf() + 2600;
 }
 // taps and strokes in the minigame: on her or on a hiding place
 function hideGameInput(ev) {
@@ -11641,7 +11706,7 @@ function askMic() {
 let screenGap = false;
 const SCREEN_STEP = 10 * 60000, SCREEN_MAX = 3 * 3600000;
 function tick() {
-  if (!G) return;
+  if (!G || !saveCurrent()) return;
   const t = now(), evs = [];
   if (screenGap) for (const end = Math.min(t, G.st.t + SCREEN_MAX); G.st.t + SCREEN_STEP < end;) {
     const t0 = G.st.t, r = E.advance(G.st, t0 + SCREEN_STEP); G.st = r.st; evs.push(...r.events);
@@ -11915,7 +11980,7 @@ function startGame(id) {
   drawHint();
 }
 function stopGame(quiet) {
-  const g = MODE.game; if (!g) return;
+  const g = MODE.game; if (!g || (!quiet && !resumeCurrent())) return;
   MODE.game = null;
   if (g.id === 'laserRun') { laser.on = false; laser.dot = null; $('#dot').hidden = true; }
   K.chase = false; $('#game').innerHTML = '';
@@ -11936,11 +12001,12 @@ function stopGame(quiet) {
 }
 function gameInput(ev) {
   const g = MODE.game; if (!g || !/^p(down|move|up)$/.test(ev.type)) return;
+  if (g.id === 'laserRun' && ev.type === 'pup') { laser.finger = null; return; }
   const w = where(ev.x, ev.y);
   if (!w.inScene) return;
   if (perf() < g.t0) return;
   if (g.id === 'laserRun') {
-    if (ev.type === 'pup') laser.finger = null; else laser.finger = { x: w.r.x, y: w.r.y };
+    laser.finger = { x: w.r.x, y: w.r.y };
     return;
   }
   if (g.id === 'feather') {
@@ -11972,11 +12038,8 @@ function gameInput(ev) {
 }
 function stepGame(dt) {
   const g = MODE.game; if (!g) return;
-  if (!nothingOpen() || document.hidden) {                        // paused: every clock of the game moves on with it
-    const d = dt * 1000; g.t0 += d; g.timer += d; if (g.jump) g.jump += d; if (g.cool) g.cool += d; if (g.until) g.until += d;
-    for (const h of g.holes) h.t += d;
-    laser.finger = null; return;
-  }
+  syncGamePause();
+  if (g.pausedAt != null) { laser.finger = null; return; }
   if (g.id === 'hide') { $('#game').innerHTML = hideGameStep(g, perf()); return; }
   const t = perf(), left = GAME_LEN - (t - g.t0) / 1000;
   $('#hudScore').textContent = I18N.t('kocka.mg.hud', { game: gameName(g.id), n: g.score });
@@ -13632,6 +13695,12 @@ function kidOffer(kind) {
   kidBubble(I18N.t(kind === 'bun' ? 'kocka.kid.thanksBun' : 'kocka.kid.thanksBraid'));
   setTimeout(() => { if (m.offer !== offer) return; m.offer = null; if (KZ.m === m && !KZ.leaving) kPaint(m, m.pose, m.o); }, 3000);
 }
+// Only the visual environment, not transient room contents, belongs to the photo.
+function photoEnvironment() {
+  const o = roomOpts(G.view);
+  return { weather: o.weather, temp: o.temp, sunX: o.sunX, treeDecor: o.treeDecor,
+    month: o.month, day: o.day, week: o.week, holiday: o.holiday };
+}
 // a photo of Anička (with Koxa when she is here too)
 const KID_PHOTO_POSE = { stand: 'stand', wave: 'wave', call: 'call', ribbon: 'ribbon', crouch: 'crouch', whisper: 'whisper' };
 function kidPhoto() {
@@ -13639,7 +13708,7 @@ function kidPhoto() {
   const f = $('#flash'); f.hidden = false; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); setTimeout(() => { f.hidden = true; }, 500);
   buzz(15);
   const pz = K.pose && !/^(walk|trot|jump|carried|wriggle|lap)/.test(K.pose) ? K.pose : 'sit';
-  doAct('kidPhoto', { pose: pz, kpose: (KZ.m && KID_PHOTO_POSE[KZ.m.drawnPose]) || 'wave', nokoxa: !kIn || undefined });
+  doAct('kidPhoto', { pose: pz, kpose: (KZ.m && KID_PHOTO_POSE[KZ.m.drawnPose]) || 'wave', nokoxa: !kIn || undefined, environment: photoEnvironment() });
 }
 // the game was opened (Phase 4b): the engine may let a guest come a few minutes later (st.due). Called at start, on a
 // pageshow from the back-forward cache and when the page is shown again after more than 10 min hidden, always after
@@ -13681,7 +13750,8 @@ $('#btnCam').addEventListener('click', () => {
   const f = $('#flash'); f.hidden = false; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); setTimeout(() => { f.hidden = true; }, 500);
   buzz(15);
   const pz = K.pose && !/^(walk|trot|jump|carried|wriggle)/.test(K.pose) ? K.pose : 'sit';
-  const a = { pose: pz, room: K.lapView ? 'lap' : G.view, mood: E.mood(G.st), phase: E.dayPhase(now()), season: E.season(now()) };
+  const a = { pose: pz, room: K.lapView ? 'lap' : G.view, mood: E.mood(G.st), phase: E.dayPhase(now()), season: E.season(now()), environment: photoEnvironment() };
+  if (K.lapView) a.place = G.seat || 'chair';
   if (vm) {
     // the pair is centred in the photo: the visitor half their distance from the middle, Koxa on the other side (400 − vx)
     const p = vAt(vm);
@@ -13702,7 +13772,8 @@ function photoLook(id, t) {
 }
 // a photo redrawn from its record: the place, her pose and mood, in the photo frame
 function photoHTML(p) {
-  const room = p.room === 'lap' ? (typeof A.lap === 'function' ? A.lap({ phase: p.phase, season: p.season, place: 'chair' }) : '') : A.room({ id: p.room === 'walk' ? 'garden' : p.room, phase: p.phase, season: p.season, sunX: 0.5 });
+  const env = p.environment || {};
+  const room = p.room === 'lap' ? (typeof A.lap === 'function' ? A.lap(Object.assign({ phase: p.phase, season: p.season, place: p.place || 'chair' }, env)) : '') : A.room(Object.assign({ id: p.room === 'walk' ? 'garden' : p.room, phase: p.phase, season: p.season, sunX: 0.5 }, env));
   const pair = typeof p.vx === 'number' && p.visitor && p.room !== 'lap';   // Phase B: Koxa opposite the visitor
   const kid = p.kid && typeof A.girl === 'function' ? `<div class="ph-kid">${A.girl(KID_PHOTO_POSE[p.kpose] || 'wave', { mood: 'happy' })}</div>` : '';
   const cat = p.nokoxa ? '' : `<div class="ph-cat${p.room === 'lap' ? ' lap' : ''}${kid ? ' withKid' : ''}"${pair ? ` style="left:${((400 - p.vx) / 4 - 32).toFixed(1)}%"` : ''}>${A.cat(p.room === 'lap' && hasPose('lapLoaf') && !/^lap/.test(p.pose) ? 'lapLoaf' : p.pose, { mood: p.mood, clothes: Object.fromEntries(['body', 'hat', 'mittens'].map(slot => [slot, E.CLOTHES && E.CLOTHES[p.clothes && p.clothes[slot]] || null])) })}</div>`;
@@ -13909,7 +13980,8 @@ function startPill() {
     on(ev) {
       if (!PG || PG.done) return;
       if (ev.type === 'dragStart' || ev.type === 'dragMove') { PG.held = true; PG.pill = { x: ev.x, y: ev.y - LIFT }; }
-      else if (ev.type === 'dragEnd' || ev.type === 'cancel') {
+      else if (ev.type === 'cancel') { PG.held = false; PG.home(); }
+      else if (ev.type === 'dragEnd') {
         PG.held = false;
         const r = area.getBoundingClientRect(), at = { x: clamp(ev.x, 24, r.width - 24), y: clamp(ev.y - LIFT, 40, r.height - 24) };
         if (ev.type === 'dragEnd' && ev.target === 'mouth') {
@@ -13927,6 +13999,8 @@ function startPill() {
 function pillFrame() {
   if (!PG || PG.done) return;
   const area = $('#pillGame'); if (!area) return;
+  syncGamePause();
+  if (PG.pausedAt != null) { requestAnimationFrame(pillFrame); return; }
   const r = area.getBoundingClientRect(), t = (perf() - PG.t0) / 1000, left = 1 - t * 1000 / PG.dur;
   $('#pgTime i').style.width = clamp(left, 0, 1) * 100 + '%';
   if (left <= 0) { finishPill(false); return; }
@@ -14036,10 +14110,14 @@ function askRestart() {
     { text: I18N.t('kocka.settings.restartYes'), fn: restartLife }]);
 }
 function restartLife() {
+  if (!resumeCurrent()) return;
+  if (treatTransfer) takeTreats(true);
+  if (treatTransfer) return; // finish a pending transfer before replacing its credited state
   const L = places(), first = L.includes('living') ? 'living' : L[0];
+  const old = { ...G };
   G.st = E.create(seed(), now(), S.name); E.rename(G.st, S.name);
   G.unread = 0; G.view = G.her = first; G.seat = null;
-  save();
+  if (!save(undefined, true)) { G = old; return; }
   try { sessionStorage.setItem(RESTARTED, '1'); } catch (e) {}
   location.reload();
 }
@@ -14073,7 +14151,7 @@ function wxStop() { WXL.gen++; try { if (WXL.ctl) WXL.ctl.abort(); } catch (e) {
 function wxDrop() { wxStop(); WXL.err = false; WXL.tried = 0; if (G.st.wx) E.setWx(G.st, null); drawRoom(); }
 function loadWeather(force) {
   try {
-    if (!S || !G || !S.realWeather || !S.wxAsked || typeof fetch !== 'function') return;
+    if (!S || !G || !saveCurrent() || !S.realWeather || !S.wxAsked || typeof fetch !== 'function') return;
     const t = Date.now(), W = G.st.wx;
     if (!force) {
       if (WXL.busy || document.hidden) return;
@@ -14090,7 +14168,7 @@ function loadWeather(force) {
     new Promise(res => res(fetch(url, { signal: ctl ? ctl.signal : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })))
       .then(r => { if (!r || !r.ok) throw new Error('weather: http'); return r.json(); })
       .then(json => {
-        if (gen !== WXL.gen || !S.realWeather || S.wxCity !== city) return;   // switched off or another city meanwhile
+        if (gen !== WXL.gen || !saveCurrent() || !S.realWeather || S.wxCity !== city) return;   // life, setting or city changed meanwhile
         const N = E.wxParse(json, city, Date.now());
         if (!N || !E.setWx(G.st, N)) throw new Error('weather: data');
         WXL.err = false; save(); drawRoom();
@@ -14410,16 +14488,32 @@ layout();
 drawRoom();
 // pamlsky from the launcher link (SPEC §10): the launcher counts them in n, the game takes them over; also when the
 // page comes back from the browser's back-forward cache or another app (games may have been played meanwhile)
-function takeTreats() {
+function takeTreats(settleOnly = false) {
+  if (!saveCurrent()) return;
   try {
-    const T = JSON.parse(localStorage.getItem(TREATS));
-    if (T && typeof T === 'object' && Number(T.n) > 0) {
-      const r = E.consumeTreats(G.st, Number(T.n), now()); G.st = r.st;
-      localStorage.setItem(TREATS, JSON.stringify({ n: 0, day: T.day, taken: (Number(T.taken) || 0) + Number(T.n) }));
-      handle(r.events);
+    let T = JSON.parse(localStorage.getItem(TREATS));
+    // The state holds the credited amount and a receipt until the separate launcher key is debited.
+    if (treatTransfer) {
+      const p = treatTransfer;
+      if (T && T.day === p.day && Number(T.taken || 0) < p.taken + p.n) {
+        if (Number(T.taken || 0) !== p.taken || Number(T.n) < p.n) return;
+        localStorage.setItem(TREATS, JSON.stringify({ n: Number(T.n) - p.n, day: T.day, taken: p.taken + p.n }));
+      }
+      treatTransfer = null;
+      if (!save()) { treatTransfer = p; return; }
+      try { T = JSON.parse(localStorage.getItem(TREATS)); } catch (e) { return; }
     }
-  } catch (e) {}
+    if (!settleOnly && T && typeof T === 'object' && Number(T.n) > 0) {
+      const old = JSON.parse(JSON.stringify(G.st)), r = E.consumeTreats(G.st, Number(T.n), now());
+      G.st = r.st;
+      treatTransfer = { n: Number(T.n), day: T.day, taken: Number(T.taken) || 0 };
+      if (!save()) { G.st = old; treatTransfer = null; return; }
+      handle(r.events);
+      takeTreats(); // finish the receipt; a failed write is retried on the next visit
+    }
+  } catch (e) {} // leave a durable receipt for retry
 }
+save(); // claim a new or legacy save before taking treats or starting background work
 takeTreats();
 tick();
 openedNow();
@@ -14431,12 +14525,42 @@ setInterval(() => { if (document.hidden) return; if (nothingOpen()) tick(); else
 setInterval(lifeTick, 3000);   // she moves on by herself now and then
 loadWeather();                                   // the real weather (only when switched on; Real weather block)
 setInterval(() => loadWeather(), 5 * 60000);     // fetches only when the series is an hour old
+// Record pause boundaries independently of animation frames, which can stop while a page is hidden.
+function syncGamePause() {
+  const t = perf(), g = MODE.game;
+  if (g) {
+    const paused = document.hidden || !nothingOpen();
+    if (paused && g.pausedAt == null) { g.pausedAt = t; if (g.id === 'laserRun') laser.finger = null; }
+    else if (!paused && g.pausedAt != null) {
+      const d = t - g.pausedAt; g.pausedAt = null;
+      g.t0 += d; if (g.timer) g.timer += d; if (g.jump) g.jump += d; if (g.cool) g.cool += d; if (g.until) g.until += d;
+      if (g.id === 'laserRun' && laser.until) laser.until += d;
+      for (const h of g.holes) if (h.t) h.t += d;
+    }
+  }
+  if (PG) {
+    const paused = document.hidden || ['#modal', '#screenCredits', '#screenShop'].some(s => { const el = $(s); return el && !el.hidden; });
+    if (paused && PG.pausedAt == null) PG.pausedAt = t;
+    else if (!paused && PG.pausedAt != null) { PG.t0 += t - PG.pausedAt; PG.pausedAt = null; }
+  }
+}
+const pauseObserver = new MutationObserver(syncGamePause);
+for (const selector of ['#modal', '#screenSettings', '#screenHelp', '#screenCredits', '#screenDiary', '#screenVet', '#screenShop']) {
+  const el = $(selector); if (el) pauseObserver.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+}
 let hiddenAt = 0;
+addEventListener('storage', storageChanged);
+// Reject every player action in an obsolete tab before settings, gestures or minigames can change it.
+for (const type of ['pointerdown', 'click', 'input', 'change', 'keydown']) document.addEventListener(type, e => {
+  if (e.target && e.target.closest && e.target.closest('#btnHome')) return;
+  if (!resumeCurrent()) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { K.welcomeAt = perf(); takeTreats(); tick(); loadWeather(); if (hiddenAt && Date.now() - hiddenAt > 10 * 60000) openedNow(); if (hiddenAt && Date.now() - hiddenAt > 60000 && !K.gone && !E.health(G.st).asleep) { say('trill'); bubble(esc(I18N.t('kocka.trill'))); } }
+  syncGamePause();
+  if (!document.hidden) { if (!resumeCurrent()) return; K.welcomeAt = perf(); takeTreats(); tick(); loadWeather(); if (hiddenAt && Date.now() - hiddenAt > 10 * 60000) openedNow(); if (hiddenAt && Date.now() - hiddenAt > 60000 && !K.gone && !E.health(G.st).asleep) { say('trill'); bubble(esc(I18N.t('kocka.trill'))); } }
   else { hiddenAt = Date.now(); screenGap = false; saveKept(); I.sound.hush(); }
 });
-addEventListener('pageshow', e => { K.welcomeAt = perf(); takeTreats(); tick(); loadWeather(); if (e.persisted) openedNow(); });
+addEventListener('pageshow', e => { if (!resumeCurrent()) return; K.welcomeAt = perf(); takeTreats(); tick(); loadWeather(); if (e.persisted) openedNow(); });
 addEventListener('pagehide', () => { screenGap = false; saveKept(); });
 
 window.addEventListener('resize', layout);
