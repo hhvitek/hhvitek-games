@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+## 1.0.36 – 2026-12-07
+
 - Kočka má nové oblečky, živější Aničku a dům, který se během roku proměňuje. Ozdoby na vánočním stromku si můžeš vybrat a běžné hlášky se opakují méně často.
 
 ## 1.0.35 – 2026-11-25

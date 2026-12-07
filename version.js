@@ -1,7 +1,14 @@
 // The app version, shown in the launcher's Nastavení and used by sw.js to name its cache.
 // Written by tools/release.js from CHANGELOG.md: never edit by hand.
-globalThis.APP_VERSION = { version: '1.0.35', date: '2026-11-25' };
+globalThis.APP_VERSION = { version: '1.0.36', date: '2026-12-07' };
 globalThis.APP_CHANGES = [
+  {
+    "version": "1.0.36",
+    "date": "2026-12-07",
+    "items": [
+      "Kočka má nové oblečky, živější Aničku a dům, který se během roku proměňuje. Ozdoby na vánočním stromku si můžeš vybrat a běžné hlášky se opakují méně často."
+    ]
+  },
   {
     "version": "1.0.35",
     "date": "2026-11-25",
