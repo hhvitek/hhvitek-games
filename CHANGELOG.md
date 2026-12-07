@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+## 1.0.37 – 2026-12-07
+
 - Kočka: pamlsky se bezpečně převedou i po potížích s uložením a starší otevřená karta nepřepíše novější hru.
 - Kočka: při přerušení dotyku se pilulka vrátí na své místo.
 

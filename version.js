@@ -1,7 +1,19 @@
 // The app version, shown in the launcher's Nastavení and used by sw.js to name its cache.
 // Written by tools/release.js from CHANGELOG.md: never edit by hand.
-globalThis.APP_VERSION = { version: '1.0.36', date: '2026-12-07' };
+globalThis.APP_VERSION = { version: '1.0.37', date: '2026-12-07' };
 globalThis.APP_CHANGES = [
+  {
+    "version": "1.0.37",
+    "date": "2026-12-07",
+    "items": [
+      "Kočka: pamlsky se bezpečně převedou i po potížích s uložením a starší otevřená karta nepřepíše novější hru.",
+      "Kočka: při přerušení dotyku se pilulka vrátí na své místo.",
+      "Kočka: laser v minihře zhasne i po puštění prstu mimo scénu.",
+      "Kočka: fotky v deníčku si pamatují počasí, výzdobu i posezení na zahradní lavičce z okamžiku pořízení.",
+      "Kočka: minihry se při opuštění hry nebo otevření obrazovky pozastaví.",
+      "Kočka: smazaná uložená hra se už neobnoví ze starší otevřené karty."
+    ]
+  },
   {
     "version": "1.0.36",
     "date": "2026-12-07",
