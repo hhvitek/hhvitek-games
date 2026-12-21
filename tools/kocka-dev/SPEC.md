@@ -86,7 +86,8 @@ Dev pages: `tools/kocka-dev/art.html` (pose and scene sheet), `tools/kocka-dev/f
 
 **Tuned after the engine review (these numbers win over the table above; source: `RATE` in src/engine.js):**
 food 3.5 / 1.75 per hour (70 a day, 2026-11-17: one bowl of granule twice a day feeds her, §6a; before 4 / 2), water
-3.5 / 2, fun 2.5 (evening 3.5, resting 0.5), love 2 / 0.5; food and water rise only while she eats or drinks (§6a);
+3.5 / 2, fun 1.25 (evening 1.75, resting 0.25), love 2.4 / 0.6 (user's decision 2026-12-21: fun falls at half the
+former 2.5 / 3.5 / 0.5, love 1.2× faster than the former 2 / 0.5); food and water rise only while she eats or drinks (§6a);
 she grooms herself up to coat 50 unless ill or outside; `wants` is one of food, water, litter, coat, love, fun
 (`litter` → "Kočičí záchod potřebuje uklidit", `coat` → "Učeš ji"); a satisfied want gives bond +1 at most once an
 hour per need. Weight: average food < 30 → −0.08/day; < 4.2 kg and food ≥ 45 → +0.05 up to 4.2; food > 70 → +0.03
@@ -300,6 +301,9 @@ Pointer Events on the scene; mouse and pen behave like one finger.
   *Chyť myšku* (mice peek from 5 holes, tap them; Koxa pounces where you tapped), *Laserová honička* (lead her through
   the checkpoints in the room with the dot), *Peříčko* (swing the feather by dragging, tap when she jumps), *Rybaření*
   (garden pond, timing), *Pilulka* (vet: drag the pill into her mouth while she wriggles, 15 s).
+  A hidden page pauses the round. After more than 5 minutes hidden (or sooner, when she would be out or asleep by then)
+  the round ends on return, before the engine moves over the gap, and is paid as of the moment the page was hidden.
+  Pilulka is only stopped then and can be started again; Výcvik ends when she is out or asleep.
 - **Economy:** pamlsky earned: minigames, tricks show (1 per trick a day), selling vegetables (2–6), cross-game link
   (1 per game, ≤ 5 a day). Prices: kapsička 2, kuře 3, tuňák 4 (granule free), toys 10–25, furniture 30–120, seeds
   3–8, vet 15. Care must stay possible with free granule and water only (tested: 30 days, no pamlsky).
@@ -355,7 +359,7 @@ Visitors live in the garden and do things together with Koxa; Koxa has her own f
   small looping scene; joint scenes drive Koxa through a long `visit` act (`K.act`), so carrying, care, the lap or petting
   interrupt them cleanly and the visitor waits for her. Distances from the art's "Pózy pro dva": sniff 172, arch 190,
   lickOther 80 (loaf) / 90 (sideLie) / 100 (sit), sideLie 152, swipe 116 / 150, run 184 (art units). The one with the
-  lower feet is drawn in front (the licker when they are level). A toast names joint acts; palUp says "Koxa a Líza:
+  lower feet is drawn in front (the licker when they are level). A toast names each kind of joint act the first time ever (§11a); palUp says "Koxa a Líza:
   ♥♥♥ – jsou kamarádky". Deníček and the visitor's menu show both: "Ty ♥♥♡♡♡" and "S Koxou ♥♥♥♡♡".
 
 - **Only what she perceives** (user's wish 2026-11-17): a visitor's mood effect (`VISIT_MOOD` or the joint act's) applies
@@ -413,8 +417,9 @@ New randomness only from `rndSeed` keyed on the moment (salts 30, 31), never `st
   `v:<visitor>:<region>` (`catHit`: the cat in front wins where they overlap; a neighbour's coat size is scaled back).
   A finger stroke (and a scratch, as a gentle stroke) on a visitor goes to `strokeVisitor`; while the player is busy
   with a visitor it stays put (`holdVisitor`, like Koxa's `stay()`) and its scene starts again a moment after the last
-  touch. Purring, ears back, a short step away (`away`), Rambo's swipe pose with a hiss, a heart over its head; toasts
-  are throttled (`tip`). The treat tray item also drops on a visitor (the pamlsek only: the tyčinka is Koxa's, "Tyčinka
+  touch. Purring, ears back, a short step away (`away`), Rambo's swipe pose with a hiss, a heart over its head; a
+  purr, an eaten treat and a caught feather have no text, what it likes is said once ever per cat, what it does not like
+  and a hiss once a day per cat (§11a). The treat tray item also drops on a visitor (the pamlsek only: the tyčinka is Koxa's, "Tyčinka
   je jen pro Koxu."); a shy one (`gentle`, under 2 hearts) comes
   slowly (`creep` gait) to a hand held still near it for 1.5 s (never while the hand is over Koxa: her treat is hers)
   and backs off from a quick hand or a direct drop. The feather waved near a visitor on the ground makes it crouch (one
@@ -593,7 +598,7 @@ never `rnd(st)`: one long advance, many short ones, a reload and `advance` with 
   anything the player does interrupts it and she goes back afterwards. The bell rings twice (`clink`) for a house
   visit; arrivals are notified wherever the player is ("Crrr! Zvoní Anička…", "Na zahradu přišla Anička…"); Koxa awake
   in the house who noticed her in the garden goes to the obývák window ("{n} slyší Aničku na zahradě a dívá se z
-  okna."). Acts are toasted only when seen; `kidLeave` and `kidUp` (hearts) too. A tap on her opens her menu: "Anička,
+  okna."). Each kind of act is toasted the first time it is seen (§11a); `kidLeave` and `kidUp` (hearts) too. A tap on her opens her menu: "Anička,
   vnučka paní Novákové", Koxa's liking as hearts ("S Koxou"), Promluvit si (a speech bubble over her head), Dát jí
   peříčko (the wand when owned; she waves it like her ribbon), Vyfotit. The camera button with her in view takes her
   photo. Album card "Anička" (visits, hearts, her photos), a help row after the kittens. Test hook: `forceKid(where, kind,
@@ -641,11 +646,16 @@ v okně), Koxa's birthday = adoption day each year (dortík, bond +10).
 ## 10. Storage and the launcher link
 - `games.kocka.state` = `{ v: 1, settings, st }`; settings whitelist `DEFAULTS = { name: 'Koxa', theme, vibrate,
   sound, mic, tilt }`; `st` validated field by field (bad field → default; Koxa herself is never reset by a bad field).
+  `lifeId` names this life of hers ("Začít od začátku" makes a new one) and `revision` changes with every save: a window
+  whose last save is no longer the stored one never writes again, it loads the new save at the next tap or return.
+  `treatTransfer` = `{ n, day, taken }` | null is the receipt of treats already in `st` but maybe not yet taken off
+  `games.kocka.treats`; it is settled first at the next opening, so a treat is never counted twice.
 - `games.kocka.inProgress` = '1' while she wants something or is ill.
 - `games.kocka.mood` = `{ name, mood, wants, ill, ahead }` written on every save (read by the launcher, link on only; the badge always). `ahead` = `[[time, mood, wants, ill], …]` is filled when the page is left: a copy of her moved on up to 48 h, every change of what the launcher shows.
 - `games.kocka.treats` = `{ n, day, taken }` written by the launcher (link on): +1 to `n` per other game started from
   the launcher, at most 5 a day counting `n + taken` (a new day starts over); the game moves `n` into pamlsky when it
   opens or comes back (`pageshow`, visible again) and adds it to `taken`.
+- `seen` in the state (next to `settings` and `st`, not a part of `st`): the one-time messages already shown, §11a.
 - Launcher: Nastavení card "Koxa a ostatní hry" (switch, off by default) in `games.launcher.settings`; when on, a
   line under the header shows Koxa's icon, her name and how she is (a tap opens Kočka). "Smazat uložená data" also removes `.mood` and
   `.treats`. Other games are not changed.
@@ -696,7 +706,7 @@ from the tray work only where their target is (food/water in the kitchen, scoop 
 another room says where to go. The current room and her room are saved.
 
 ### 12d. Lap (Engine + Art + UI)
-In the Obývák tap the **křeslo** → "Sedneš si do křesla". If she is in the room, carry her onto your lap (or call
+In the Obývák tap the **křeslo** to sit down (the hint line and "Vstát" show it). If she is in the room, carry her onto your lap (or call
 her: she may come and jump up by herself when her mood is good). The view switches to a **lap close-up** (your knees
 from above, Koxa lying on them; regions for stroking/scratching as usual, a bigger cat so strokes feel close). On the
 lap stroking and scratching count more (love ×1.5) and she purrs more readily. She stays a while and then, like a
@@ -785,6 +795,52 @@ Carried to the door, only the view used to go to the garden, not her; between th
   "Koxa chce pomazlit", "Kočičí záchod potřebuje uklidit", "Koxa spí, nebuď ji", "Koxa je nemocná – zajdi
   k veterináři", "Koxa je uražená".
 - Help explains every gesture with a small drawing (Art) and the needs.
+
+### 11a. When a message is shown (user's wish, asked for twice, 2026-12-21: fewer pop-up messages)
+A message comes only when the picture, the sound or the hint line does not already say it. What repeats is said by the
+scene alone; an explanation is given once and then not again until it may have been forgotten.
+- **Never a message:** a visitor's purr, an eaten treat, a caught feather, a cat that stops being jealous or cross, the
+  end of a standoff, a visitor leaving (except in fright), sitting down, she goes to the bowl, sowing, she got wet, a
+  night stroll, waiting at a meal time, the laser going off, Anička leaving the scene or playing with Koxa, a missed
+  mouse or fish, a trick shown.
+- **Once ever** (`tip(key, msg, 'ever')`): what a visitor likes (per cat), jealousy (kept, so the next toast does not
+  drop it), each kind of joint act and of Anička's acts, hearing a visitor or Anička from the house, sleeping side by
+  side, the flop, carrying over the edge, calling aloud, her favourite food, the tap, the laser and the tray, the
+  harvest, catnip, the leaf pile, the start text of each minigame.
+- **Once a day** (`'day'`, the local day): what a visitor does not like (per cat and reason), its hiss (per cat), the end
+  of jealousy unanswered, against the fur, too rough, the play bite, a tap on a sleeper, the blow-up, leaving the bowl,
+  the love bite, the trap, the can, the loud swat, making up, the playful pester, turning her back, full, leftovers, a
+  flea, the sock, rain, snow, the worktop, the door in the rain, a photo, too early in a minigame. Also "Nasypáno" and
+  "Kočičí záchod je čistý", only when the bowl or the box is not in view or was nearly clean.
+- **Always:** a refusal to a tap or a drop, the warning before a bite, illness, gifts, levels, arrivals, wrong drops and
+  everything else. While a finger is on its way (something dragged, a stroke, the laser) the same refusal comes at most
+  every 8 s; the swat and a tap on a cross cat at most every 20 s.
+- **Memory:** `G.seen = { key: day }` (`YYYYMMDD`, 0 = once ever), saved as `seen` next to `st`, at most 200 entries, a
+  broken one starts empty; "Začít od začátku" clears it. Older days are dropped. A message that was not shown (a kept
+  notification is on screen, a screen is open, another one-time message came the same second) is not used up.
+- **Kept notifications** (`notify(…, true)`) are never lost under a toast: a toast that answers a tap covers one, then it
+  comes back for the rest of its time. A text already on screen or waiting is not queued again.
+- Sounds, poses, hearts and vibration are always there, only the text is rationed. Test: `tools/kocka-tips-test.js`.
+- **Only what is true** (user's report 2026-12-21: after hours in the background the first message was that the
+  neighbour's tomcat came, and nobody was in the garden). The table `NEWS` in the Messages block has, for every event
+  that says how something is, `still(ev)`: it is asked again right before the message is shown, however long it waited,
+  and a message that is no longer true is skipped without a word. News that stays true has no `still`. An event that is
+  not in the table is only of its moment: its message waits at most a minute. Nothing is said while the page is hidden
+  or while her state is older than `GAP` (2 min; a late timer may run before the tick), except the answer to a tap.
+- **After a gap** (longer than `GAP`: the page hidden, closed, the computer asleep under it, a paper screen open for long;
+  noticed by `tick()` itself) the engine returns the events of all that time at once. `overGap()` collects them together
+  with the messages not shown before it, `handle()` meanwhile only takes over what they changed (`gapEvent`: where she
+  is, the Deníček's mark, a visitor gone from the picture), with no sound, pose, heart or walk, she is put where she
+  belongs, and `tellGap()` says **at most two** messages, by `p` (1 first): she is ill; offended; up the tree, a catch
+  waiting for praise; a visitor or Anička who is there; a new level, the anniversary; a trick, frightened; back from a walk (only with a
+  gift, or when she was out before the gap), a gift; treats for other games; thinner or heavier, ripe crops (all in one
+  message); a new heart; a Deníček entry; well again (only when she was ill before the gap); she is out or alone in the
+  garden; the guest for the night went home. The rest stays with the hint line and the Deníček's mark.
+  What began and ended in the gap says nothing. A visitor who came in it and stays at least 45 s more is told as being
+  there (`kocka.hint.visitGarden`, `kocka.kid.here`), not as coming; the first visit of kittens or of Anička is then only
+  marked in the Deníček (the entry reads as if they were still in the garden). Dialogs (`whenFree`) wait too.
+- The guests of §8d come after the opening, while the player watches, so they are announced as they come.
+- Test: `tools/kocka-return-test.js` (the whole page, 3 min to 80 h, every way of coming back).
 
 ## 13. Škádlení (teasing out of love, user's decision 2026-11-13: "co se škádlívá, to se rádo mívá")
 Small, funny teasing, nothing complicated: patting (taps in a row), the watering can on her, a tap on her nose, her
@@ -1117,7 +1173,7 @@ line 1564 that expects `'nose'` to be an unknown visitor region uses `'whiskers'
 1. asleep (not on the lap) → today's tip "{n} spí, nebuď ji." and `zzz`, **plus** the class `kx-flick` on her for 450 ms;
    dozing on the lap → `zzz` as now; up the tree → as now. None of them sends `pat` or `boop`.
 2. `K.teaseLock > perf()` → the tap is ignored (no meow).
-3. cross running: `pat.n === 1` → `tip('cross', '{n} dělá, že tě nevidí.', 4000)` (no meow, no bubble); `n ≥ 2` → `doAct('pat', …)`.
+3. cross running: `pat.n === 1` → `tip('cross', '{n} dělá, že tě nevidí.', 20000)` (no meow, no bubble); `n ≥ 2` → `doAct('pat', …)`.
 4. `!ev.pat || ev.pat.n === 1` → today's meow and bubble; when the region is `nose` also `doAct('boop')`.
 5. `ev.pat.n ≥ 2` and the region is Koxa's (no `v:` prefix) → `doAct('pat', { region: ev.pat.region, n, ms, cv, eating:
    !!(K.act && K.act.kind === 'eat') })` instead of the meow. Never while `K.gone`, carrying, on the tree, asleep or
@@ -1141,7 +1197,7 @@ first (`exitLap()`), but its own text, sound and `K.place` are skipped: the blow
 is Koxa; a visitor in front is never a target (the check falls through to the beds). Only the beds light up while
 dragging (Koxa is not offered as a target). `dropItem`: target `'cat'` → `doAct('splash')`, else `doAct('waterBeds')`.
 
-**Choreography and texts** (`notify` unless "tip"; `{n}` = `nm()`):
+**Choreography and texts** (each text once a day, the flop once ever, the payback always, unless the table gives a gap; §11a; `{n}` = `nm()`):
 
 | Event | What she does | Text |
 |---|---|---|
@@ -1149,19 +1205,19 @@ dragging (Koxa is not offered as a target). `dropItem`: target `'cat'` → `doAc
 | `pat` bliss | purr 1500 ms, intensity `min(1, 0.5 + 0.08 × n)` (it grows); `rear` → `rearUp` (not on the lap) | — |
 | `pat` tolerate | `o.eyes 'squint'`, ears back for 900 ms | — |
 | `pat` warn | `o.warn` for 1800 ms, `I.sound.meow('grumpy')` | tip('warn', "Pozor! Švihá ocasem a dává uši do stran. Radši přestaň.", 5000) |
-| `flop` | `sideLie` 8 s (`o.mood 'happy'`); on the lap `lapBelly` 8 s | tip('flop', "{n} se blahem svalila na bok.", 60000) |
+| `flop` | `sideLie` 8 s (`o.mood 'happy'`); on the lap `lapBelly` 8 s | "{n} se blahem svalila na bok." (once ever) |
 | `blowUp` (not eat) | `arch` + `openMouth` 900 ms, `say('hiss')`, `popFx('bang')`, then runs (`fast`) to `K.sulkPlace`, `sulk` there | "{n} vyletěla, naježila se a utekla. Takové bubnování nemá ráda." (fast) / "… Dnes na poplácávání nemá náladu." (grumpy) / "… Na ocas jí nesahej." (tail) |
 | `blowUp` eat | ears back, walks away from the bowl to `K.sulkPlace` (no arch, no hiss) | "{n} odešla od misky. Při jídle ji nech." |
 | `loveBite` | `openMouth`, ears back 700 ms, vibrate `bite` | "Kous! {n} tě jemně kousla. Tolik poplácávání už je moc." (on the lap: "Kous! {n} tě jemně kousla a seskočila z klína. Tolik poplácávání už je moc.") |
 | `trap` | `belly` with `o.grab` 2200 ms (on the lap `lapBelly` + grab), vibrate `bite` | "Past! Chytila tě za ruku a kope zadníma. Drápky ale nechala schované." |
 | `boop` | her current pose: `o.eyes 'cross'` 600 ms → `o.achoo` + `fx('puff')` at `A.headPoint(...).nose` + `I.sound.fx('sneeze')` + bubble "Hapčí!" 500 ms → `o.shakeHead` 600 ms | — |
 | `boop` swat / `swat` why boop | `swipe` toward the player 900 ms, vibrate `bite` | "Plác! {n} tě varovně plácla tlapkou. Bez drápků." |
-| `swat` (pat, stroke, scratch) | `swipe` 900 ms | tip('swat', "Plác! {n} se pořád zlobí – nech ji chvíli být.", 4000) |
+| `swat` (pat, stroke, scratch) | `swipe` 900 ms | tip('swat', "Plác! {n} se pořád zlobí – nech ji chvíli být.", 20000) |
 | `splash` | `fx('splash')` at `A.headPoint` + `I.sound.fx('splash')`, `arch` (no hiss) 500 ms, `shake` with `o.wet` 1200 ms + `I.sound.fx('shake')`, then to `K.sulkPlace` | "Šplouch! {n} vyskočila, otřepala se a je celá mokrá. Teď se zlobí." |
 | `sulk` | (the cause already moved her) a timer `setTimeout(tick, until − now() + 50)` | — |
-| `cross` | as sulk, ears back | "{n} se opravdu zlobí. Tohle škádlení už bylo moc – nech ji chvíli být." (after the cause's text) |
+| `cross` | as sulk, ears back | — (the cause and the hint line say it) |
 | `sulkEnd` | `K.sulkPlace = null` | — |
-| `crossEnd` | `K.sulkPlace = null` | tip('crossEnd', "{n} už se nezlobí.", 10000) |
+| `crossEnd` | `K.sulkPlace = null` | — |
 | `reconcile` | trots to the front (fx 200, fy 575) and does `rub` 2200 ms, `say('trill')`, two hearts | "{n} se otočila a otřela se ti o ruku. Usmířeno!" |
 | `payback` shelf | she goes to the kitchen counter (`counter` spot, jumps up), the mug stands next to her; she looks at the player 1.5 s, pushes it with a paw (`trickPaw`), it falls to the floor (the UI turns `item('mug')` as it falls), `I.sound.fx('clink')`; she jumps down and walks off | "{n} shodila z linky plecháček. Cink! A celou dobu se na tebe dívala." |
 | `payback` ambush | `stalk` 2.5 s low at the side of the room, tail twitching, then `pounce` to the bottom edge (the player's ankle), vibrate `bite`, then `run` off | "Útok ze zálohy! {n} ti skočila po kotníku. Drápky nechala schované." |
@@ -1247,8 +1303,8 @@ mood drop; **`st.bond` never drops** (user's decision).
   vrátí."). Huffy: `arch` with a hiss, then the sulk spot at the other end of the room ("… odešla se urazit na druhý
   konec místnosti."). Touchy: she runs to a neighbouring room of the house (never out to the garden), cross there
   (`K.sulkPlace` with `fled`, kept until she reaches that room); in the garden to its far end ("{n} zaprskala a utekla do
-  kuchyně / do obýváku / do předsíně / na druhý konec zahrady. Teď se zlobí."). The `cross` text is not added after a
-  pester (it says it itself). Help "Než se naštve" says it (§13.4).
+  kuchyně / do obýváku / do předsíně / na druhý konec zahrady. Teď se zlobí."). The playful
+  text comes once a day, the other two always (§11a). Help "Než se naštve" says it (§13.4).
 
 ## 14. Play and memories (user's wishes 2026-11-19)
 
@@ -1291,6 +1347,116 @@ awake, not cross): fun +3, scattered until the next day; by herself in the garde
 10-minute slot (salts 19, 20), so at most once a day. Paw prints in the snow are the UI's.
 
 
-## Wardrobe and seasonal rooms
+## 15. Šatník (her clothes)
 
-The shop sells clothes for treats. Owned clothes have independent body, hat and mittens slots, validated on load. The cat has stable preferences; on disliked pieces she may escape before accepting a later attempt, more readily with full love. Dressing on the lap is refused without disturbing her. The room renderer receives the local calendar date and tree decoration preference; seasonal room decorations vary by week and the Christmas tree appears from 10 December through 6 January. Annie can be offered a bun or Christmas bread. Routine repeated descriptions are reduced per room.
+Clothes are bought in the Obchůdek (`SHOP` kind `clothes`, the catalogue `CLOTHES`: slot `body` | `hat` | `mittens`) and
+worn from the Šatník; the shop only sells. The rule of the texts: the picture says how she takes it, words only when
+something cannot be done or when she ran away.
+
+**15.1 State.** `clothes` = `{ body, hat, mittens }` (an owned item id of that slot or null), `clothesTry` = `{ id: 1 | 2 }`
+(escapes in the dressing under way, only for items she dislikes), `wear` = `{ on, done, wait, day }`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `on` | `{ body, hat, mittens }`, ms or 0 | when the piece in the slot was put on |
+| `done` | `{ id: 0…3 }` | completed wears, saturated; an item is listed from its first wear (= the player knows how she takes it) |
+| `wait` | `{ id: ms }` | until when an item is refused after an escape, dropped when it has passed |
+| `day` | day key or 0 | the last local day of the loved bonus |
+
+create → `STATE_KEYS` → canonical `repairWear` → `shiftTimes` (`on` and `wait` move, `day` is clamped). A 1.0.36 save gets
+an empty wardrobe; a 1.0.37 save keeps what she owns and wears, the wear counts from the load. A broken record never
+takes her clothes. Nothing of it changes in `advance` except dropping passed waits, so a probe equals separate advances.
+
+**15.2 Taste** (`clothesTaste(st, id)`, numbers `WEAR`). One draw per item from her seed and a hash of the item's **id**,
+so a new item never changes the taste of the others: the lowest 25 % she dislikes, the highest 17 % she loves (about three
+of eighteen; the highest draw of all is always loved, so every cat loves one), the rest is neutral. After three completed
+wears (kept on at least 10 min, taken off or changed for another piece; the one going on counts from its 10th minute)
+a disliked item is neutral for good.
+
+**15.3 Act `dress`** `{ id }` puts on (what was in the slot goes off), `{ slot }` takes off. Nothing happens when the
+piece is on already or the slot is empty.
+- Refused in the same states both ways, before anything else, so a hide, the lap or her sleep never end by it
+  (`dressWhy(st, t)`): `dressOut`, `dressGarden` (alone in the garden, the player in the house), `dressAsleep`, `dressTree`,
+  `dressLap`, `dressHeld`, `dressHiding`, `dressScared`, `dressCross`, `dressOffended` (a sulk or the offence after a long
+  absence). Illness does not forbid it. A running minigame, training or Zařídit: the UI does not open the screen.
+- `dressEscape { id, slot, again }`: only a disliked item, once per dressing from love 80, else twice (`again` = the second
+  one); what she wore stays on. The same item is then refused for 60 s (`soonDress { item }`), others are not. She leaves
+  the bowls (a meal waits 2 min, as after a pat while eating). Taking off never causes an escape. No draw of `rnd(st)`.
+- `dressed { id | null, slot, taste, first? }`. A loved item: love +2 and fun +2, once a local day for the whole wardrobe,
+  and the Deníček entry `outfit` (the last one, info `{ ids }` = the loved items she has worn, so the sentence grows; hint
+  "Co ráda nosí? Zkoušej jí věci ze šatníku.").
+
+`wardrobe(st)` = `[{ id, slot, owned, worn, taste, known, wait }]` for the UI; the taste is shown only when `known`.
+
+**15.4 The screen** `#screenWardrobe` ("Víc" → Šatník right after Obchůdek, or "Do šatníku" under the clothes in the
+shop; the two screens replace each other, so Back always leads to the room). Under the head a large Koxa in `sit` with
+her real look and clothes (thin, chubby, ill, asleep; faded when she is out or hiding) stays in sight while the groups
+Obleček, Čepice and Rukavičky scroll: owned pieces as picture tiles (`A.outfit(id, item)`, 2–3 columns), a worn one has the
+frame and a tick, a loved one she has worn a heart. A tap puts it on or takes it off; "Všechno sundat" while she wears
+something. When she cannot be dressed the line at the top says why, the tiles are dimmed and a tap repeats the reason; a
+timer redraws them when a sulk or a wait ends. Nothing owned: a sentence and the way to the shop.
+
+**15.5 Reactions.** `dressed`: her picture changes at once; loved = happy eyes, a purr and a heart, neutral = a soft mew
+and a calm blink, an item she still dislikes = ears turned. After the screen closes she shows it once in the room when she
+is in sight and free: shakes a paw (`shakePaw`) in new mittens, else turns round (`trickSpin`); reduced motion: only a happy
+face. `dressEscape`: the screen closes, the view goes to her room, she wriggles (1.1 s, ears back), the piece drops where
+she stood (5 s, in the room's picture) and she runs (`run`) to the other end of the room, in the rain under the tree, and
+sits there 10 s with her ears back. The only toast of it all: "{n} se vykroutila a utekla. Možná se jí to zalíbí později."
+Her clothes are drawn everywhere she is: the scene, the lap, photos, the vet and the pill minigame.
+
+Tests: "Clothes" in `tools/kocka-test.js`, the screen in `tools/kocka-wardrobe-test.js`.
+
+### Drawing the clothes (`src/art.js`, the "clothes" block)
+
+A garment is drawn inside the pose, never over the finished cat, so it moves with the bobbing, the breathing, a head
+shake and the thin / chubby body. Without `opts.clothes` the output of every pose is exactly what it was without clothes.
+
+- **Coat:** `coat(R, body, cut)` right after the body it is on, clipped to that body's path; the haunch, the near legs,
+  the tail and the head come after it. A cut (`CUT`, `sideCoat()` for the horizontal ellipse bodies) is two curves over
+  the body, the collar and the hem, plus the back and belly lines the pattern runs between and the places of the marks.
+  Where the front legs start on the chest (sitting from the front, climbing, held up) the coat goes over them
+  (`coatOver()`). The rump, the tail and the lower legs stay bare.
+- **Sleeves:** `sleeve: 0..1` on a limb = how much of its first curve the sleeve covers (also the collar on a stretched
+  neck); `hi` = it starts high on the body, so it takes the coat's upper colour.
+- **Mittens:** `front: true` on a limb or `paw()` marks a front paw; the mitten is drawn instead of it, turned with the
+  leg. A new pose needs only these flags. A paw that is not drawn has no mitten.
+- **Hats:** `HATS` in the head's own frame, drawn last in `head()`, with a view from behind (sulk, window). The brim
+  stays above the eyes (y -11 there) and the ears show beside it. `noHat` in the head's options when only
+  the ear tips show (hideBlanket).
+- **Motifs:** `motif` of a `CLOTHES` entry: marks (`MARK`: few and large, they must read on a cat 5 cm high) and for some
+  a pattern of the whole coat (`WEAVE`: the rainbow, the Christmas band, grass blades, waves). `shape` = the kind of hat.
+- `outfit(id, entry)` draws one garment alone for the shop and the wardrobe. `art.html` shows every pose dressed.
+
+## 16. Seasonal rooms and Anička's looks
+
+**Seasonal rooms** (redrawn 2026-12-21, art.js `seasonalDecor`): `roomOpts` gives the art the month, day and week of the
+month; a scene without a month (old photos) has no decorations. Every thing hangs or stands on something:
+
+| Room | Places |
+|---|---|
+| obývák | a string on the curtain rod between the curtains (things on short threads from the curve itself); one thing on the small wall shelf right of the window, next to two books |
+| kuchyně | three things on the hooks under the shelf; one thing at the left end of the worktop |
+| předsíň | a wreath on a ribbon on the garden door, above the cat flap; one thing on the free hook of the coat rack |
+
+- **Motifs** (`MOTIFS`): one motif dresses all three rooms, with other objects in each. `MOTIF_OF[month][week]` gives five
+  different ones a month (weeks = days 1–7, 8–14, 15–21, 22–28, the rest). Spring: catkins, primroses, daffodils,
+  tulips, cherry blossom (hearts in May), lilac; summer: meadow flowers, cherries, lavender, grain, sunflowers;
+  autumn: apples, rowan, corn, chestnut figures, leaves, pumpkins; winter: gingerbread, dried oranges, straw stars,
+  spruce and cones, paper snowflakes. Painted eggs from Palm Sunday to Easter Monday.
+- **Holidays** (`FEASTS`) replace single places, one holiday at a time, the first that is on: birthday, New Year's Eve,
+  Christmas (a wooden nativity), Advent (a wreath with as many burning candles as Advent Sundays have passed), Easter,
+  masopust, čarodějnice, Dušičky. St Nicholas' stocking hangs from the shelf beside the Advent wreath.
+- The options carry no year: the moving feasts take the last year in which the date has already come (`yearOf`).
+- What hangs before the window glass is drawn after the night's light with its colours already multiplied
+  (`nightInk`), because `light()` leaves the glass bright.
+- **The Christmas tree** (10 December to 6 January, `A.treeUp(month, day)`; coloured or white, lights shining in the evening and at
+  night, presents from 24 December) stands in the left corner of the obývák (`TREE`). The free box starts right in
+  front of it, so while the tree is up a box still at its first place is moved to `BOX_BY_TREE` and back afterwards
+  (`boxByTree` in index.html changes the stored place, so tapping, sleeping in it and Zařídit agree); a box the player put
+  elsewhere is never moved.
+
+**Anička's size, food and winter clothes:** she is drawn at 0.9 of `depth()` (`kidDepth`); Koxa always keeps her own size,
+also stroked (she lies turned away from her, the hand reaches her back: option `reach`), carried and on the lap. The offered
+bun (a vánočka from December to 6 January) goes into the hand that does not hold or stroke Koxa, in any pose (`food`,
+`bite`, `eat`, `chew`): three bites, each chewed. In the garden in winter she wears a coat, a hat, a scarf, mittens and
+boots (`winter`).

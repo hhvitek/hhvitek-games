@@ -52,18 +52,19 @@ function stub() {
 }
 // the game's scripts in order: its local files (src: the texts runtime and messages in i18n/, its texts.js, the
 // shared card, opponent and image scripts) and the inline ones, all in the same context as on the page
-function scriptsOf(id) {
-  const file = path.join(ROOT, 'games', id, 'index.html'), src = fs.readFileSync(file, 'utf8'), out = [];
+function scriptsOf(id, file) {
+  const dir = path.join(ROOT, 'games', id), src = fs.readFileSync(file || path.join(dir, 'index.html'), 'utf8'), out = [];
   for (const m of src.matchAll(/<script(\s+src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
     if (m[2] && /^([a-z]+:)?\/\//i.test(m[2])) continue; // never anything from the network (tools/check.js forbids it anyway)
-    if (m[2]) out.push({ name: m[2], code: fs.readFileSync(path.resolve(path.dirname(file), m[2]), 'utf8') });
+    if (m[2]) out.push({ name: m[2], code: fs.readFileSync(path.resolve(dir, m[2]), 'utf8') });
     else out.push({ name: 'inline', code: m[3] });
   }
   return out;
 }
 const where = e => e && e.stack ? `${e.message} @ ${(e.stack.split('\n').find(l => l.includes(' at ')) || '').trim()}` : String(e);
 // starts a game with the given localStorage; timers run only when runTimers is called (game time, not real time)
-function start(id, storage, extra = '', lang = 'cs') {
+// for other tests (tools/kocka-wiring-test.js): file = another copy of the page, page(ctx) = what to replace on the fake page
+function start(id, storage, extra = '', lang = 'cs', { file, page } = {}) {
   const ls = new Map(Object.entries(storage || {})), errors = [], timers = [];
   let tid = 0, clock = 0;
   const localStorage = {
@@ -98,9 +99,10 @@ function start(id, storage, extra = '', lang = 'cs') {
     Event: function () {}, CustomEvent: function () {}, Image: function () { return stub(); }, AudioContext: undefined,
     queueMicrotask: f => Promise.resolve().then(f),
   };
+  if (page) Object.assign(ctx, page(ctx));
   ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
   vm.createContext(ctx);
-  const scripts = scriptsOf(id);
+  const scripts = scriptsOf(id, file);
   if (extra) scripts.push({ name: 'extra', code: extra });
   for (const s of scripts) {
     try { vm.runInContext(s.code, ctx, { filename: `${id}/${s.name}`, timeout: 20000 }); }
@@ -156,7 +158,7 @@ function breakOne(obj) {
   return p.join('.');
 }
 
-(async () => {
+async function main() {
   let failed = 0;
   // self-check: an exception in a game must be reported, else every "0 crashes" below would mean nothing
   const self = start(ALL[0], {}, 'setTimeout(() => { throw new Error("self-check"); }, 10); JSON.parse("{");');
@@ -192,4 +194,6 @@ function breakOne(obj) {
   if (skipped.length) console.log(`Skipped (the fake page cannot run them):\n  ${skipped.join('\n  ')}`);
   console.log(failed ? `\n${failed} games FAILED` : '\nall passed');
   process.exit(failed ? 1 : 0);
-})();
+}
+module.exports = { start };
+if (require.main === module) main();

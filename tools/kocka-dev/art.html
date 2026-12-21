@@ -32,6 +32,7 @@ h2{margin:24px 0 8px;font-size:18px}
 <p>Dev sheet for <code>src/art.js</code>. Add <code>?still</code> to pause the animations.</p>
 <div id="out"></div>
 <script src="src/art.js"></script>
+<script src="src/engine.js"></script>
 <script>
 const A = KockaArt();
 document.head.appendChild(Object.assign(document.createElement('style'), { textContent: A.css }));
@@ -354,6 +355,13 @@ h += '</div><h2>Mouth points per pose</h2><div class="grid" style="grid-template
 for (const p of A.poses) { const m = A.mouth(p, { openMouth: true }); h += cell(A.cat(p, { openMouth: true }) + (m ? `<svg viewBox="0 0 200 200" style="position:absolute;inset:0;overflow:visible"><circle cx="${m.x}" cy="${m.y}" r="4" fill="red"/></svg>` : ''), p); }
 h += '</div><h2>Big (phone size, 250 px)</h2><div style="display:flex;gap:8px;flex-wrap:wrap">';
 for (const [p, m, bg] of [['sit', 'happy', 'cottage'], ['sit', 'calm', 'paper'], ['loaf', 'calm', 'cottage'], ['sleep', 'calm', 'paper']]) h += `<div class="cell ${bg}" style="width:250px">${A.cat(p, m)}</div>`;
+h += '</div>';
+// the wardrobe (SPEC "Drawing the clothes"): every garment alone, every pose fully dressed, every coat on typical poses
+const CL = KockaEngine().CLOTHES, dress = (...ids) => Object.fromEntries(ids.filter(Boolean).map(id => [CL[id].slot, CL[id]]));
+const SETS = [['snowCoat', 'snowHat', 'snowMittens'], ['christmasCoat', 'santaHat', 'redMittens'], ['grassCoat', 'grassHat', 'grassMittens'], ['flowerCoat', 'flowerHat', 'pinkMittens'], ['autumnCoat', null, 'redMittens'], ['starCoat', 'starHat', 'violetMittens'], ['rainbowCoat', 'flowerHat', 'pinkMittens'], ['oceanCoat', 'snowHat', 'snowMittens']];
+h += '<h2 id="clothes">Clothes</h2><div class="grid" style="grid-template-columns:repeat(9,1fr)">' + Object.keys(CL).map(id => cell(A.outfit(id, CL[id]), id)).join('') + '</div>';
+h += '<div class="grid" style="grid-template-columns:repeat(8,1fr);margin-top:8px">' + A.poses.map((p, i) => cell(A.cat(p, { mood: 'happy', peek: /^hide/.test(p), clothes: dress(...SETS[i % SETS.length]) }), p)).join('');
+for (const s of SETS) for (const [p, o] of [['sit', {}], ['walk', {}], ['loaf', {}], ['belly', {}], ['sulk', {}], ['climb', {}], ['sit', { chubby: true }], ['walk', { thin: true }]]) h += cell(A.cat(p, { mood: 'calm', ...o, clothes: dress(...s) }), `${p} ${s[0]}`);
 h += '</div>';
 out.innerHTML = '<div id="news"></div><div id="tease"></div>' + h;
 // 2026-11-19: hiding, the armchair blanket, the wardrobe, the leaf pile, paw prints, the cricket, dreams

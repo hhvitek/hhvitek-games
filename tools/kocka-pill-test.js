@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-const assert = require('assert'), fs = require('fs'), vm = require('vm');
-const html = fs.readFileSync('games/kocka/index.html', 'utf8');
+const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
+const html = fs.readFileSync(path.join(__dirname, '../games/kocka/index.html'), 'utf8');
 const start = html.indexOf('function startPill()'), end = html.indexOf('function pillFrame()', start);
 assert(start >= 0 && end > start);
 let handler;

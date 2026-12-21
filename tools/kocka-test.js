@@ -77,6 +77,7 @@ function randomRun(seed, days) {
   // neighbour cats she already knows (Koxa's own hearts: a friend, a hissing Bivoj) and the visitors' bowl: more visits, joint acts
   st.visitors = { sedivka: { friend: 5, pal: 3.5, met: t0, visits: 2, fed: 0 }, bivoj: { friend: 4, pal: 0, met: t0, visits: 1, fed: 0 }, ciperka: { friend: 0, pal: 1, met: 0, visits: 1, fed: 0 } };
   st.owned.visitorBowl = true; st.furniture.visitorBowl = { room: 'garden', x: 0.5, y: 0.8 };
+  for (const id of Object.keys(E.CLOTHES)) st.owned[id] = true;
   let t = t0, events = [];
   const ARGS = {
     feed: () => pick(['kibble', 'pouch', 'chicken', 'tuna', null, 'stone', 42]),
@@ -100,6 +101,7 @@ function randomRun(seed, days) {
     // play (SPEC §14): the right spot often, wrong and garbage ones; praise and leafJump take no argument
     seek: () => pick([st.hide ? st.hide.spot : 'curtain', st.hide ? { spot: st.hide.spot } : { spot: 'box' }, 'wardrobe', { spot: 'blanket' }, 'moon', null, { spot: 7 }]),
     praise: () => pick([null, {}]),
+    dress: () => pick([null, 'x', { slot: pick(['body', 'hat', 'mittens', 'tail', 5]) }, { id: pick(Object.keys(E.CLOTHES)) }, { id: pick(Object.keys(E.CLOTHES)) }, { id: '__proto__' }]),
     leafJump: () => pick([null, 'x']),
     // Anička (Phase 4): good and garbage arguments
     kidFeather: () => pick([null, {}, { toy: pick(['feather', 'featherWand', 'laser', 5]) }]),
@@ -395,6 +397,8 @@ function discover(seed) {
   const tick = dt => { t += dt; E.advance(st, t); };
   // she naps by day (2026-11-17): the player waits until she is up
   const up = () => { for (let i = 0; i < 40 && (st.asleep || st.out); i++) tick(10 * MIN); };
+  // her favourite clothes: a loved piece goes on at once
+  { const loved = Object.keys(E.CLOTHES).find(id => E.clothesTaste(st, id) === 'loved'); st.owned[loved] = true; E.act(st, 'dress', { id: loved }, t); }
   // the next time it is h o'clock (today or tomorrow), with care on the way
   const nextDay = h => { const d = new Date(t), n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (d.getHours() < h ? 0 : 1), h).getTime(); while (t + 6 * H < n) { tick(6 * H); t = careAt(st, t); } t = n; E.advance(st, t); t = careAt(st, t); };
   // favourite food 3×
@@ -458,7 +462,7 @@ function discover(seed) {
   ok(full(), `every trait value reached (${tested} cats)`);
   const st = E.create(1, at(2026, 11, 12, 15), 'Koxa');
   const d = E.diary(st);
-  ok(d.length === 26 && d[22].id === 'dream' && !d[22].found && d.slice(-3).map(e => e.id).join() === 'kidFirst,kidLikes,kidLap' && d.slice(-3).every(e => !e.found && e.info === null) && d.find(e => e.id === 'birthday').found && JSON.stringify(d.find(e => e.id === 'birthday').info) === '{"y":2026,"m":11,"d":12}', 'the list: 26 entries (the dream, then the three of Anička last), the birthday found at once (12. 11. 2026)');
+  ok(d.length === 27 && d[22].id === 'dream' && !d[22].found && d.slice(-4).map(e => e.id).join() === 'kidFirst,kidLikes,kidLap,outfit' && d.slice(-4).every(e => !e.found && e.info === null) && d.find(e => e.id === 'birthday').found && JSON.stringify(d.find(e => e.id === 'birthday').info) === '{"y":2026,"m":11,"d":12}', 'the list: 27 entries (the dream, the three of Anička, her clothes last), the birthday found at once (12. 11. 2026)');
   // the dream entry: only when the player looks at her asleep for 10 minutes (an advance over 10 min is not looking)
   {
     const a = E.create(3, at(2026, 6, 9, 22), 'Koxa'); E.advance(a, at(2026, 6, 10, 2));
@@ -1162,56 +1166,157 @@ section('Shop');
 }
 section('Clothes');
 {
-  const t = at(2026, 12, 12, 12), st = E.create(23, t, 'Koxa');
-  st.pamlsky = 1000;
-  const sleeper = clone(st); sleeper.asleep = true; sleeper.sleepAt = t; sleeper.wakeAt = t + H;
-  const sleepingDress = E.act(sleeper, 'dress', { slot: 'hat' }, t).events;
-  ok(sleepingDress.filter(e => e.type === 'refused' && e.reason === 'asleep').length === 1, 'dressing asleep emits one refusal');
+  const t = at(2026, 12, 12, 12), ALL = Object.keys(E.CLOTHES), slotOf = id => E.CLOTHES[id].slot;
+  const has = (evs, type) => evs.some(e => e.type === type), why = evs => { const e = evs.find(x => x.type === 'refused'); return e ? e.reason : null; };
+  const rich = seed => { const st = E.create(seed, t, 'Koxa'); st.pamlsky = 1000; for (const id of ALL) st.owned[id] = true; st.needs.love = 90; return st; };
+  const of = (st, taste) => ALL.filter(id => E.clothesTaste(st, id) === taste);
+  const dress = (st, id, tt) => E.act(st, 'dress', { id }, tt === undefined ? st.t : tt).events;
+  // puts it on whatever it takes (waits out the escapes)
+  const wear = (st, id) => { for (let i = 0; i < 3; i++) { if (has(dress(st, id), 'dressed')) return true; E.advance(st, st.t + MIN + 1000); st.asleep = false; } return false; };
+
+  // the shop
+  const st = E.create(23, t, 'Koxa'); st.pamlsky = 1000;
   const ids = ['snowCoat', 'santaHat', 'redMittens'];
-  const unowned = E.act(st, 'dress', { id: ids[0] }, t).events;
-  ok(unowned.some(e => e.type === 'refused') && !st.clothes.body, 'cannot dress in an unowned item');
+  ok(why(dress(st, ids[0])) === 'notOwned' && !st.clothes.body && why(dress(st, 'unknown')) === 'notOwned' && why(dress(st, 7)) === 'notOwned', 'an unowned or unknown item is refused');
   for (const id of ids) {
     const item = E.SHOP.find(x => x.id === id), before = st.pamlsky;
     const bought = E.act(st, 'buy', { id }, t).events;
     ok(!!item && bought.some(e => e.type === 'bought' && e.id === id) && st.owned[id] && st.pamlsky === before - item.price, `buy ${id} once at its listed price`);
-    const duplicate = E.act(st, 'buy', { id }, t).events;
-    ok(duplicate.some(e => e.type === 'refused') && st.pamlsky === before - item.price, `do not buy ${id} twice`);
-    let result = E.act(st, 'dress', { id }, t).events;
-    for (let i = 0; i < 2 && result.some(e => e.type === 'dressEscape'); i++) result = E.act(st, 'dress', { id }, t).events;
-    ok(result.some(e => e.type === 'dressed' && e.id === id) && st.clothes[E.CLOTHES[id].slot] === id, `dress ${id}`);
+    ok(why(E.act(st, 'buy', { id }, t).events) === 'owned' && st.pamlsky === before - item.price, `do not buy ${id} twice`);
+    ok(wear(st, id) && st.clothes[slotOf(id)] === id, `dress ${id}`);
+    invariants(st, `wearing ${id}`);
   }
-  ok(ids.every(id => st.clothes[E.CLOTHES[id].slot] === id), 'three clothing slots can be combined');
-  const saved = clone(st); E.repair(saved);
-  ok(JSON.stringify(saved.clothes) === JSON.stringify(st.clothes), 'worn owned items survive save repair');
-  E.act(st, 'dress', { slot: 'hat' }, t);
-  ok(st.clothes.hat === null && st.clothes.body === ids[0] && st.clothes.mittens === ids[2], 'undressing one slot keeps the others');
-  const old = E.create(2, t, 'Koxa'); delete old.clothes; delete old.clothesTry; E.repair(old);
-  ok(['body', 'hat', 'mittens'].every(slot => old.clothes[slot] === null), 'older saves get an empty wardrobe');
-  const bad = clone(saved); bad.clothes = { body: 'santaHat', hat: 'snowHat', mittens: '__proto__' }; bad.clothesTry = { snowHat: true, santaHat: 'bad' }; E.repair(bad);
-  ok(Object.values(bad.clothes).every(id => id === null) && Object.keys(bad.clothesTry).length === 0, 'repair discards wrong slots, unowned and malformed clothing');
-  let escaped = false;
-  for (let seed = 0; seed < 100 && !escaped; seed++) {
-    const cat = E.create(seed, t, 'Koxa'); cat.needs.love = 100; cat.owned.snowCoat = true;
-    const first = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
-    if (first.some(e => e.type === 'dressEscape')) {
-      escaped = true;
-      ok(cat.clothes.body === null, 'escape leaves clothing unchanged');
-      const again = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
-      ok(again.some(e => e.type === 'dressed') && cat.clothes.body === 'snowCoat', 'a second attempt succeeds with full love');
-      E.act(cat, 'dress', { slot: 'body' }, t);
-      cat.needs.love = 30;
-      const low1 = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
-      const low2 = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
-      const low3 = E.act(cat, 'dress', { id: 'snowCoat' }, t).events;
-      ok(low1.some(e => e.type === 'dressEscape') && low2.some(e => e.type === 'dressEscape') && low3.some(e => e.type === 'dressed'), 'the preference returns later; lower love requires one more try');
+  ok(ids.every(id => st.clothes[slotOf(id)] === id), 'three clothing slots can be combined');
+  { const e = E.act(st, 'dress', { slot: 'hat' }, st.t).events.find(x => x.type === 'dressed');
+    ok(e && e.id === null && e.slot === 'hat' && e.taste === null && st.clothes.hat === null && st.clothes.body === ids[0] && st.clothes.mittens === ids[2], 'undressing one slot keeps the others'); }
+  ok(!E.act(st, 'dress', { slot: 'hat' }, st.t).events.some(e => e.type !== 'found') && why(E.act(st, 'dress', { slot: 'tail' }, st.t).events) === 'cantNow', 'an empty slot: nothing happens; an unknown slot is refused');
+
+  // taste: from the id, stable, one loved at least, about a quarter disliked
+  let dis = 0, lov = 0, least = 99; const N = 400;
+  for (let seed = 1; seed <= N; seed++) {
+    const c = E.create(seed * 7919, t, 'Koxa'), l = of(c, 'loved').length; lov += l; dis += of(c, 'disliked').length; least = Math.min(least, l);
+  }
+  dis /= N * ALL.length; lov /= N;
+  ok(least >= 1 && dis > 0.21 && dis < 0.29 && lov > 2 && lov < 4.5, `taste over ${N} cats: ${(dis * 100).toFixed(0)} % disliked, ${lov.toFixed(1)} loved a cat, at least ${least}`);
+  { const c = rich(5), before = ALL.map(id => E.clothesTaste(c, id)).join(); E.advance(c, t + 40 * D); E.repair(c);
+    ok(ALL.map(id => E.clothesTaste(c, id)).join() === before && E.clothesTaste(c, 'x') === null && E.clothesTaste(c, '__proto__') === null, 'her taste is stable; an unknown item has none');
+    ok(new Set(ALL.map(id => E.clothesTaste(rich(6), id) + E.clothesTaste(rich(7), id) + E.clothesTaste(rich(8), id))).size > 3, 'cats differ'); }
+
+  // escapes: only a disliked item, once from love 80, else at most twice; a wait of 60 s after each
+  let seen = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const c = rich(seed);
+    ok(ALL.filter(id => E.clothesTaste(c, id) !== 'disliked').every(id => has(dress(c, id), 'dressed')), `cat ${seed}: loved and neutral items go on at once`);
+    const x = of(c, 'disliked')[0]; if (!x) continue;
+    seen++;
+    const slot = slotOf(x), kept = c.clothes[slot]; c.needs.love = 80;
+    const e1 = dress(c, x).find(e => e.type === 'dressEscape');
+    ok(e1 && e1.id === x && e1.slot === slot && e1.again === false && c.clothes[slot] === kept, 'love 80: she wriggles out, what she wore stays on');
+    invariants(c, 'after an escape');
+    ok(E.wardrobe(c).find(i => i.id === x).wait === c.t + MIN, 'the list has the wait');
+    const r = dress(c, x, c.t + 59000).find(e => e.type === 'refused');
+    ok(r && r.reason === 'soonDress' && r.item === x, 'refused with a reason for 60 s');
+    const other = ALL.find(id => id !== x && slotOf(id) !== slot && E.clothesTaste(c, id) === 'neutral' && c.clothes[slotOf(id)] !== id);
+    ok(!other || has(dress(c, other), 'dressed'), 'another item goes on meanwhile');
+    c.needs.love = 85;
+    ok(has(dress(c, x, c.t + 2000), 'dressed') && c.clothes[slot] === x, 'love 80+: the second attempt succeeds');
+    invariants(c, 'the disliked item on');
+    ok(!E.act(c, 'dress', { slot }, c.t).events.some(e => e.type === 'dressEscape') && c.clothes[slot] === null, 'taking it off never causes an escape');
+    const y = of(c, 'disliked').find(id => id !== x) || x; c.needs.love = 70;
+    const low = []; for (let i = 0; i < 3; i++) { c.needs.love = 70; low.push(dress(c, y).find(e => e.type === 'dressEscape' || e.type === 'dressed')); E.advance(c, c.t + MIN); }
+    ok(low[0].type === 'dressEscape' && !low[0].again && low[1].type === 'dressEscape' && low[1].again && low[2].type === 'dressed', 'love under 80: two escapes, then she lets herself be dressed');
+  }
+  ok(seen >= 10, `cats with a disliked item: ${seen}/12`);
+
+  // three completed wears of at least 10 minutes: neutral for good
+  {
+    const c = rich(3), x = of(c, 'disliked')[0], slot = slotOf(x), off = () => E.act(c, 'dress', { slot }, c.t);
+    const keep = mins => { c.needs.love = 90; c.asleep = false; c.napAt = c.t + 5 * H; const w = wear(c, x); for (let m = 0; m < mins; m++) { E.advance(c, c.t + MIN); c.napAt = c.t + 5 * H; } return w; };
+    ok(keep(9) && (off(), c.wear.done[x] === 0), 'nine minutes are not a completed wear');
+    ok(keep(10) && (off(), c.wear.done[x] === 1), 'ten minutes are');
+    ok(keep(12) && (dress(c, ALL.find(id => id !== x && slotOf(id) === slot && E.clothesTaste(c, id) !== 'disliked')), c.wear.done[x] === 2) && E.clothesTaste(c, x) === 'disliked', 'changing for another piece completes it too; two are not enough');
+    ok(keep(9) && E.clothesTaste(c, x) === 'disliked', 'the third one is not over yet');
+    E.advance(c, c.t + MIN); ok(E.clothesTaste(c, x) === 'neutral', 'the third one: she got used to it');
+    off(); c.needs.love = 10; E.repair(c);
+    ok(c.wear.done[x] === 3 && E.clothesTaste(c, x) === 'neutral' && has(dress(c, x), 'dressed'), 'neutral for good, whatever her love');
+    invariants(c, 'used to it');
+  }
+
+  // loved: +2 / +2 once a day for the whole wardrobe, the Deníček
+  {
+    let c = null; for (let seed = 1; !c; seed++) { const q = rich(seed); if (of(q, 'loved').length >= 2) c = q; }
+    const [l1, l2] = of(c, 'loved'); c.needs.love = 50; c.needs.fun = 50; c.napAt = c.t + 5 * H;
+    ok(E.diary(c).find(e => e.id === 'outfit').found === null, 'the Deníček asks about her favourite clothes first');
+    dress(c, of(c, 'neutral')[0]); ok(!c.diary.outfit && c.needs.love === 50, 'a neutral item: no bonus, no entry');
+    const evs = dress(c, l1), d1 = evs.find(e => e.type === 'dressed'), f1 = evs.find(e => e.type === 'found');
+    ok(d1.taste === 'loved' && d1.first === true && c.needs.love === 52 && c.needs.fun === 52, 'loved: love +2, fun +2');
+    ok(f1 && f1.id === 'outfit' && f1.info.ids.join() === l1 && c.diary.outfit === c.t, 'found when she first wears a loved item');
+    invariants(c, 'a loved item on');
+    const again = dress(c, l2); ok(!has(again, 'found') && c.needs.love === 52 && c.needs.fun === 52, 'once a day for the whole wardrobe');
+    ok(E.diary(c).find(e => e.id === 'outfit').info.ids.length === 2, 'the entry grows with every loved item she has worn');
+    E.act(c, 'dress', { slot: slotOf(l1) }, c.t);
+    ok(!dress(c, l1).find(e => e.type === 'dressed').first, 'first only once');
+    E.advance(c, at(2026, 12, 13, 12)); c.asleep = false; c.out = null; c.off = null; c.needs.love = 50; c.needs.fun = 50; E.repair(c);
+    E.act(c, 'dress', { slot: slotOf(l1) }, c.t); dress(c, l1);
+    ok(c.needs.love === 52 && c.needs.fun === 52, 'the next day again');
+  }
+
+  // refusals, the same for putting on and taking off; nothing of hers ends by them
+  {
+    const base = rich(9), n1 = of(base, 'neutral')[0]; dress(base, n1); const slot = slotOf(n1), other = ALL.find(id => slotOf(id) !== slot && E.clothesTaste(base, id) === 'neutral');
+    const T = base.t, cases = {
+      dressAsleep: c => { c.asleep = true; c.sleepAt = T; c.wakeAt = T + H; }, dressLap: c => { c.lap = { since: T, annoy: 0, doze: false, pet: T, dozeAt: 0 }; },
+      dressHeld: c => { c.held = true; c.heldAt = T; }, dressOut: c => { c.out = { since: T, until: T + H, walk: true, byPlayer: true }; },
+      dressGarden: c => { c.out = { since: T, until: T + H, walk: false, byPlayer: false }; }, dressTree: c => { c.yard = { since: T, snow: false, tree: { since: T, calls: 0 } }; },
+      dressHiding: c => { c.hide = { spot: 'curtain', room: 'living', since: T, until: T + E.HIDE.len }; },
+      dressCross: c => { c.tease.kind = 'cross'; c.tease.until = T + 10 * MIN; }, dressOffended: c => { c.tease.kind = 'sulk'; c.tease.until = T + 2 * MIN; },
+      dressScared: c => { c.scared = T + H; },
+    };
+    for (const code of Object.keys(cases)) {
+      const c = clone(base); cases[code](c); E.repair(c); const b = JSON.stringify(c);
+      ok(E.dressWhy(c) === code, `dressWhy: ${code}`);
+      const on = E.act(c, 'dress', { id: other }, T).events, off = E.act(c, 'dress', { slot }, T).events;
+      ok(why(on) === code && why(off) === code && on.filter(e => e.type === 'refused').length === 1 && JSON.stringify(c) === b, `${code}: refused both ways, nothing changed`);
     }
+    const lo = clone(base); lo.off = { until: T + H, turned: true }; ok(E.dressWhy(lo) === 'dressOffended', 'offended after a long absence too');
+    const sick = clone(base); sick.ill = { kind: 'cold', since: T }; ok(E.dressWhy(sick) === null && has(dress(sick, other), 'dressed'), 'being ill does not forbid it');
+    const yard = clone(base); yard.yard = { since: T, snow: false, tree: null }; ok(E.dressWhy(yard) === null, 'in the garden with the player: allowed');
   }
-  ok(escaped, 'some cats resist a particular item');
-  const lap = E.create(31, t, 'Koxa'); E.act(lap, 'lapOn', null, t);
-  if (lap.lap) {
-    const result = E.act(lap, 'dress', { id: 'unknown' }, t).events;
-    ok(!!lap.lap && result.some(e => e.type === 'refused'), 'an attempt to dress her on the lap does not put her down');
-  } else ok(false, 'lap setup for clothing test');
+  // she runs from the bowls when she wriggles out
+  {
+    const c = rich(3), x = of(c, 'disliked')[0]; c.needs.food = 30; c.napAt = c.t + 5 * H; E.act(c, 'feed', 'kibble', c.t); E.advance(c, c.t + 20000);
+    const eating = !!c.meal, evs = dress(c, x);
+    ok(eating && has(evs, 'dressEscape') && !c.meal && c.bowl && c.bowl.wait > c.t, 'an escape during a meal: she leaves the bowl for a while'); invariants(c, 'escape from the bowl');
+  }
+
+  // saves: 1.0.36 (no clothes at all), 1.0.37 (clothes and clothesTry), damaged ones
+  {
+    const o36 = rich(2); delete o36.clothes; delete o36.clothesTry; delete o36.wear; E.repair(o36);
+    ok(['body', 'hat', 'mittens'].every(s => o36.clothes[s] === null) && JSON.stringify(o36.wear) === '{"on":{"body":0,"hat":0,"mittens":0},"done":{},"wait":{},"day":0}', 'a 1.0.36 save gets an empty wardrobe'); invariants(o36, '1.0.36 save');
+    const o37 = rich(2), dx = of(o37, 'disliked'), nx = of(o37, 'neutral')[0]; delete o37.wear;
+    o37.clothes = { body: 'snowCoat', hat: null, mittens: 'redMittens' }; o37.clothesTry = { [dx[0]]: 2, [nx]: 1 }; E.repair(o37);
+    ok(o37.clothes.body === 'snowCoat' && o37.clothes.mittens === 'redMittens' && ALL.every(id => o37.owned[id]) && o37.wear.on.body === o37.t && o37.wear.on.hat === 0 && o37.wear.done.snowCoat === 0
+      && JSON.stringify(o37.clothesTry) === JSON.stringify({ [dx[0]]: 2 }), 'a 1.0.37 save keeps what she owns and wears; only disliked items keep their escapes'); invariants(o37, '1.0.37 save');
+    const bad = rich(2); delete bad.owned.snowHat;
+    bad.clothes = { body: 'santaHat', hat: 'snowHat', mittens: '__proto__' }; bad.clothesTry = { snowHat: true, santaHat: 'bad' };
+    bad.wear = { on: { body: 5, hat: 'x' }, done: { snowCoat: 99, santaHat: -1, redMittens: 'x', snowHat: 2, moon: 1 }, wait: { snowCoat: t + 9 * H, santaHat: t - 1, redMittens: t + 30000, moon: t + 1 }, day: 20991231 };
+    E.repair(bad);
+    ok(Object.values(bad.clothes).every(id => id === null) && Object.keys(bad.clothesTry).length === 0, 'repair discards wrong slots, unowned and malformed clothing');
+    ok(JSON.stringify(bad.wear) === JSON.stringify({ on: { body: 0, hat: 0, mittens: 0 }, done: { snowCoat: 3, santaHat: 0, redMittens: 0 }, wait: { redMittens: t + 30000 }, day: 0 }), 'repair mends the wear record: ' + JSON.stringify(bad.wear)); invariants(bad, 'a damaged wardrobe');
+    for (const w of [null, 1, 'x', [], { on: [], done: null, wait: 7, day: 'x' }]) { const c = rich(2); c.clothes.hat = 'santaHat'; c.wear = w; E.repair(c); invariants(c, 'wear = ' + JSON.stringify(w)); ok(c.clothes.hat === 'santaHat' && c.wear.on.hat === c.t, 'a broken record never takes her clothes'); }
+  }
+  // the clock moved back, and a forecast equals separate advances
+  {
+    const c = rich(3), x = of(c, 'disliked')[0]; dress(c, x); dress(c, of(c, 'loved')[0]); const on = Object.values(c.wear.on).reduce((a, b) => Math.max(a, b), 0);
+    E.advance(c, t - 2 * D);
+    ok(Math.max(...Object.values(c.wear.on)) === on - 2 * D && c.wear.wait[x] === t - 2 * D + MIN && c.wear.day <= 20261210, 'the clock moved back: the wear and the wait keep their length'); invariants(c, 'the clock moved back');
+    const p = rich(4); dress(p, of(p, 'disliked')[0]); dress(p, of(p, 'loved')[0]);
+    const at2 = [t + 2 * H, t + 9 * H, t + 30 * H], got = []; E.advance(clone(p), at2[2], { at: at2, fn: q => got.push(JSON.stringify(q)) });
+    ok(got.length === 3 && at2.every((x2, i) => { const q = clone(p); E.advance(q, x2); return JSON.stringify(q) === got[i]; }), 'a probe equals separate advances with clothes on and a wait running');
+  }
+  // the list for the UI
+  { const c = rich(3), L = E.wardrobe(c), l = of(c, 'loved')[0]; dress(c, l); const i = E.wardrobe(c).find(q => q.id === l);
+    ok(L.length === ALL.length && L.every(q => q.owned && !q.worn && !q.known && q.slot === slotOf(q.id)) && i.worn && i.known && i.taste === 'loved', 'wardrobe(st): every item, what she wears and what is known'); }
 }
 section('Minigames');
 {
@@ -5068,7 +5173,7 @@ section('Anička');
     ok(E.act(k, 'kidFeather', {}, k.t + 2000).events.some(e => e.reason === 'kidResting'), 'one game a minute');
     for (let i = 0; i < 20; i++) E.act(k, 'kidFeather', {}, k.t + MIN + 1000);
     ok(k.kid.visit.fx.fun <= E.KID.cap.fun + 1e-9 && k.kid.visit.fg <= 0.5, `the feather is capped (fun ${k.kid.visit.fx.fun}, liking +${k.kid.visit.fg})`);
-    k.owned.flowerHat = true; k.clothes.hat = 'flowerHat';
+    k.owned.flowerHat = true; k.clothes.hat = 'flowerHat'; E.repair(k);
     const environment = { weather: 'rain', temp: null, sunX: 0.6, treeDecor: 'colour', month: 6, day: 1, week: 0, holiday: [] };
     const n0 = k.album.length, ph = E.act(k, 'kidPhoto', { kpose: 'ribbon', environment }, k.t + 1000).events.find(e => e.type === 'photo');
     const p = k.album[k.album.length - 1], al = E.album(k);

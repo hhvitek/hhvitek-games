@@ -176,6 +176,13 @@
 //   leafJump { self }               she jumped into the autumn leaf pile in the garden (self: by herself, else leafJump
 //                                   act); fun +3; the pile is gone until the next day (leafPile(st, t))
 //   dream(st, t) (no event): what she dreams of while asleep or dozing on the lap, from what she lived today and yesterday
+//   Clothes (SPEC §15; act 'dress' { id } puts on, { slot } takes off):
+//   dressed { id, slot, taste, first? }   she wears it (id null: that slot was taken off, taste null); taste = 'loved' |
+//                                   'neutral' | 'disliked'; first: true the first time she wears this piece
+//   dressEscape { id, slot, again } a piece she dislikes: she wriggled out and runs off, what she wore stays on; again: for
+//                                   the second time in this dressing. An 'ate' may come first (she leaves the bowl)
+//   refused reasons of 'dress': dressWhy(st, t), soonDress { item } (60 s after an escape), notOwned
+//   For the UI: clothesTaste(st, id), wardrobe(st) = [{ id, slot, owned, worn, taste, known, wait }], dressWhy(st, t)
 // Play actions: seek { spot } (or the spot as a string), praise, leafJump; minigameResult(st, 'hide', { found, secs })
 function KockaEngine() {
   const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, STEP = 10 * MIN;
@@ -190,8 +197,9 @@ function KockaEngine() {
   const deep = o => { for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') deep(o[k]); return Object.freeze(o); };
   // needs falling per hour; [day, night or asleep] (fun: [morning/day, evening, night or asleep]); tuned so that two visits
   // a day with basic care keep her calm or happy (tools/kocka-test.js "Balance"); food 3.5 / 1.75 (70 a day, 2026-11-17):
-  // one bowl of granule (35) twice a day keeps her fed now that she eats only what is in the bowl
-  const RATE = deep({ food: [3.5, 1.75], water: [3.5, 2], fun: [2.5, 3.5, 0.5], love: [2, 0.5], coat: 0.5, energy: [3, 8] });
+  // one bowl of granule (35) twice a day keeps her fed now that she eats only what is in the bowl; fun at half and love at
+  // 1.2× of the former rates (user's decision 2026-12-21)
+  const RATE = deep({ food: [3.5, 1.75], water: [3.5, 2], fun: [1.25, 1.75, 0.25], love: [2.4, 0.6], coat: 0.5, energy: [3, 8] });
   // the lap (SPEC §12d): leaving is a seeded hazard per minute, so the step length does not matter
   const LAP = deep({
     leave: 0.35,          // per minute when content: a session of about 3 min (median 2), with gentle stroking 0.6× (about 5 min)
@@ -298,26 +306,26 @@ function KockaEngine() {
   });
   const BASE_TOYS = deep(['mouse', 'feather', 'ball', 'laser']);
   const ROOMS = deep(['living', 'kitchen', 'hall', 'garden']);
-  // Clothes are bought once; slots can be combined independently.
+  // Clothes are bought once; slots can be combined independently. motif and shape are drawn by art.js (clothes).
   const CLOTHES = deep({
-    snowCoat: { slot: 'body', color: '#edfaff', accent: '#a2d8f1' },
-    christmasCoat: { slot: 'body', color: '#da2440', accent: '#fff2db' },
-    grassCoat: { slot: 'body', color: '#53bf4d', accent: '#f5dc45' },
-    flowerCoat: { slot: 'body', color: '#ff8db8', accent: '#fff7b2' },
-    autumnCoat: { slot: 'body', color: '#d77b22', accent: '#f6d54d' },
-    starCoat: { slot: 'body', color: '#6343ba', accent: '#ffe071' },
-    rainbowCoat: { slot: 'body', color: '#fa567e', accent: '#5be1d2' },
-    oceanCoat: { slot: 'body', color: '#36a9d8', accent: '#e5ffff' },
-    santaHat: { slot: 'hat', color: '#d92b3f', accent: '#ffffff' },
-    snowHat: { slot: 'hat', color: '#eafaff', accent: '#86c9ee' },
-    flowerHat: { slot: 'hat', color: '#f483b1', accent: '#ffeb73' },
-    grassHat: { slot: 'hat', color: '#53b944', accent: '#fff58b' },
-    starHat: { slot: 'hat', color: '#674ac0', accent: '#ffdf6e' },
-    redMittens: { slot: 'mittens', color: '#e63d54', accent: '#fff7e2' },
-    snowMittens: { slot: 'mittens', color: '#f4fcff', accent: '#9ed5f0' },
-    grassMittens: { slot: 'mittens', color: '#70ce54', accent: '#ffed91' },
-    pinkMittens: { slot: 'mittens', color: '#f778b1', accent: '#fff4bd' },
-    violetMittens: { slot: 'mittens', color: '#8560d0', accent: '#ffe47d' },
+    snowCoat: { slot: 'body', color: '#6fb9e6', accent: '#ffffff', motif: 'snow' },
+    christmasCoat: { slot: 'body', color: '#da2440', accent: '#fff2db', motif: 'christmas' },
+    grassCoat: { slot: 'body', color: '#53bf4d', accent: '#f5dc45', motif: 'grass' },
+    flowerCoat: { slot: 'body', color: '#ff8db8', accent: '#fff7b2', motif: 'flower' },
+    autumnCoat: { slot: 'body', color: '#d77b22', accent: '#f6d54d', motif: 'autumn' },
+    starCoat: { slot: 'body', color: '#6343ba', accent: '#ffe071', motif: 'star' },
+    rainbowCoat: { slot: 'body', color: '#e8414f', accent: '#5be1d2', motif: 'rainbow' },
+    oceanCoat: { slot: 'body', color: '#36a9d8', accent: '#e5ffff', motif: 'ocean' },
+    santaHat: { slot: 'hat', color: '#d92b3f', accent: '#ffffff', motif: 'christmas', shape: 'santa' },
+    snowHat: { slot: 'hat', color: '#6fb9e6', accent: '#ffffff', motif: 'snow', shape: 'beanie' },
+    flowerHat: { slot: 'hat', color: '#f483b1', accent: '#ffeb73', motif: 'flower', shape: 'wreath' },
+    grassHat: { slot: 'hat', color: '#e6c65f', accent: '#53b944', motif: 'grass', shape: 'straw' },
+    starHat: { slot: 'hat', color: '#674ac0', accent: '#ffdf6e', motif: 'star', shape: 'wizard' },
+    redMittens: { slot: 'mittens', color: '#e63d54', accent: '#fff7e2', motif: 'heart' },
+    snowMittens: { slot: 'mittens', color: '#6fb9e6', accent: '#ffffff', motif: 'snow' },
+    grassMittens: { slot: 'mittens', color: '#70ce54', accent: '#ffed91', motif: 'grass' },
+    pinkMittens: { slot: 'mittens', color: '#f778b1', accent: '#fff4bd', motif: 'flower' },
+    violetMittens: { slot: 'mittens', color: '#8560d0', accent: '#ffe47d', motif: 'star' },
   });
   // the shop (Obchůdek); bond = the bond level (0–4) from which it is offered; room: where furniture goes (fixed: only there;
   // install: put there at once when bought, the player never places it)
@@ -454,7 +462,7 @@ function KockaEngine() {
   const CAT_DIARY = PAL_DIARY.concat(['sleepover', 'kittens', 'kitGrown']);
   // Anička (Phase 4): her first visit, Koxa likes her (st.kid.friend >= KID.likes), Koxa fell asleep on her lap
   const KID_DIARY = ['kidFirst', 'kidLikes', 'kidLap'];
-  const DIARY_IDS = ['favFood'].concat(SPOTS.map(s => 'spot_' + s), ['belly', 'toy', 'fear', 'quirk', 'weight', 'walk', 'birthday'], TEASE_DIARY, CAT_DIARY, ['dream'], KID_DIARY);
+  const DIARY_IDS = ['favFood'].concat(SPOTS.map(s => 'spot_' + s), ['belly', 'toy', 'fear', 'quirk', 'weight', 'walk', 'birthday'], TEASE_DIARY, CAT_DIARY, ['dream'], KID_DIARY, ['outfit']);
 
   /* --- small helpers --- */
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
@@ -691,7 +699,7 @@ function KockaEngine() {
       traits: drawTraits(seed), cnt: {}, diary: { birthday: now }, day: freshDay(now), want: null, wantAt: {}, lap: null,
       yard: null, wet: 0, beds: Array(BEDS).fill(null), pantry: {}, postcards: [], presents: {},
       stock: {}, owned: { box: true }, furniture: { box: { room: 'living', x: BOX.gift.x, y: BOX.gift.y } }, gift: { box: 1 },
-      clothes: { body: null, hat: null, mittens: null }, clothesTry: {},
+      clothes: { body: null, hat: null, mittens: null }, clothesTry: {}, wear: freshWear(),
       records: {}, tricks: {}, earnDay: { key: dkey(now), n: 0 }, train: null,
       visitors: {}, visit: null, album: [], diaryCat: {}, guest: null, invDay: 0, jealous: null, jealousAt: 0,
       kits: [], litter: null, tease: freshTease(),
@@ -774,8 +782,9 @@ function KockaEngine() {
     }
     for (const id of Object.keys(attempts)) if (has(CLOTHES, id) && st.owned[id]) {
       const n = attempts[id] === true ? 1 : attempts[id];
-      if (n === 1 || n === 2) st.clothesTry[id] = n;
+      if ((n === 1 || n === 2) && bornTaste(st, id) === 'disliked') st.clothesTry[id] = n;
     }
+    st.wear = repairWear(st.wear, st, t);
     const FU = obj(st.furniture); st.furniture = {};
     for (const k of Object.keys(FU)) {
       const it = has(SHOP_BY, k) ? SHOP_BY[k] : null, p = obj(FU[k]);
@@ -900,7 +909,7 @@ function KockaEngine() {
     return st;
   }
   const STATE_KEYS = ['v', 'seed', 'n', 't', 'born', 'name', 'needs', 'weight', 'bond', 'lvl', 'pamlsky', 'asleep', 'sleepAt', 'wokeAt', 'held', 'heldAt', 'pickAt', 'place', 'out', 'ill', 'acc', 'off', 'scared', 'litterAt', 'walkMax', 'bday', 'pill', 'traits', 'cnt', 'diary', 'day', 'want', 'wantAt', 'lap', 'yard', 'wet', 'beds', 'pantry', 'postcards', 'presents', 'stock', 'owned', 'furniture', 'gift', 'records', 'tricks', 'earnDay', 'train', 'visitors', 'visit', 'album', 'diaryCat', 'guest', 'invDay', 'jealous', 'jealousAt', 'kits', 'litter', 'tease', 'bowl', 'dish', 'meal', 'drink', 'mealLog', 'sleepPlace',
-    'napAt', 'wakeAt', 'stroll', 'callAt', 'playAt', 'wx', 'hide', 'hides', 'mem', 'catch', 'catchDay', 'leaves', 'kid', 'due', 'owe', 'openAt', 'clothes', 'clothesTry'];
+    'napAt', 'wakeAt', 'stroll', 'callAt', 'playAt', 'wx', 'hide', 'hides', 'mem', 'catch', 'catchDay', 'leaves', 'kid', 'due', 'owe', 'openAt', 'clothes', 'clothesTry', 'wear'];
   // the canonical st.tease (SPEC §13.3), after st.wet and st.off were repaired; st.off is never changed here
   function repairTease(Z, st, t) {
     const okT = v => typeof v === 'number' && Number.isFinite(v) && v >= T_MIN && v <= T_MAX;
@@ -928,9 +937,126 @@ function KockaEngine() {
     if (T.boops.length && T.boops[0] <= t - TEASE.boopWin) T.boops = T.boops.filter(b => b > t - TEASE.boopWin);
     if (T.gainAt && t - T.gainAt >= TEASE.gainWin * MIN) { T.gain = 0; T.gainAt = 0; }
     if (T.splash && !(T.splash > t && T.splash === st.wet)) T.splash = 0;
+    for (const id of Object.keys(st.wear.wait)) if (st.wear.wait[id] <= t) delete st.wear.wait[id];   // clothes (SPEC §15)
   }
   // valid(st): repairs st in place and says whether it is usable (false only for null, a non-object or no time at all)
   function valid(st) { return repair(st) !== null; }
+
+  /* --- clothes (SPEC §15) --- */
+  const SLOTS = deep(['body', 'hat', 'mittens']);
+  const WEAR = deep({
+    disliked: 0.25, loved: 0.17,   // the share of the items she dislikes / loves (one is always loved)
+    calm: 80,                      // love from which one escape per dressing is enough, else two
+    wait: MIN,                     // after an escape the same item is refused this long
+    worn: 10 * MIN, habit: 3,      // a completed wear; after this many a disliked item is neutral for good
+    love: 2, fun: 2,               // putting on a loved item, once a local day for the whole wardrobe
+  });
+  // on = when each slot was put on, done = completed wears per item (0–WEAR.habit; an item is listed from its first wear),
+  // wait = until when an item is refused, day = the last day of the loved bonus
+  const freshWear = () => ({ on: { body: 0, hat: 0, mittens: 0 }, done: {}, wait: {}, day: 0 });
+  const owns = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  // her taste is drawn from the item's id, not its place in CLOTHES, so a new item never changes it
+  function tasteDraw(st, id) {
+    let x = 0x811C9DC5;
+    for (let i = 0; i < id.length; i++) x = Math.imul(x ^ id.charCodeAt(i), 0x01000193);
+    return rndSeed(st.seed, x >>> 0, 0xC107);
+  }
+  const topCloth = st => Object.keys(CLOTHES).reduce((a, b) => (tasteDraw(st, b) > tasteDraw(st, a) ? b : a));
+  function bornTaste(st, id) {
+    const r = tasteDraw(st, id);
+    return r >= 1 - WEAR.loved || id === topCloth(st) ? 'loved' : r < WEAR.disliked ? 'disliked' : 'neutral';
+  }
+  // completed wears at t, with the one going on
+  function wears(st, id, t) {
+    const slot = CLOTHES[id].slot, now1 = st.clothes[slot] === id && t - st.wear.on[slot] >= WEAR.worn ? 1 : 0;
+    return Math.min(WEAR.habit, (owns(st.wear.done, id) ? st.wear.done[id] : 0) + now1);
+  }
+  // 'loved' | 'neutral' | 'disliked' now (she gets used to what she disliked); null for an unknown item
+  function clothesTaste(st, id) {
+    if (!owns(CLOTHES, id)) return null;
+    const born = bornTaste(st, id);
+    return born === 'disliked' && wears(st, id, st.t) >= WEAR.habit ? 'neutral' : born;
+  }
+  function lovedKnown(st) {
+    const ids = Object.keys(CLOTHES).filter(id => owns(st.wear.done, id) && bornTaste(st, id) === 'loved');
+    return ids.length ? ids : [topCloth(st)];
+  }
+  // every item for the UI; known = she has tried it on, so the player may see how she takes it
+  function wardrobe(st) {
+    return Object.keys(CLOTHES).map(id => {
+      const slot = CLOTHES[id].slot;
+      return { id, slot, owned: !!st.owned[id], worn: st.clothes[slot] === id, taste: clothesTaste(st, id),
+        known: owns(st.wear.done, id) || !!st.clothesTry[id], wait: st.wear.wait[id] || 0 };
+    });
+  }
+  // why she cannot be dressed or undressed at t: a refusal code, or null
+  function dressWhy(st, t) {
+    const x = typeof t === 'number' && Number.isFinite(t) ? t : st.t;
+    if (st.out) return gardenAlone(st) ? 'dressGarden' : 'dressOut';
+    if (st.asleep) return 'dressAsleep';
+    if (st.yard && st.yard.tree) return 'dressTree';
+    if (st.lap) return 'dressLap';
+    if (st.held) return 'dressHeld';
+    if (st.hide) return 'dressHiding';
+    if (st.scared > x) return 'dressScared';
+    if (teaseKind(st, x) === 'cross') return 'dressCross';
+    return teaseKind(st, x) === 'sulk' || longOff(st, x) ? 'dressOffended' : null;
+  }
+  function takeOff(st, slot, t) {
+    const id = st.clothes[slot];
+    if (!id) return;
+    st.wear.done[id] = wears(st, id, t);
+    st.clothes[slot] = null; st.wear.on[slot] = 0;
+  }
+  // act 'dress' { id } | { slot }; returns a refusal or null
+  function dressAct(st, a, t, ev) {
+    const N = st.needs, W = st.wear;
+    if (a.id == null) {
+      if (!SLOTS.includes(a.slot)) return refusal('cantNow');
+      if (!st.clothes[a.slot]) return null;
+      takeOff(st, a.slot, t);
+      ev.push({ type: 'dressed', id: null, slot: a.slot, taste: null });
+      return null;
+    }
+    const id = a.id;
+    if (!owns(CLOTHES, id) || !st.owned[id]) return refusal('notOwned');
+    const slot = CLOTHES[id].slot;
+    if (st.clothes[slot] === id) return null;
+    if (W.wait[id] > t) return refusal('soonDress', { item: id });
+    const taste = clothesTaste(st, id), tries = st.clothesTry[id] || 0;
+    if (taste === 'disliked' && tries < (N.love >= WEAR.calm ? 1 : 2)) {
+      st.clothesTry[id] = tries + 1; W.wait[id] = t + WEAR.wait;
+      if (st.meal) { endMeal(st, t, true, ev); if (st.bowl) st.bowl.wait = t + BOWL.wait; }   // she runs from the bowls too
+      if (st.drink) endDrink(st, t, true, ev);
+      ev.push({ type: 'dressEscape', id, slot, again: tries > 0 });
+      return null;
+    }
+    const first = !owns(W.done, id);
+    takeOff(st, slot, t);
+    delete st.clothesTry[id];
+    st.clothes[slot] = id; W.on[slot] = t;
+    if (first) W.done[id] = 0;
+    ev.push(Object.assign({ type: 'dressed', id, slot, taste }, first ? { first: true } : {}));
+    if (taste === 'loved') {
+      if (W.day !== dkey(t)) { W.day = dkey(t); N.love = Math.min(100, N.love + WEAR.love); N.fun = Math.min(100, N.fun + WEAR.fun); }
+      find(st, 'outfit', t, ev);
+    }
+    return null;
+  }
+  // the canonical st.wear, after st.owned, st.clothes and st.seed were repaired (saves up to 1.0.37 have none: what she
+  // wears counts from now)
+  function repairWear(Z, st, t) {
+    const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    const okT = v => typeof v === 'number' && Number.isFinite(v) && v >= T_MIN && v <= T_MAX;
+    const W = obj(Z), on = obj(W.on), done = obj(W.done), wait = obj(W.wait), out = freshWear();
+    const mine = id => owns(CLOTHES, id) && !!st.owned[id];
+    for (const slot of SLOTS) if (st.clothes[slot]) out.on[slot] = okT(on[slot]) && on[slot] <= t ? on[slot] : t;
+    for (const id of Object.keys(done)) if (mine(id)) out.done[id] = Number.isInteger(done[id]) ? clamp(done[id], 0, WEAR.habit) : 0;
+    for (const slot of SLOTS) if (st.clothes[slot] && !owns(out.done, st.clothes[slot])) out.done[st.clothes[slot]] = 0;
+    for (const id of Object.keys(wait)) if (mine(id) && okT(wait[id]) && wait[id] > t && wait[id] <= t + WEAR.wait) out.wait[id] = wait[id];
+    out.day = isKey(W.day) && W.day <= dkey(t) ? W.day : 0;
+    return out;
+  }
 
   /* --- needs, mood, wants --- */
   // what she can want: the litter box (clean it) and her coat (brush her) are told apart
@@ -1078,6 +1204,7 @@ function KockaEngine() {
   // the facts of a found Deníček entry, for the UI's message (codes and numbers, no text):
   //   favFood { food } | spot_<region> { region } | belly {} | toy { toy } | fear { fear } | quirk { quirk } |
   //   weight { kg } | walk { h, min } | birthday { y, m, d } (m 1–12) | bliss { brisk } | boop, reconcile, splash, payback {} |
+  //   outfit { ids } (the clothes she loves and has worn; never empty) |
   //   kidFirst { where: 'garden' | 'house' } (Anička's first visit) | kidLikes {} | kidLap { where } |
   //   the cat entries { cat (visitor id or null), fem } and for kittens also { mother (when a young cat came alone first),
   //   kits: [kitten ids of the mother's first litter seen] } | dream {}
@@ -1093,6 +1220,7 @@ function KockaEngine() {
     if (id === 'birthday') { const [y, m, d] = ymd(st.born); return { y, m: m + 1, d }; }
     if (id === 'bliss') return { brisk: patTempo(st) <= 520 };
     if (id === 'temper') return { temper: st.traits.temper };
+    if (id === 'outfit') return { ids: lovedKnown(st) };
     if (id === 'kidFirst' || id === 'kidLap') return { where: st.kid.diary[id] || 'garden' };
     if (CAT_DIARY.includes(id)) {
       const c = st.diaryCat ? visitor(st, st.diaryCat[id]) : null;
@@ -1108,7 +1236,7 @@ function KockaEngine() {
   }
   // Deníček: her two spots only; found = when it was found (the UI shows the fact from info), else the UI shows a question
   function diary(st) {
-    const ids = ['favFood'].concat(st.traits.spots.map(s => 'spot_' + s), ['belly', 'toy', 'fear', 'quirk', 'weight', 'walk', 'birthday'], TEASE_DIARY, CAT_DIARY, ['dream'], KID_DIARY);
+    const ids = ['favFood'].concat(st.traits.spots.map(s => 'spot_' + s), ['belly', 'toy', 'fear', 'quirk', 'weight', 'walk', 'birthday'], TEASE_DIARY, CAT_DIARY, ['dream'], KID_DIARY, ['outfit']);
     return ids.map(id => {
       const found = st.diary[id] || null;
       return { id, found, info: found ? entryInfo(st, id) : null };
@@ -1852,6 +1980,11 @@ function KockaEngine() {
     if (st.catch) st.catch = { kind: st.catch.kind, at: st.catch.at + d, until: st.catch.until + d };
     st.catchDay = Math.min(st.catchDay, today);
     st.leaves = Math.min(st.leaves, now);
+    // clothes (SPEC §15): how long she has worn them and the wait after an escape stay as long as they were
+    const W = st.wear;
+    for (const slot of SLOTS) W.on[slot] = mv(W.on[slot]);
+    for (const id of Object.keys(W.wait)) W.wait[id] += d;
+    W.day = Math.min(W.day, today);
   }
   // probe (optional) = { at: [times, ascending], fn(copy) }: fn gets, at each of those times, a copy of her exactly as an
   // advance from the same start to that time alone would leave her (the same steps, then the same tidying at the end).
@@ -1940,7 +2073,7 @@ function KockaEngine() {
     const t = st.t, N = st.needs, name = st.name, nm = moodName(moodValue(st));
     const no = (reason, p) => { ev.push(Object.assign({ type: 'refused' }, typeof reason === 'string' ? refusal(reason, p) : reason)); return { st, events: ev }; };
     if (typeof action !== 'string' || !ACTIONS.includes(action)) return no('cantNow');
-    if (action === 'dress' && st.lap) return no('cantNow');
+    if (action === 'dress') { const why = dressWhy(st, t); if (why) return no(why); }   // before anything ends a hide or the lap (SPEC §15)
     // hide and seek (SPEC §14.1): seek looks for her; any other action about her ends the hide first (she comes out)
     if (action === 'seek' && !st.hide) return no('notHiding');
     if (st.hide && action !== 'seek' && !HIDE_KEEP.includes(action)) unhide(st, action, ev);
@@ -2274,27 +2407,8 @@ function KockaEngine() {
         break;
       }
       case 'dress': {
-        if (sleeping()) break;
-        if (a.id == null) {
-          if (!['body', 'hat', 'mittens'].includes(a.slot)) return no('cantNow');
-          st.clothes[a.slot] = null;
-          ev.push({ type: 'dressed', id: null, slot: a.slot });
-          break;
-        }
-        const id = a.id, it = typeof id === 'string' && Object.prototype.hasOwnProperty.call(CLOTHES, id) ? CLOTHES[id] : null;
-        if (!it || !st.owned[id]) return no('notOwned');
-        const index = Object.keys(CLOTHES).indexOf(id);
-        // A stable individual preference. Full love reassures her after one escape;
-        // otherwise she may wriggle away twice. A later dressing starts a new attempt.
-        const tries = st.clothesTry[id] || 0, limit = N.love >= 100 ? 1 : 2;
-        if (hash32(st.seed, 0xC107, index) % 3 === 0 && tries < limit) {
-          st.clothesTry[id] = tries + 1;
-          ev.push({ type: 'dressEscape', id, slot: it.slot });
-          break;
-        }
-        delete st.clothesTry[id];
-        st.clothes[it.slot] = id;
-        ev.push({ type: 'dressed', id, slot: it.slot });
+        const why = dressAct(st, a, t, ev);
+        if (why) return no(why);
         break;
       }
       case 'place': {
@@ -3891,5 +4005,6 @@ function KockaEngine() {
     WX, wmoChar, wxParse, wxValid, setWx, sky,
     HIDE, CATCH, LEAF, MEM, DREAMS, hideSpots, hideScore, dream, leafPile,
     KID, KID_ACTS, OPEN, VISIT, kid: kidInfo,
+    WEAR, clothesTaste, wardrobe, dressWhy,
   };
 }

@@ -7,6 +7,15 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+- Kočka: zábava teď klesá o polovinu pomaleji, zato mazlení chce Koxa o něco častěji.
+- Kočka: mnohem méně vyskakovacích hlášek. Co je vidět nebo slyšet, se už nepíše, a rady se ukážou jen jednou nebo nejvýš jednou za den.
+- Kočka: když od minihry na delší dobu odejdeš, kolo se ukončí a pamlsky za něj dostaneš. Když telefon nemůže hru uložit, „Začít od začátku“ to teď řekne.
+- Kočka: nový **Šatník** (Víc → Šatník). Koxu vidíš velkou a hned v tom, co jí oblékneš. Něco nosí ráda, z něčeho se vykroutí a uteče, ale časem si zvykne.
+- Kočka: oblečky, čepice i rukavičky jsou celé překreslené, mají opravdové vzory a Koxe sedí v každé póze.
+- Kočka: výzdoba pokojů se mění s týdnem i svátky a každá ozdoba má své místo. Stromek je větší, večer svítí a na Štědrý den jsou pod ním dárky.
+- Kočka: Anička si buchtu nebo vánočku opravdu sní, v zimě nosí kabát a Koxa jí už nezakrývá obličej.
+- Kočka: po návratu do hry už neuvidíš zprávu o návštěvě, která mezitím odešla. Dozvíš se jen to, co ještě platí.
+
 ## 1.0.37 – 2026-12-07
 
 - Kočka: pamlsky se bezpečně převedou i po potížích s uložením a starší otevřená karta nepřepíše novější hru.
