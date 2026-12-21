@@ -1,27 +1,31 @@
 #!/usr/bin/env node
+// The hooks of Codex (.codex/hooks.json): tools/check.js after a patch, and the stop checks of before-stop.js for the files
+// changed in this turn. UserPromptSubmit records how the uncommitted files look, Stop compares them with that.
 'use strict';
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { relativeFile, checkAfterEdit, readHookInput } = require('./after-edit.js');
 const { changedPaths, checkBeforeStop } = require('./before-stop.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const STATE_DIR = path.join(ROOT, '.playwright-mcp', 'codex-hooks');
 const digest = value => createHash('sha256').update(value).digest('hex');
+// Outside the project: .playwright-mcp/ is deleted after a commit, and .git/ may be read-only for Codex.
+const STATE_DIR = path.join(os.tmpdir(), `codex-hooks-${digest(ROOT).slice(0, 16)}`);
+
+function fingerprint(rel) {
+  const file = path.join(ROOT, rel);
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink()) return `link:${digest(fs.readlinkSync(file))}`;
+  if (stat?.isFile()) return `${stat.mode}:${digest(fs.readFileSync(file))}`;
+  return stat ? `${stat.mode}:${stat.mtimeMs}` : null;
+}
 
 function fingerprints() {
   const paths = changedPaths();
   if (!paths) throw new Error('could not read Git status');
-  return Object.fromEntries(paths.map(rel => {
-    const file = path.join(ROOT, rel);
-    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-    let signature = null;
-    if (stat?.isSymbolicLink()) signature = `link:${digest(fs.readlinkSync(file))}`;
-    else if (stat?.isFile()) signature = `${stat.mode}:${digest(fs.readFileSync(file))}`;
-    else if (stat) signature = `${stat.mode}:${stat.mtimeMs}`;
-    return [rel, signature];
-  }));
+  return Object.fromEntries(paths.map(rel => [rel, fingerprint(rel)]));
 }
 
 function readBaseline(file) {
@@ -52,13 +56,19 @@ function run(data) {
     fs.mkdirSync(STATE_DIR, { recursive: true });
     fs.writeFileSync(stateFile, JSON.stringify(state));
   }
-  if (data.hook_event_name === 'Stop' && baseline?.turn === data.turn_id) {
+  if (data.hook_event_name === 'Stop') {
+    const current = fingerprints(), uncommitted = Object.keys(current);
+    if (baseline?.turn !== data.turn_id) {   // the record is gone: too much is better than nothing
+      if (uncommitted.length) checkBeforeStop(uncommitted);
+      if (process.exitCode === 2) console.error('(The record of the start of this turn is missing, so every uncommitted change was checked.)');
+      return;
+    }
     fs.rmSync(stateFile, { force: true });
-    const current = fingerprints();
-    const changed = [...new Set([...Object.keys(baseline.files), ...Object.keys(current)])]
-      .filter(file => !Object.hasOwn(baseline.files, file) || !Object.hasOwn(current, file) ||
-        baseline.files[file] !== current[file]);
-    if (changed.length) checkBeforeStop(changed);
+    // a file that is no longer uncommitted: committed as it was (no edit), or restored
+    const now = file => (Object.hasOwn(current, file) ? current[file] : fingerprint(file));
+    const changed = [...new Set([...Object.keys(baseline.files), ...uncommitted])]
+      .filter(file => !Object.hasOwn(baseline.files, file) || baseline.files[file] !== now(file));
+    if (changed.length) checkBeforeStop(changed, uncommitted);
   }
 }
 

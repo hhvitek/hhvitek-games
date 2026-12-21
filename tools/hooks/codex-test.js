@@ -7,8 +7,9 @@ const path = require('node:path');
 const { test } = require('node:test');
 
 function fixture(t) {
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'games-hooks-'));
-  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'games-hooks-')), cwd = path.join(base, 'repo'), temp = path.join(base, 'temp');
+  fs.mkdirSync(cwd); fs.mkdirSync(temp);
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const write = (file, contents) => {
     const target = path.join(cwd, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -32,14 +33,20 @@ function fixture(t) {
     }
   `);
   git('init', '-q');
-  git('add', '.');
-  git('-c', 'user.name=Hook Test', '-c', 'user.email=hooks@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture');
+  const commit = () => {
+    git('add', '.');
+    git('-c', 'user.name=Hook Test', '-c', 'user.email=hooks@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture');
+  };
+  commit();
+  // sets a file's time (in seconds from now)
+  const touch = (file, seconds) => { const at = new Date(Date.now() + seconds * 1000); fs.utimesSync(path.join(cwd, file), at, at); };
 
   const invoke = (script, payload, location = cwd) => spawnSync(process.execPath, [path.join(cwd, 'tools/hooks', script)], {
     cwd: location, encoding: 'utf8', input: JSON.stringify(payload), timeout: 5000,
+    env: { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp },
   });
   return {
-    cwd, write, invoke,
+    cwd, temp, write, invoke, commit, touch,
     codex: (event, payload, location) => invoke('codex.js', {
       session_id: 'session', turn_id: 'turn', hook_event_name: event, cwd: location || cwd, ...payload,
     }, location),
@@ -99,4 +106,59 @@ test('Codex-only edits require no player changelog', t => {
   const result = codex('Stop');
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, '');
+});
+
+test('a translation written after the screenshots needs no new ones, any other change of the game does', t => {
+  const { write, touch, invoke } = fixture(t);
+  write('games/sample/index.html', 'changed');
+  write('CHANGELOG.md', '## Nevydáno\n- a line\n');
+  touch('games/sample/index.html', -60);
+  write('.playwright-mcp/sample-1start.png', ''); touch('.playwright-mcp/sample-1start.png', -30);
+  write('games/sample/texts.js', 'en');
+  const translated = invoke('before-stop.js', {});
+  assert.equal(translated.status, 0, translated.stderr);
+  write('games/sample/icon.svg', 'new icon');
+  assert.match(invoke('before-stop.js', {}).stderr, /out of date for sample/);
+});
+
+test('changed texts still need screenshots when there are none', t => {
+  const { write, invoke } = fixture(t);
+  write('games/sample/texts.js', 'cs');
+  assert.match(invoke('before-stop.js', {}).stderr, /out of date for sample/);
+});
+
+test('a changelog line from an earlier turn of the same uncommitted work counts', t => {
+  const { write, touch, codex } = fixture(t);
+  write('CHANGELOG.md', '## Nevydáno\n- a line\n');
+  assert.equal(codex('UserPromptSubmit').status, 0);
+  write('games/sample/index.html', 'changed in the second turn');
+  write('.playwright-mcp/sample-1start.png', ''); touch('.playwright-mcp/sample-1start.png', 30);
+  const stop = codex('Stop');
+  assert.equal(stop.status, 0, stop.stderr);
+});
+
+test('a turn that only commits is not an edit', t => {
+  const { write, commit, codex } = fixture(t);
+  write('games/sample/index.html', 'finished in an earlier turn');
+  assert.equal(codex('UserPromptSubmit').status, 0);
+  commit();
+  const stop = codex('Stop');
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.equal(stop.stdout, '');
+});
+
+test('deleting the screenshots or the record of the turn never turns the check off', t => {
+  const { cwd, temp, write, codex } = fixture(t);
+  assert.equal(codex('UserPromptSubmit').status, 0);
+  write('games/sample/index.html', 'broken');
+  fs.rmSync(path.join(cwd, '.playwright-mcp'), { recursive: true, force: true });
+  assert.match(codex('Stop').stderr, /FAIL sample/);
+
+  assert.equal(codex('UserPromptSubmit', { turn_id: 'next' }).status, 0);
+  for (const name of fs.readdirSync(temp)) fs.rmSync(path.join(temp, name), { recursive: true, force: true });
+  fs.rmSync(path.join(cwd, '.playwright-mcp'), { recursive: true, force: true });
+  const stop = codex('Stop', { turn_id: 'next' });
+  assert.equal(stop.status, 2);
+  assert.match(stop.stderr, /FAIL sample/);
+  assert.match(stop.stderr, /every uncommitted change/);
 });

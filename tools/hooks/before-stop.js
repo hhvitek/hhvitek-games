@@ -1,5 +1,13 @@
 #!/usr/bin/env node
-// Stop checks shared by Claude Code (the working tree) and Codex (changes made this turn).
+// Stop checks before the agent ends its turn. Claude Code runs this file (.claude/settings.json) over every uncommitted
+// change, so edits made by scripts count too; Codex runs codex.js, which passes only the files changed in this turn.
+//  1. a change the players get needs a line under "## Nevydáno" in CHANGELOG.md,
+//  2. tools/check.js must pass for the changed games and for every game that loads a changed shared script,
+//  3. when texts changed (games/ or i18n/), every ready language must be translated (user's decision 2026-11-23),
+//  4. each changed game needs screenshots newer than its last change, so somebody has looked at it
+//     (.playwright-mcp/<id>-1start.png: the pictures stay there until the change is committed).
+// Otherwise the turn goes on once with the reasons (exit code 2, text on stderr). The second time (stop_hook_active) the
+// agent may stop: it is a reminder, never a loop.
 'use strict';
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -22,10 +30,11 @@ function lastModified(file) {
   return fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
 }
 
-function checkBeforeStop(changed) {
+// changed = the files to check; uncommitted = all of them, also from earlier turns (the changelog line may be older)
+function checkBeforeStop(changed, uncommitted = changed) {
   const reasons = [];
   const forPlayers = changed.filter(isPlayerFile);
-  if (forPlayers.length && !changed.includes('CHANGELOG.md')) reasons.push(
+  if (forPlayers.length && ![...changed, ...uncommitted].includes('CHANGELOG.md')) reasons.push(
     `Players will get changes (${forPlayers.slice(0, 4).join(', ')}${forPlayers.length > 4 ? ', …' : ''}) but CHANGELOG.md has no new line. ` +
     'Add a short Czech entry under "## Nevydáno", or say in your answer why it is unnecessary.');
 
@@ -37,7 +46,9 @@ function checkBeforeStop(changed) {
       if (!file.startsWith('games/') || !id || id === '_template') continue;
       const game = path.join(ROOT, 'games', id, 'index.html');
       if (!fs.existsSync(game)) continue;
-      const latest = Math.max(lastModified(game), lastModified(path.join(ROOT, file)), gameEditTimes.get(id) || 0);
+      // not the time of texts.js: the translation pass writes it after the screenshots, as the last step of a task
+      const edited = file.endsWith('/texts.js') ? 0 : lastModified(path.join(ROOT, file));
+      const latest = Math.max(lastModified(game), edited, gameEditTimes.get(id) || 0);
       gameEditTimes.set(id, latest);
     }
   }
