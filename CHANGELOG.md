@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+## 1.0.38 – 2026-12-22
+
 - Kočka: zábava teď klesá o polovinu pomaleji, zato mazlení chce Koxa o něco častěji.
 - Kočka: mnohem méně vyskakovacích hlášek. Co je vidět nebo slyšet, se už nepíše, a rady se ukážou jen jednou nebo nejvýš jednou za den.
 - Kočka: když od minihry na delší dobu odejdeš, kolo se ukončí a pamlsky za něj dostaneš. Když telefon nemůže hru uložit, „Začít od začátku“ to teď řekne.
