@@ -701,7 +701,7 @@ function KockaEngine() {
       stock: {}, owned: { box: true }, furniture: { box: { room: 'living', x: BOX.gift.x, y: BOX.gift.y } }, gift: { box: 1 },
       clothes: { body: null, hat: null, mittens: null }, clothesTry: {}, wear: freshWear(),
       records: {}, tricks: {}, earnDay: { key: dkey(now), n: 0 }, train: null,
-      visitors: {}, visit: null, album: [], diaryCat: {}, guest: null, invDay: 0, jealous: null, jealousAt: 0,
+      visitors: {}, visit: null, album: [], photoN: 0, diaryCat: {}, guest: null, invDay: 0, jealous: null, jealousAt: 0,
       kits: [], litter: null, tease: freshTease(),
       bowl: null, dish: DISH.start, meal: null, drink: null, mealLog: [], sleepPlace: null,
       napAt: 0, wakeAt: 0, stroll: 0, callAt: 0, playAt: 0,
@@ -908,7 +908,7 @@ function KockaEngine() {
     for (const k of Object.keys(st)) if (!STATE_KEYS.includes(k)) delete st[k];
     return st;
   }
-  const STATE_KEYS = ['v', 'seed', 'n', 't', 'born', 'name', 'needs', 'weight', 'bond', 'lvl', 'pamlsky', 'asleep', 'sleepAt', 'wokeAt', 'held', 'heldAt', 'pickAt', 'place', 'out', 'ill', 'acc', 'off', 'scared', 'litterAt', 'walkMax', 'bday', 'pill', 'traits', 'cnt', 'diary', 'day', 'want', 'wantAt', 'lap', 'yard', 'wet', 'beds', 'pantry', 'postcards', 'presents', 'stock', 'owned', 'furniture', 'gift', 'records', 'tricks', 'earnDay', 'train', 'visitors', 'visit', 'album', 'diaryCat', 'guest', 'invDay', 'jealous', 'jealousAt', 'kits', 'litter', 'tease', 'bowl', 'dish', 'meal', 'drink', 'mealLog', 'sleepPlace',
+  const STATE_KEYS = ['v', 'seed', 'n', 't', 'born', 'name', 'needs', 'weight', 'bond', 'lvl', 'pamlsky', 'asleep', 'sleepAt', 'wokeAt', 'held', 'heldAt', 'pickAt', 'place', 'out', 'ill', 'acc', 'off', 'scared', 'litterAt', 'walkMax', 'bday', 'pill', 'traits', 'cnt', 'diary', 'day', 'want', 'wantAt', 'lap', 'yard', 'wet', 'beds', 'pantry', 'postcards', 'presents', 'stock', 'owned', 'furniture', 'gift', 'records', 'tricks', 'earnDay', 'train', 'visitors', 'visit', 'album', 'photoN', 'diaryCat', 'guest', 'invDay', 'jealous', 'jealousAt', 'kits', 'litter', 'tease', 'bowl', 'dish', 'meal', 'drink', 'mealLog', 'sleepPlace',
     'napAt', 'wakeAt', 'stroll', 'callAt', 'playAt', 'wx', 'hide', 'hides', 'mem', 'catch', 'catchDay', 'leaves', 'kid', 'due', 'owe', 'openAt', 'clothes', 'clothesTry', 'wear'];
   // the canonical st.tease (SPEC §13.3), after st.wet and st.off were repaired; st.off is never changed here
   function repairTease(Z, st, t) {
@@ -1661,7 +1661,7 @@ function KockaEngine() {
       }
       return;
     }
-    if (st.held || st.scared > t || st.meal || st.drink) return;
+    if (st.held || st.scared > t || st.meal || st.drink || (st.yard && st.yard.tree)) return;   // nor stuck on a branch
     if (!(N.energy < 25 || t >= st.napAt)) return;
     if (mealDue(st, t)) return;   // hungry at a filled bowl: she eats first (bowlStep starts it), then the nap
     if (st.yard && frostAt(st, t)) return;   // a real frost (§12f): no nap in the garden, she waits until she is inside
@@ -2502,8 +2502,9 @@ function KockaEngine() {
       }
       case 'call': {   // user's wish 2026-11-17: whether she comes depends on her mood and the bond (CALL)
         if (st.out) { ev.push({ type: 'ignore', reason: gardenAlone(st) ? 'inGarden' : 'outside' }); break; }
-        if (st.asleep) { ev.push({ type: 'ignore', reason: 'asleepCall' }); break; }
-        if (st.yard && st.yard.tree) {
+        if (st.asleep && !(st.yard && st.yard.tree)) { ev.push({ type: 'ignore', reason: 'asleepCall' }); break; }
+        if (st.yard && st.yard.tree) {   // also asleep up there (a save from before she stayed awake on it)
+          if (st.asleep) rouse(st, t);
           const T = st.yard.tree;
           if (++T.calls >= 3 || rnd(st) < 0.5) { st.yard.tree = null; ev.push({ type: 'climbDown', by: 'call' }); }
           else ev.push({ type: 'ignore', reason: 'scaredDown' });
@@ -3324,7 +3325,7 @@ function KockaEngine() {
       const nokoxa = !!st.out || a.nokoxa === true;
       if (nokoxa && !vis) return refusal(st.out ? 'outside' : 'photoEmpty');
       const p = {
-        t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room,
+        id: ++st.photoN, t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room,
         mood: ['happy', 'calm', 'grumpy', 'sad'].includes(a.mood) ? a.mood : mood(st),
         phase: ['night', 'morning', 'day', 'evening'].includes(a.phase) ? a.phase : dayPhase(t),
         season: ['spring', 'summer', 'autumn', 'winter'].includes(a.season) ? a.season : season(t),
@@ -3341,7 +3342,7 @@ function KockaEngine() {
       return null;
     }
     if (action === 'deletePhoto') {
-      const i = st.album.findIndex(p => p.t === a.t);
+      const i = st.album.findIndex(p => p.id === a.id);
       if (i < 0) return refusal('noPhoto');
       st.album.splice(i, 1);
       ev.push({ type: 'photoDeleted', n: st.album.length });
@@ -3542,14 +3543,17 @@ function KockaEngine() {
     const J = st.jealous;
     st.jealous = J && typeof J === 'object' && isVisitor(st, J.id) && okT(J.since) && J.since <= t && J.since > t - JEALOUS.ok * MIN ? { since: J.since, id: J.id } : null;
     st.jealousAt = okT(st.jealousAt) && st.jealousAt <= t ? st.jealousAt : 0;
-    const A = Array.isArray(st.album) ? st.album : [];
+    // a photo is known by its id, never by its time (a clock set back gives several the same); photos saved before the
+    // ids get theirs here, in the album's order, so every tab gives the same ones
+    const A = Array.isArray(st.album) ? st.album : [], isId = v => Number.isInteger(v) && v > 0 && v <= 1e9, ids = new Set();
+    st.photoN = A.reduce((m, p) => (p && isId(p.id) ? Math.max(m, p.id) : m), isId(st.photoN) ? st.photoN : 0);
     st.album = [];
     for (const p of A) {
       if (st.album.length >= ALBUM_MAX) break;
       if (!p || typeof p !== 'object' || !okT(p.t)) continue;
       const str = (v, n, def) => (typeof v === 'string' ? v.slice(0, n) : def);
       const q = {
-        t: Math.min(p.t, t), pose: str(p.pose, 20, 'sit'), room: PHOTO_ROOMS.includes(p.room) ? p.room : 'living',
+        id: isId(p.id) && !ids.has(p.id) ? p.id : ++st.photoN, t: Math.min(p.t, t), pose: str(p.pose, 20, 'sit'), room: PHOTO_ROOMS.includes(p.room) ? p.room : 'living',
         mood: ['happy', 'calm', 'grumpy', 'sad'].includes(p.mood) ? p.mood : 'calm',
         phase: ['night', 'morning', 'day', 'evening'].includes(p.phase) ? p.phase : 'day',
         season: ['spring', 'summer', 'autumn', 'winter'].includes(p.season) ? p.season : 'spring',
@@ -3563,7 +3567,7 @@ function KockaEngine() {
       if (q.visitor && Array.isArray(p.kits)) photoKits(st, q, p.kits);
       photoEnvironment(q, p.environment);
       if (q.room === 'lap' && ['chair', 'bench'].includes(p.place)) q.place = p.place;
-      st.album.push(q);
+      ids.add(q.id); st.album.push(q);
     }
   }
   // the kittens and the litter plan (SPEC §8b Phase C): a broken kitten is dropped, ids unique, at most 3 litters of 4
@@ -3888,7 +3892,7 @@ function KockaEngine() {
     }
     if (action === 'kidPhoto') {
       if (st.album.length >= ALBUM_MAX) return refusal('albumFull', { max: ALBUM_MAX });
-      const p = { t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room: V.where === 'garden' ? 'garden' : 'living', mood: mood(st),
+      const p = { id: ++st.photoN, t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room: V.where === 'garden' ? 'garden' : 'living', mood: mood(st),
         phase: dayPhase(t), season: season(t), note: '', visitor: null, kid: true, kpose: str(a.kpose, 20) || V.act.kind };
       if (!here || a.nokoxa === true) p.nokoxa = true;
       else photoClothes(p, st.clothes);

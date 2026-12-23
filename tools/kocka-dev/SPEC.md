@@ -286,7 +286,8 @@ Pointer Events on the scene; mouse and pen behave like one finger.
 - **scratch**: two pointers on head/chin/ears moving back and forth (≥ 3 reversals in 1.2 s) → `scratch` per second.
 - **drag**: an item (food bag, jug, toy, furniture, seedling, pill) from its tray to a target; drop targets light up.
 - **flick**: release speed > 600 px/s on a toy → it flies with that velocity, friction, bounces off walls.
-- **laser**: in laser mode the dot follows the finger with a short lag; Koxa chases it.
+- **laser**: in laser mode the dot follows the finger with a short lag; Koxa chases it. On the lap, up the tree, hiding or
+  frightened she does not: the button says why and the laser stays off.
 - **tilt** (opt-in in settings, default on when a sensor exists): rolls the klubíčko; reuse Kulička's sensor code
   (deviceorientation, iOS permission button, auto levelling, no-sensor fallback).
 - **microphone** (opt-in, default off): "Zavolat {name}" button → getUserMedia audio → AnalyserNode loudness only,
@@ -298,7 +299,8 @@ Pointer Events on the scene; mouse and pen behave like one finger.
 
 ## 8. Later stages (outline; detailed before each stage)
 - **Minigames (Etapa 2)**, 30 s each, records per game, pamlsky = score-based, at most 30 a day in total:
-  *Chyť myšku* (mice peek from 5 holes, tap them; Koxa pounces where you tapped), *Laserová honička* (lead her through
+  *Chyť myšku* (always in the kuchyně, where the wall is free; mice peek from 4 holes in the skirting board, tap them;
+  Koxa crouches in front and pounces where you tapped), *Laserová honička* (lead her through
   the checkpoints in the room with the dot), *Peříčko* (swing the feather by dragging, tap when she jumps), *Rybaření*
   (garden pond, timing), *Pilulka* (vet: drag the pill into her mouth while she wriggles, 15 s).
   A hidden page pauses the round. After more than 5 minutes hidden (or sooner, when she would be out or asleep by then)
@@ -325,7 +327,8 @@ Pointer Events on the scene; mouse and pen behave like one finger.
   licenses (copy from games/mahjong or games/pexeso).
 - **Visitors:** neighbour cats Mourek, Líza, Bivoj, Čiperka, Pacička, Rambo, Šedivka, Fousek (recoloured rig, each a
   trait); they come to the garden when a bowl or cushion is placed there; friendship 0–5 hearts.
-- **Album:** photos taken with the in-game camera (stores pose + scene + date, redrawn, not pixels), postcards,
+- **Album:** photos taken with the in-game camera (stores pose + scene + date, redrawn, not pixels; each with its own
+  `id` from the counter `st.photoN`, never its time, which a clock set back makes the same for several), postcards,
   visitors, deník. At most 200 photos; the Deníček shows the newest 24 and "Ukázat starší fotky" adds 24 more each tap.
 - **Shop toys:** myška se šantou (base mouse, fun +15), míček s rolničkou (base ball, +10), udice s peříčkem (base
   feather, +10) take the place of their basic toy in the tray once bought; a tap on the tray toy switches between the
@@ -691,7 +694,9 @@ Walking is a real gait: legs cycle (at least 4 frames or a continuous CSS leg sw
 speed, a small body bob; she faces the way she goes; moving toward or away from the viewer on the floor is still a
 walk (slightly scaled by depth), never a jump. Jumps only up to / down from raised places (window sill, chair,
 lap) with a crouch → leap → land sequence (`jumpUp`, `jumpDown` poses or frames), not the mid-air `pounce`.
-`pounce` is only for toys. A trot/run for chasing the laser and toys.
+`pounce` is only for toys. A trot/run for chasing the laser and toys. Where a low screen cuts the top of a room, she is
+drawn smaller on the sill, the counter and the cat tree, so that her head is always seen (`raisedSc`). In a scene taller or wider than the 400 × 600 picture the walls, floors, sky,
+ground, light and weather go on around it (art.js, comment at `SKY`).
 
 ### 12c. Rooms (Art + UI)
 Three rooms, side by side; the player switches with arrow buttons at the scene's left/right edges (labelled with the
@@ -1337,7 +1342,9 @@ keyed pick (salts 15, 16) of `bird | cat | toy | walk | food | mouse` (yesterday
 food), the same for each 15-minute slot from when the sleep began, a repeat of the slot before redrawn once. Deníček `dream` (the last entry, info `{}`): found when a seen advance (at most 10 min) ends with her
 asleep or dozing on the lap for 10 minutes (`DREAM_SEEN`), about when the UI shows the first bubble.
 
-**14.3 A catch.** Back from a walk (also through the cat flap) in a watched advance or by `letIn`: 30 % (salt 17) a catch,
+**14.3 A catch.** (Picking her up counts as praise; between the garden and the hall she takes the catch along;
+during a minigame or Výcvik the catch and its 120 s stand still, `holdCatch` / `returnCatch`; a save made meanwhile has
+it with the time it had left.) Back from a walk (also through the cat flap) in a watched advance or by `letIn`: 30 % (salt 17) a catch,
 a toy mouse 60 % or a live cricket (salt 18), never a dead animal; `catch` after `back`. `praise`: love +2, bond +1 once a
 local day (`catchDay`). Unpraised for 120 s while watched: `catchSnub` + a 3-min sulk (`offence`, no payback); else it
 passes silently.

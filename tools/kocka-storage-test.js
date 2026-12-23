@@ -19,7 +19,7 @@ function tab() {
   vm.runInContext(`const KEY = 'games.kocka.state', BADGE = 'games.kocka.inProgress', MOOD = 'games.kocka.mood', TREATS = 'games.kocka.treats';
     let S = {}, G = { st: { name: 'Koxa', balance: 0 } }; const now = () => 0;
     const E = { wants: () => null, health: () => ({ ill: false }), mood: () => 'calm', consumeTreats: (st, n) => { st.balance += n; return { st, events: [] }; } };
-    function handle() {} function forecast() { return []; } function wxStop() { globalThis.weatherStopped = true; }
+    function handle() {} function stToSave() { return G.st; } function forecast() { return []; } function wxStop() { globalThis.weatherStopped = true; }
     ${ownership}\n${save}\n${treats}
     this.api = { load, restore: () => { const s = load(); if (s && s.st) G.st = s.st; }, save, saveCurrent, resumeCurrent, storageChanged, takeTreats, balance: () => G.st.balance };`, context);
   return context;

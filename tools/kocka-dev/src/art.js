@@ -1843,6 +1843,9 @@ function KockaArt() {
   }
 
   /* ---------- places: Obývák, Kuchyně, Předsíň, Zahrada (viewBox 0 0 400 600, preserveAspectRatio xMidYMid slice) ---------- */
+  // A scene taller or wider than the picture shows it in the middle of the bottom with the svg's overflow visible: every
+  // wall, floor, sky, ground, light and weather layer therefore goes on 400 units above it and 800 to each side (x -800 to
+  // 1200, y -400); a layer that began at 0 would end there with a sharp edge
   const SKY = { morning: ['#bfe0f0', '#fbd9a6'], day: ['#7fc0e8', '#cdeaf6'], evening: ['#5f5590', '#f0905e'], night: ['#0b1634', '#24365e'] };
   const HILL = { spring: '#a6cf86', summer: '#79ad5e', autumn: '#c7a25a', winter: '#dbe6ee' };
   const GROUND = { spring: '#86bd5c', summer: '#5f9e3e', autumn: '#b88d44', winter: '#f2f6f9' };
@@ -1950,27 +1953,27 @@ function KockaArt() {
       `<rect x="${x - 20}" y="${y + h + 6}" width="${w + 40}" height="14" rx="3" fill="#a06e3e"/><rect x="${x - 14}" y="${y + h + 20}" width="${w + 28}" height="5" fill="#6f4626"/>`;
   }
   const gingham = id => `<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#f3e6d2"/><rect width="6" height="12" fill="#cf6a55" opacity=".5"/><rect width="12" height="6" fill="#cf6a55" opacity=".5"/></pattern>`;
-  const wallFill = col => `<rect width="400" height="404" fill="${col}"/><g fill="#000" opacity=".04"><circle cx="40" cy="40" r="2"/><circle cx="300" cy="64" r="2"/><circle cx="360" cy="30" r="2"/><circle cx="250" cy="250" r="2"/><circle cx="20" cy="200" r="2"/></g>`;
-  const panelling = () => '<rect y="300" width="400" height="100" fill="#b88654"/><path d="' + Array.from({ length: 15 }, (_, i) => `M${13 + i * 27} 306V398`).join('') + '" stroke="#a37444" stroke-width="2"/><rect y="296" width="400" height="9" fill="#8f6038"/>';
+  const wallFill = col => `<rect x="-800" y="-400" width="2000" height="804" fill="${col}"/><g fill="#000" opacity=".04"><circle cx="40" cy="40" r="2"/><circle cx="300" cy="64" r="2"/><circle cx="360" cy="30" r="2"/><circle cx="250" cy="250" r="2"/><circle cx="20" cy="200" r="2"/></g>`;
+  const panelling = () => '<rect x="-800" y="300" width="2000" height="100" fill="#b88654"/><path d="' + Array.from({ length: 74 }, (_, i) => `M${13 + (i - 30) * 27} 306V398`).join('') + '" stroke="#a37444" stroke-width="2"/><rect x="-800" y="296" width="2000" height="9" fill="#8f6038"/>';
   function planks() {
     const ys = [406, 420, 438, 460, 486, 516, 552, 600];
     let pl = '';
-    ys.forEach((y, i) => { if (i) pl += `M0 ${y}H400`; if (i < ys.length - 1) for (let x = (i * 71) % 130 + 30; x < 400; x += 130 + i * 6) pl += `M${x} ${y}V${ys[i + 1]}`; });
-    return `<rect y="400" width="400" height="200" fill="#a87442"/><rect y="396" width="400" height="10" fill="#6e4a2c"/><path d="${pl}" stroke="#8e5f34" stroke-width="2"/>`;
+    ys.forEach((y, i) => { if (i) pl += `M-800 ${y}H1200`; if (i < ys.length - 1) for (let x = (i * 71) % 130 + 30; x < 400; x += 130 + i * 6) pl += `M${x} ${y}V${ys[i + 1]}`; });
+    return `<rect x="-800" y="400" width="2000" height="200" fill="#a87442"/><rect x="-800" y="396" width="2000" height="10" fill="#6e4a2c"/><path d="${pl}" stroke="#8e5f34" stroke-width="2"/>`;
   }
-  const hangLamp = (x, lit) => `<path d="M${x} 0V38" stroke="#3a2a1e" stroke-width="2"/><circle cx="${x}" cy="64" r="6" fill="${lit ? '#fff6d0' : '#efe2c0'}"/><path d="M${x - 18} 38H${x + 18}L${x + 30} 62H${x - 30}Z" fill="${lit ? '#f6c766' : '#d99a3e'}" stroke="#8a5a22" stroke-width="1.5" stroke-linejoin="round"/><path d="M${x - 29} 58H${x + 29}" stroke="#8a5a22" stroke-width="3"/>`;
+  const hangLamp = (x, lit) => `<path d="M${x} -400V38" stroke="#3a2a1e" stroke-width="2"/><circle cx="${x}" cy="64" r="6" fill="${lit ? '#fff6d0' : '#efe2c0'}"/><path d="M${x - 18} 38H${x + 18}L${x + 30} 62H${x - 30}Z" fill="${lit ? '#f6c766' : '#d99a3e'}" stroke="#8a5a22" stroke-width="1.5" stroke-linejoin="round"/><path d="M${x - 29} 58H${x + 29}" stroke="#8a5a22" stroke-width="3"/>`;
   // the light of the day phase over a whole place; the lamp glows in the evening; glass (c.holes) stays bright at night;
   // a grey day makes the light flatter, a hot one warmer, and a storm's lightning lights the room up faintly
   function light(c, lx, ly) {
     const id = nid(), dim = { cloudy: 0.06, fog: 0.04, rain: 0.09, storm: 0.15, snow: 0.03 }[c.wx];
     let s = '';
-    if (c.ph === 'morning') s = '<rect width="400" height="600" fill="#ffb36b" opacity=".06"/>';
+    if (c.ph === 'morning') s = '<rect x="-800" y="-400" width="2000" height="1000" fill="#ffb36b" opacity=".06"/>';
     if (c.ph === 'evening') s = `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ffd27a" stop-opacity=".62"/><stop offset=".45" stop-color="#ffc060" stop-opacity=".22"/><stop offset="1" stop-color="#ffb050" stop-opacity="0"/></radialGradient></defs>` +
-      `<rect width="400" height="600" fill="#3a1a08" opacity="${c.wx === 'storm' ? 0.3 : 0.2}"/><circle cx="${lx}" cy="${ly}" r="320" fill="url(#${id})"/><ellipse cx="${lx}" cy="500" rx="180" ry="56" fill="#ffcf80" opacity=".14"/>`;
-    if (c.ph === 'night') s = `<path d="M0 0H400V600H0Z${c.holes.map(([x, y, w, h]) => `M${x} ${y}V${y + h}H${x + w}V${y}Z`).join('')}" fill="#3e4c86" style="mix-blend-mode:multiply" fill-rule="evenodd"/>`;
-    if ((c.ph === 'morning' || c.ph === 'day') && dim) s += `<rect width="400" height="600" fill="#5c6670" opacity="${dim}"/>`;
-    if ((c.ph === 'morning' || c.ph === 'day') && c.heat && c.wx === 'clear') s += '<rect width="400" height="600" fill="#ffb84a" opacity=".05"/>';
-    if (c.wx === 'storm') s += bolt('<rect width="400" height="600" fill="#eef3ff" fill-opacity=".16"/>');
+      `<rect x="-800" y="-400" width="2000" height="1000" fill="#3a1a08" opacity="${c.wx === 'storm' ? 0.3 : 0.2}"/><circle cx="${lx}" cy="${ly}" r="320" fill="url(#${id})"/><ellipse cx="${lx}" cy="500" rx="180" ry="56" fill="#ffcf80" opacity=".14"/>`;
+    if (c.ph === 'night') s = `<path d="M-800 -400H1200V600H-800Z${c.holes.map(([x, y, w, h]) => `M${x} ${y}V${y + h}H${x + w}V${y}Z`).join('')}" fill="#3e4c86" style="mix-blend-mode:multiply" fill-rule="evenodd"/>`;
+    if ((c.ph === 'morning' || c.ph === 'day') && dim) s += `<rect x="-800" y="-400" width="2000" height="1000" fill="#5c6670" opacity="${dim}"/>`;
+    if ((c.ph === 'morning' || c.ph === 'day') && c.heat && c.wx === 'clear') s += '<rect x="-800" y="-400" width="2000" height="1000" fill="#ffb84a" opacity=".05"/>';
+    if (c.wx === 'storm') s += bolt('<rect x="-800" y="-400" width="2000" height="1000" fill="#eef3ff" fill-opacity=".16"/>');
     return s;
   }
   const sunX0 = x => 20 + Math.min(1, Math.max(0, Number(x) || 0)) * 140;
@@ -2422,9 +2425,9 @@ function KockaArt() {
         s += '<rect x="230" y="184" width="164" height="9" rx="2" fill="#8a5a32"/><g stroke="#4a3a2a" stroke-width="1.5"><rect x="240" y="156" width="20" height="28" rx="4" fill="#e9d6b0"/><rect x="240" y="152" width="20" height="6" rx="2" fill="#c0503a"/><rect x="266" y="162" width="18" height="22" rx="4" fill="#cfe3ea"/><rect x="266" y="158" width="18" height="6" rx="2" fill="#3f78a8"/><rect x="290" y="150" width="22" height="34" rx="5" fill="#f4e6c8"/><rect x="290" y="146" width="22" height="6" rx="2" fill="#7fbf9a"/></g>' +
           '<g fill="#f6f2ea" stroke="#9aa8ad" stroke-width="2"><circle cx="336" cy="166" r="17"/><circle cx="366" cy="168" r="15"/></g><g fill="none" stroke="#5f8fb4" stroke-width="1.6"><circle cx="336" cy="166" r="11"/><circle cx="366" cy="168" r="9"/></g>';
         s += hangLamp(306, c.ph === 'evening');
-        s += '<rect y="400" width="400" height="200" fill="#c4744c"/><path d="';
-        for (let y = 400, r = 0; y < 600; y += 50, r++) for (let x = (r % 2) * 50; x < 400; x += 100) s += `M${x} ${y}h50v50h-50z`;
-        s += '" fill="#b0623e"/><path d="' + Array.from({ length: 9 }, (_, i) => `M${i * 50} 400V600`).join('') + Array.from({ length: 4 }, (_, i) => `M0 ${450 + i * 50}H400`).join('') + '" stroke="#8a4a2e" stroke-width="2"/><rect y="396" width="400" height="10" fill="#7a4a2e"/>';
+        s += '<rect x="-800" y="400" width="2000" height="200" fill="#c4744c"/><path d="';
+        for (let y = 400, r = 0; y < 600; y += 50, r++) for (let x = (r % 2) * 50 - 800; x < 1200; x += 100) s += `M${x} ${y}h50v50h-50z`;
+        s += '" fill="#b0623e"/><path d="' + Array.from({ length: 41 }, (_, i) => `M${i * 50 - 800} 400V600`).join('') + Array.from({ length: 4 }, (_, i) => `M-800 ${450 + i * 50}H1200`).join('') + '" stroke="#8a4a2e" stroke-width="2"/><rect x="-800" y="396" width="2000" height="10" fill="#7a4a2e"/>';
         // the counter: cabinets, worktop, stove with a pot
         s += '<g stroke="#4f6a52" stroke-width="2.5" stroke-linejoin="round"><rect x="222" y="336" width="98" height="68" fill="#8fae94"/><rect x="230" y="344" width="38" height="52" rx="3" fill="#9dbca2"/><rect x="274" y="344" width="38" height="52" rx="3" fill="#9dbca2"/></g><g fill="#d9b24a"><circle cx="262" cy="370" r="3"/><circle cx="280" cy="370" r="3"/></g>' +
           '<rect x="320" y="336" width="80" height="68" fill="#e9e4da" stroke="#6f7a80" stroke-width="2.5"/><rect x="328" y="352" width="64" height="44" rx="4" fill="#3a3f44"/><rect x="336" y="360" width="48" height="22" rx="3" fill="#6f7a80"/><g fill="#3a3f44"><circle cx="336" cy="344" r="3"/><circle cx="352" cy="344" r="3"/><circle cx="368" cy="344" r="3"/><circle cx="384" cy="344" r="3"/></g>' +
@@ -2468,24 +2471,24 @@ function KockaArt() {
       },
       draw(c) {
         const { ph, se, wx } = c, id = nid(), snow = se === 'winter', dusk = ph === 'evening' || ph === 'night', clear = wx === 'clear', fog = wx === 'fog';
-        let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SKY[ph][0]}"/><stop offset="1" stop-color="${SKY[ph][1]}"/></linearGradient></defs><rect width="400" height="400" fill="url(#${id})"/>`;
+        let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SKY[ph][0]}"/><stop offset="1" stop-color="${SKY[ph][1]}"/></linearGradient></defs><rect x="-800" width="2000" height="400" fill="url(#${id})"/><rect x="-800" y="-400" width="2000" height="401" fill="${SKY[ph][0]}"/>`;
         // sun, moon, clouds (only under a clear sky; a grey one hides them), hills with the castle far away
         const sx = r1(40 + Math.min(1, Math.max(0, Number(c.sunX) || 0)) * 320), sy = ph === 'morning' ? 190 : 80;
         if ((ph === 'day' || ph === 'morning') && clear) s += (c.heat ? `<circle cx="${sx}" cy="${sy}" r="50" fill="#fff3c0" opacity=".22"/>` : '') + `<circle cx="${sx}" cy="${sy}" r="20" fill="#fff3c0"/><circle cx="${sx}" cy="${sy}" r="30" fill="#fff3c0" opacity=".3"/>`;
         if (ph === 'evening' && clear) s += '<circle cx="330" cy="250" r="26" fill="#ffc77a"/><circle cx="330" cy="250" r="40" fill="#ffb066" opacity=".35"/>';
         if (ph === 'night' && clear) s += '<g fill="#fff"><circle cx="40" cy="40" r="1.4"/><circle cx="120" cy="70" r="1.2"/><circle cx="190" cy="30" r="1.5"/><circle cx="250" cy="90" r="1.1"/><circle cx="90" cy="130" r="1.2"/><circle cx="210" cy="150" r="1"/><circle cx="160" cy="100" r="1.1"/></g><circle cx="230" cy="60" r="16" fill="#f4ecc8"/><circle cx="238" cy="54" r="15" fill="#0d1838"/>';
         if (ph === 'day' && clear) s += '<g fill="#fff" opacity=".9"><ellipse cx="150" cy="90" rx="30" ry="10"/><ellipse cx="166" cy="80" rx="18" ry="12"/><ellipse cx="60" cy="150" rx="22" ry="8"/></g>';
-        if (fog) s += veil(0, 0, 400, 400, MIST[ph], 0.55);
-        else if (!clear) s += overcast(c, 0, 0, 400, 400, [[90, 58, 84, 24], [240, 38, 104, 28], [372, 76, 72, 22], [160, 120, 92, 22], [322, 146, 82, 20], [36, 156, 62, 18]]);
-        s += `<path d="M0 300Q80 240 170 268T400 250V400H0Z" fill="${HILL[se]}"/><g fill="#d9ccb0"><rect x="212" y="246" width="30" height="16"/><rect x="228" y="232" width="7" height="16"/></g><path d="M209 248h36l-6-7h-24zM227 233h10l-5-8z" fill="#a8513a"/>`;
-        if (fog) s += veil(0, 0, 400, 400, MIST[ph], 0.6);   // the hills and the castle all but gone
+        if (fog) s += veil(-800, -400, 2000, 800, MIST[ph], 0.55);
+        else if (!clear) s += overcast(c, -800, -400, 2000, 800, [[90, 58, 84, 24], [240, 38, 104, 28], [372, 76, 72, 22], [160, 120, 92, 22], [322, 146, 82, 20], [36, 156, 62, 18]]);
+        s += `<path d="M-800 300H0Q80 240 170 268T400 250H1200V400H-800Z" fill="${HILL[se]}"/><g fill="#d9ccb0"><rect x="212" y="246" width="30" height="16"/><rect x="228" y="232" width="7" height="16"/></g><path d="M209 248h36l-6-7h-24zM227 233h10l-5-8z" fill="#a8513a"/>`;
+        if (fog) s += veil(-800, -400, 2000, 800, MIST[ph], 0.6);   // the hills and the castle all but gone
         // the fence with the gate
-        const posts = [8, 60, 112, 164, 216, 320, 372];
-        s += `<g fill="#b08a5a" stroke="#6b4a2e" stroke-width="2"><rect x="0" y="322" width="400" height="9"/><rect x="0" y="356" width="400" height="9"/>${posts.map(x => `<rect x="${x}" y="300" width="14" height="92" rx="2"/>`).join('')}` +
-          Array.from({ length: 20 }, (_, i) => 10 + i * 20).filter(x => x < 238 || x > 316).map(x => `<path d="M${x} 392V312l6-8 6 8V392Z"/>`).join('') + '</g>';
+        const posts = [8, 60, 112, 164, 216, 320, 372].concat(...Array.from({ length: 15 }, (_, i) => [-44 - i * 52, 424 + i * 52]));
+        s += `<g fill="#b08a5a" stroke="#6b4a2e" stroke-width="2"><rect x="-800" y="322" width="2000" height="9"/><rect x="-800" y="356" width="2000" height="9"/>${posts.map(x => `<rect x="${x}" y="300" width="14" height="92" rx="2"/>`).join('')}` +
+          `<path d="${Array.from({ length: 100 }, (_, i) => i * 20 - 790).filter(x => x < 238 || x > 316).map(x => `M${x} 392V312l6-8 6 8V392Z`).join('')}"/></g>`;
         s += '<g stroke="#5a3a20" stroke-width="2.5" stroke-linejoin="round"><rect x="240" y="306" width="10" height="88" fill="#8a5a32"/><rect x="306" y="306" width="10" height="88" fill="#8a5a32"/><rect x="252" y="316" width="52" height="72" fill="#c49a62"/><path d="M252 384L304 320M252 316H304M252 352H304M252 388H304" fill="none"/></g><circle cx="298" cy="352" r="3.5" fill="#3a3f44"/>';
-        if (snow) s += '<path d="M0 320H400v4H0Z" fill="#fff"/>' + posts.map(x => `<ellipse cx="${x + 7}" cy="300" rx="9" ry="4" fill="#fff"/>`).join('');
-        if (fog) s += veil(0, 0, 400, 400, MIST[ph], 0.35);   // the fence and the gate softer
+        if (snow) s += '<path d="M-800 320H1200v4H-800Z" fill="#fff"/>' + posts.map(x => `<ellipse cx="${x + 7}" cy="300" rx="9" ry="4" fill="#fff"/>`).join('');
+        if (fog) s += veil(-800, -400, 2000, 800, MIST[ph], 0.35);   // the fence and the gate softer
         // the house with the back door and a window
         s += `<rect x="0" y="118" width="88" height="292" fill="#efe2c8" stroke="#a8946a" stroke-width="2"/><path d="M-6 120L96 104V124L-6 136Z" fill="#a8513a" stroke="#6a2a1a" stroke-width="2"/>${snow ? '<path d="M-6 118L96 102V108L-6 124Z" fill="#fff"/>' : ''}` +
           `<rect x="22" y="146" width="44" height="50" fill="#7c4f2c"/><rect x="27" y="151" width="34" height="40" fill="${dusk ? '#ffd27a' : '#9fc6dc'}"/><path d="M44 151V191M27 171H61" stroke="#7c4f2c" stroke-width="3"/>` +
@@ -2494,10 +2497,10 @@ function KockaArt() {
         // a little roof over the back door (where she hides from the rain)
         s += '<path d="M18 238l12 14M70 238l-12 14" stroke="#5a3a20" stroke-width="3" stroke-linecap="round"/><path d="M4 224H84L78 240H10Z" fill="#a8513a" stroke="#6a2a1a" stroke-width="2" stroke-linejoin="round"/>' + (snow ? '<path d="M3 225Q44 214 85 225Z" fill="#fff"/>' : '');
         // grass, stepping stones
-        s += `<rect y="386" width="400" height="214" fill="${GROUND[se]}"/>`;
+        s += `<rect x="-800" y="386" width="2000" height="214" fill="${GROUND[se]}"/>`;
         if (!snow) s += `<g stroke="${se === 'autumn' ? '#8f6e30' : '#3f7a2c'}" stroke-width="2" stroke-linecap="round" opacity=".55">${[[30, 440], [120, 452], [228, 446], [320, 470], [70, 488], [180, 482], [370, 432], [260, 492]].map(([x, y]) => `<path d="M${x} ${y}l-3-8M${x + 4} ${y}l1-9M${x + 8} ${y}l4-7"/>`).join('')}</g>`;
         // hoarfrost on the lawn: a pale icy tint with glints
-        if (c.frost && !snow) s += `<rect y="386" width="400" height="214" fill="#e8f1f7" opacity=".5"/><g fill="#fff">${[[40, 432], [96, 470], [168, 444], [214, 490], [284, 438], [350, 486], [130, 520], [310, 530], [24, 506], [380, 446]].map(([x, y]) => `<path d="M${x - 3} ${y}h6M${x} ${y - 3}v6" stroke="#fff" stroke-width="1.4"/>`).join('')}</g>`;
+        if (c.frost && !snow) s += `<rect x="-800" y="386" width="2000" height="214" fill="#e8f1f7" opacity=".5"/><g fill="#fff">${[[40, 432], [96, 470], [168, 444], [214, 490], [284, 438], [350, 486], [130, 520], [310, 530], [24, 506], [380, 446]].map(([x, y]) => `<path d="M${x - 3} ${y}h6M${x} ${y - 3}v6" stroke="#fff" stroke-width="1.4"/>`).join('')}</g>`;
         s += `<g fill="${snow ? '#dfe7ee' : '#b8b2a4'}" stroke="${snow ? '#b8c6d2' : '#8a8478'}" stroke-width="2">${[[50, 424, 18], [100, 418, 16], [150, 412, 15], [206, 406, 14], [254, 400, 13]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r1(r * 0.42)}"/>`).join('')}</g>`;
         if (se === 'spring' || se === 'summer') s += `<g>${[[24, 470, '#f4d03f'], [140, 476, '#f7b6c8'], [214, 466, '#fff'], [300, 478, '#f4d03f'], [380, 462, '#f7b6c8'], [90, 456, '#fff']].map(([x, y, col]) => `<circle cx="${x}" cy="${y}" r="3.4" fill="${col}" stroke="#2e2118" stroke-width=".8"/>`).join('')}</g>`;
         if (se === 'autumn') s += `<g>${[[40, 450, '#d98a2b'], [150, 470, '#c0552c'], [230, 460, '#e6b040'], [300, 486, '#d98a2b'], [372, 470, '#c0552c'], [100, 480, '#e6b040']].map(([x, y, col], i) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.6" fill="${col}" transform="rotate(${i * 37} ${x} ${y})"/>`).join('')}</g>`;
@@ -2518,7 +2521,7 @@ function KockaArt() {
         if (snow) s += '<path d="M262 226Q300 232 330 242M354 198Q372 188 394 178" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>' + crown('winter', 340, 140, 3.2);
         else s += `<g opacity="${se === 'autumn' ? 0.95 : 1}">${crown(se, 336, 132, 3.4)}</g>`;
         // fog: a veil thinning towards the front, so the tree, the house and the fence stay softer than the beds
-        if (fog) s += `<defs><linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${MIST[ph]}" stop-opacity=".45"/><stop offset=".62" stop-color="${MIST[ph]}" stop-opacity=".3"/><stop offset="1" stop-color="${MIST[ph]}" stop-opacity=".04"/></linearGradient></defs><rect width="400" height="600" fill="url(#${id}f)"/>`;
+        if (fog) s += `<defs><linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${MIST[ph]}" stop-opacity=".45"/><stop offset=".62" stop-color="${MIST[ph]}" stop-opacity=".3"/><stop offset="1" stop-color="${MIST[ph]}" stop-opacity=".04"/></linearGradient></defs><rect x="-800" width="2000" height="600" fill="url(#${id}f)"/><rect x="-800" y="-400" width="2000" height="400" fill="${MIST[ph]}" opacity=".45"/>`;
         // the beds (záhony): wooden edges, soil, snow in winter
         for (const b of bedSpots(c.beds)) {
           const x = b.x - b.w / 2, w = b.w;
@@ -2526,18 +2529,18 @@ function KockaArt() {
             (snow ? '' : `<path d="M${x + 12} 530H${x + w - 12}M${x + 12} 546H${x + w - 12}M${x + 12} 562H${x + w - 12}" stroke="#46301c" stroke-width="2"/>`);
         }
         // the weather's light: flatter under a grey sky, a warm haze with a heat shimmer on a hot day
-        if (!clear && !fog) s += veil(0, 0, 400, 600, '#5c6670', FLAT[wx]);
-        if (c.heat && ph !== 'night') s += `<rect width="400" height="600" fill="#ffb84a" opacity=".1"/><g class="kx-shimmer" fill="none" stroke="#fff4d6" stroke-width="2" stroke-linecap="round" opacity=".35">` +
+        if (!clear && !fog) s += veil(-800, -400, 2000, 1000, '#5c6670', FLAT[wx]);
+        if (c.heat && ph !== 'night') s += `<rect x="-800" y="-400" width="2000" height="1000" fill="#ffb84a" opacity=".1"/><g class="kx-shimmer" fill="none" stroke="#fff4d6" stroke-width="2" stroke-linecap="round" opacity=".35">` +
           [262, 290, 380].map((y, i) => `<path d="M${-10 + i * 14} ${y}${'q12-5 24 0t24 0'.repeat(9)}"/>`).join('') + '</g>';
         // the light of the day phase; fireflies on summer nights; the weather
-        if (ph === 'morning') s += '<rect width="400" height="600" fill="#ffb36b" opacity=".08"/>';
-        if (ph === 'evening') s += '<rect width="400" height="600" fill="#ff8a3a" opacity=".12"/><rect width="400" height="600" fill="#3a1a08" opacity=".14"/>';
-        if (ph === 'night') s += '<path d="M0 0H400V600H0ZM27 151V191H61V151Z" fill="#33407a" style="mix-blend-mode:multiply" fill-rule="evenodd"/>';
+        if (ph === 'morning') s += '<rect x="-800" y="-400" width="2000" height="1000" fill="#ffb36b" opacity=".08"/>';
+        if (ph === 'evening') s += '<rect x="-800" y="-400" width="2000" height="1000" fill="#ff8a3a" opacity=".12"/><rect x="-800" y="-400" width="2000" height="1000" fill="#3a1a08" opacity=".14"/>';
+        if (ph === 'night') s += '<path d="M-800 -400H1200V600H-800ZM27 151V191H61V151Z" fill="#33407a" style="mix-blend-mode:multiply" fill-rule="evenodd"/>';
         if (ph === 'night' && se === 'summer') s += `<g class="kx-flies">${[[60, 440, 0], [150, 360, 0.7], [240, 470, 1.4], [320, 380, 0.4], [370, 500, 1.1], [110, 520, 1.8], [210, 300, 2.2]].map(([x, y, d]) =>
           `<g style="animation-delay:${d}s"><circle cx="${x}" cy="${y}" r="7" fill="#f6f08a" opacity=".3"/><circle cx="${x}" cy="${y}" r="2.4" fill="#fbf7b0"/></g>`).join('')}</g>`;
         if (wx === 'rain' || wx === 'storm') s += `<g fill="#9fb4c6" opacity=".55"><ellipse cx="120" cy="450" rx="30" ry="6"/><ellipse cx="300" cy="500" rx="24" ry="5"/>${wx === 'storm' ? '<ellipse cx="200" cy="530" rx="34" ry="6"/><ellipse cx="40" cy="482" rx="20" ry="4"/>' : ''}</g>`;
-        s += weatherFx(wx, 0, 0, 400, 600);
-        if (wx === 'storm') s += bolt(`<rect width="400" height="600" fill="#eef3ff" fill-opacity=".22"/><rect width="400" height="300" fill="#eef3ff" fill-opacity=".3"/>${boltPath('M262 66L246 118L258 122L236 176L249 180L228 238')}`);
+        s += weatherFx(wx, -800, -400, 2000, 1000);
+        if (wx === 'storm') s += bolt(`<rect x="-800" y="-400" width="2000" height="1000" fill="#eef3ff" fill-opacity=".22"/><rect x="-800" y="-400" width="2000" height="700" fill="#eef3ff" fill-opacity=".3"/>${boltPath('M262 66L246 118L258 122L236 176L249 180L228 238')}`);
         return s;
       },
     },
@@ -2565,12 +2568,12 @@ function KockaArt() {
     const c = Object.assign({ ph: SKY[o.phase] ? o.phase : 'day', se: HILL[o.season] ? o.season : 'summer', hol: [], holes: [] }, wxOf(o)), bench = o.place === 'bench', id = nid();
     let s = '';
     if (bench) {
-      s += `<rect width="400" height="600" fill="${GROUND[c.se]}"/><g stroke="#3f7a2c" stroke-width="2.4" opacity=".5" stroke-linecap="round">${[[30, 60], [360, 90], [50, 300], [370, 330], [20, 520], [380, 560]].map(([x, y]) => `<path d="M${x} ${y}l-4-10M${x + 5} ${y}l1-11M${x + 10} ${y}l5-9"/>`).join('')}</g>` +
-        (c.frost && c.se !== 'winter' ? '<rect width="400" height="600" fill="#e8f1f7" opacity=".5"/>' : '') +
-        '<g fill="#b07a42" stroke="#5a3a20" stroke-width="3">' + [150, 250, 350, 450, 550].map(y => `<rect x="-10" y="${y}" width="420" height="80" rx="6"/>`).join('') + '</g>';
+      s += `<rect x="-800" y="-400" width="2000" height="1000" fill="${GROUND[c.se]}"/><g stroke="#3f7a2c" stroke-width="2.4" opacity=".5" stroke-linecap="round">${[[30, 60], [360, 90], [50, 300], [370, 330], [20, 520], [380, 560]].map(([x, y]) => `<path d="M${x} ${y}l-4-10M${x + 5} ${y}l1-11M${x + 10} ${y}l5-9"/>`).join('')}</g>` +
+        (c.frost && c.se !== 'winter' ? '<rect x="-800" y="-400" width="2000" height="1000" fill="#e8f1f7" opacity=".5"/>' : '') +
+        '<g fill="#b07a42" stroke="#5a3a20" stroke-width="3">' + [150, 250, 350, 450, 550].map(y => `<rect x="-800" y="${y}" width="2000" height="80" rx="6"/>`).join('') + '</g>';
     } else {
-      s += `<rect width="400" height="600" fill="#a87442"/><path d="M0 40H400M0 90H400M0 140H400" stroke="#8e5f34" stroke-width="3"/><rect y="150" width="400" height="450" fill="${AC.fab}"/>` +
-        `<path d="M0 150H400" stroke="${AC.line}" stroke-width="3"/><g fill="${AC.dark}" stroke="${AC.line}" stroke-width="3"><path d="M-10 120Q60 120 70 170V600H-10Z"/><path d="M410 120Q340 120 330 170V600H410Z"/></g>` +
+      s += `<rect x="-800" y="-400" width="2000" height="1000" fill="#a87442"/><path d="M-800 -60H1200M-800 -10H1200M-800 40H1200M-800 90H1200M-800 140H1200" stroke="#8e5f34" stroke-width="3"/><rect y="150" width="400" height="450" fill="${AC.fab}"/>` +
+        `<path d="M0 150H400" stroke="${AC.line}" stroke-width="3"/><g fill="${AC.dark}" stroke="${AC.line}" stroke-width="3"><path d="M-800 120H-10Q60 120 70 170V600H-800Z"/><path d="M1200 120H410Q340 120 330 170V600H1200Z"/></g>` +
         `<path d="M58 180V600M342 180V600" stroke="${AC.light}" stroke-width="4" opacity=".7"/>`;
     }
     // the thighs in trousers, knees towards the top
@@ -2578,12 +2581,12 @@ function KockaArt() {
       '<g fill="#6f8fb1" opacity=".55"><ellipse cx="140" cy="172" rx="34" ry="22"/><ellipse cx="260" cy="172" rx="34" ry="22"/></g><path d="M200 210V600" stroke="#2e4560" stroke-width="4"/><path d="M96 260Q100 420 96 600M304 260Q300 420 304 600" stroke="#c9a85a" stroke-width="2" stroke-dasharray="6 5" fill="none" opacity=".8"/>';
     if (c.se === 'winter') s += `<defs>${gingham(id)}</defs><path d="M70 380Q200 360 330 380V600H70Z" fill="url(#${id})" stroke="#9a4a3a" stroke-width="2"/><path d="M70 380Q200 360 330 380" stroke="#c0503a" stroke-width="6" fill="none"/>`;
     if (bench) {   // outside: the weather's light, then the day phase, then what falls and flashes
-      if (c.wx === 'fog') s += veil(0, 0, 400, 600, MIST[c.ph], 0.3);
-      else if (c.wx !== 'clear') s += veil(0, 0, 400, 600, '#5c6670', FLAT[c.wx]);
-      if (c.heat && c.ph !== 'night') s += '<rect width="400" height="600" fill="#ffb84a" opacity=".1"/>';
-      s += c.ph === 'night' ? '<rect width="400" height="600" fill="#33407a" style="mix-blend-mode:multiply"/>' : c.ph === 'evening' ? '<rect width="400" height="600" fill="#ff8a3a" opacity=".14"/>' : '';
-      s += weatherFx(c.wx, 0, 0, 400, 600);
-      if (c.wx === 'storm') s += bolt('<rect width="400" height="600" fill="#eef3ff" fill-opacity=".25"/>');
+      if (c.wx === 'fog') s += veil(-800, -400, 2000, 1000, MIST[c.ph], 0.3);
+      else if (c.wx !== 'clear') s += veil(-800, -400, 2000, 1000, '#5c6670', FLAT[c.wx]);
+      if (c.heat && c.ph !== 'night') s += '<rect x="-800" y="-400" width="2000" height="1000" fill="#ffb84a" opacity=".1"/>';
+      s += c.ph === 'night' ? '<rect x="-800" y="-400" width="2000" height="1000" fill="#33407a" style="mix-blend-mode:multiply"/>' : c.ph === 'evening' ? '<rect x="-800" y="-400" width="2000" height="1000" fill="#ff8a3a" opacity=".14"/>' : '';
+      s += weatherFx(c.wx, -800, -400, 2000, 1000);
+      if (c.wx === 'storm') s += bolt('<rect x="-800" y="-400" width="2000" height="1000" fill="#eef3ff" fill-opacity=".25"/>');
     } else s += light(c, 200, -40);
     return `<svg class="kx-room" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${s}</svg>`;
   }

@@ -27,7 +27,7 @@ const c = {
   roundsStarted: 0, hideRound() { c.roundsStarted++; }, jumpOut() {}, update() {}, toast() {},
 };
 vm.createContext(c);
-vm.runInContext(['syncGamePause', 'stepLaser', 'hideGameStep', 'gameInput'].map(functionSource).join('\n'), c);
+vm.runInContext(['syncGamePause', 'laserRefusal', 'stepLaser', 'hideGameStep', 'gameInput'].map(functionSource).join('\n'), c);
 
 // A hidden page may produce no animation frames at all. All active deadlines move by the full hidden time.
 const g = c.MODE.game = { id: 'hide', t0: 500, timer: 900, jump: 1100, cool: 1200, until: 1800, holes: [{ t: 700 }] };

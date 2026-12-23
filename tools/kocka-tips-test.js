@@ -49,7 +49,7 @@ function page(store = new Map(), at = NOON) {
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     sessionStorage: { setItem() {} }, location: { reload() {} }, document: { hidden: false },
     KEY: 'games.kocka.state', BADGE: 'badge', MOOD: 'mood', RESTARTED: 'restarted', DEFAULTS: { name: 'Koxa' }, S: null, G: null,
-    seed: () => 7, normalize() {}, forecast: () => [], takeTreats() {}, nothingOpen: () => !env.screenOpen,
+    seed: () => 7, normalize() {}, forecast: () => [], stToSave: () => env.G.st, takeTreats() {}, nothingOpen: () => !env.screenOpen,
     $: s => s === '#toast' ? { classList: any, set textContent(x) { log.push(x); } } : any,
     I18N: { lang: 'cs', t: (key, p) => key.replace('kocka.', '') + (p && p.what ? ':' + p.what : '') },
     E: engine, I: { sound: { other: { say(x) { if (x === 'hiss') env.hisses++; }, meow() {}, purr() {} }, fx() {}, meow() {} } },

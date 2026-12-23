@@ -965,6 +965,12 @@ function gardenCat(seed, t) {
   const fd = gardenCat(3, clear); E.act(fd, 'goGarden', null, clear); fd.yard.tree = { since: clear, calls: 0 };
   ok(E.act(fd, 'fetchDown', null, clear).events.some(e => e.type === 'climbDown' && e.by === 'fetch') && !fd.yard.tree, 'fetchDown');
   // the player leaves: an advance over 15 min = she stays in the garden alone (letOut) and comes back by herself
+  { // stuck on a branch she never falls asleep, however tired; on the ground she does
+    const nap = tree => { const c = gardenCat(6, clear); E.act(c, 'goGarden', null, clear); c.needs.energy = 10; c.napAt = clear; c.yard.tree = tree ? { since: clear, calls: 0 } : null; const e = E.advance(c, clear + 60000).events; return e.some(x => x.type === 'sleep') || c.asleep; };
+    ok(!nap(true) && nap(false), 'up the tree she does not fall asleep');
+  }
+  { const c = gardenCat(7, clear); E.act(c, 'goGarden', null, clear); c.yard.tree = { since: clear, calls: 0 }; c.asleep = true; c.sleepAt = clear; let n = 0; while (c.yard.tree && n < 5) { E.act(c, 'call', null, clear); n++; }
+    ok(!c.yard.tree && !c.asleep && n <= 3, 'asleep up the tree (an older save): a call brings her down too'); }
   const al = gardenCat(4, clear); E.act(al, 'goGarden', null, clear); al.yard.tree = { since: clear, calls: 0 };
   const ra = E.advance(al, clear + H).events;
   ok(!al.yard && (al.out || ra.some(e => e.type === 'back')) && ra.some(e => e.type === 'out' && e.walk === false), 'the garden left alone: she stays outside, off the tree');
@@ -1623,8 +1629,8 @@ section('Album');
   for (let i = 1; i < 200; i++) E.act(st, 'photo', { pose: 'sit' }, t0 + i * 1000);
   const full = E.act(st, 'photo', {}, t0 + 300 * 1000).events[0];
   ok(st.album.length === 200 && full.type === 'refused' && full.reason === 'albumFull' && full.max === 200, `at most 200 photos: "${full.reason}"`);
-  ok(E.act(st, 'deletePhoto', { t: t0 }, t0 + 301 * 1000).events.some(e => e.type === 'photoDeleted') && st.album.length === 199 && E.act(st, 'photo', {}, t0 + 302 * 1000).events.some(e => e.type === 'photo'), 'delete one, then there is room again');
-  ok(E.act(st, 'deletePhoto', { t: 1 }, st.t).events[0].type === 'refused', 'deleting a photo that is not there: refused');
+  ok(E.act(st, 'deletePhoto', { id: p.id }, t0 + 301 * 1000).events.some(e => e.type === 'photoDeleted') && st.album.length === 199 && E.act(st, 'photo', {}, t0 + 302 * 1000).events.some(e => e.type === 'photo'), 'delete one, then there is room again');
+  ok(E.act(st, 'deletePhoto', { id: p.id }, st.t).events[0].type === 'refused', 'deleting a photo that is not there: refused');
   const o = friend(E.create(71, t0, 'Koxa')); E.act(o, 'letOut', null, t0);
   ok(E.act(o, 'photo', {}, t0).events[0].type === 'refused', 'no photo while she is out');
   st.postcards = [{ id: E.postcardAt(st.seed, 0), t: t0 }]; st.visitors = { liza: { friend: 2.5, pal: 1, met: t0, visits: 3, fed: 0 }, rambo: { friend: 0, pal: 0, met: 0, visits: 1, fed: 0 } };
@@ -1633,6 +1639,20 @@ section('Album');
   const g = clone(st); g.album = [null, { t: 'x' }, { t: t0, room: 'moon', mood: 'ecstatic', pose: 5 }].concat(Array(300).fill({ t: t0 }));
   E.repair(g); ok(g.album.length === 200 && g.album[0].room === 'living' && g.album[0].mood === 'calm' && g.album[0].pose === 'sit', 'repair: broken photos fixed or dropped, at most 200');
   const c = clone(st); E.repair(c); ok(JSON.stringify(c) === JSON.stringify(st), 'an album state is canonical');
+  // a clock set back gives photos the same time: the chosen one is deleted, and an id is never used again
+  const b = friend(E.create(72, t0, 'Koxa'));
+  for (let i = 0; i < 5; i++) E.act(b, 'photo', { note: 'n' + i }, t0 + i * 1000);
+  E.act(b, 'deletePhoto', { id: b.album[4].id }, b.t); E.act(b, 'photo', { note: 'n5' }, t0 + 6000);
+  E.advance(b, t0 - H); E.repair(b);
+  ok(new Set(b.album.map(x => x.t)).size === 1 && b.album.map(x => x.id).join() === '1,2,3,4,6', 'clock back: the same times, different ids');
+  E.act(b, 'deletePhoto', { id: 3 }, b.t); ok(b.album.map(x => x.note).join() === 'n0,n1,n3,n5', 'clock back: the chosen photo is deleted, not another one');
+  // a save from before the ids: every photo stays and gets the same id each time it is loaded; broken and double ids too
+  const old = clone(b); delete old.photoN; for (const x of old.album) { delete x.id; x.t = t0 - 2 * H; }
+  const o1 = clone(old), o2 = clone(old); E.repair(o1); E.repair(o2);
+  ok(o1.album.map(x => x.note + x.id).join() === 'n01,n12,n33,n54' && o1.photoN === 4 && JSON.stringify(o1) === JSON.stringify(o2), 'photos without ids: all kept, ids by their order');
+  const bad = clone(o1); bad.photoN = 'x'; bad.album[1].id = 1; bad.album[2].id = -3; E.repair(bad);
+  ok(bad.album.length === 4 && bad.album.map(x => x.id).join() === '1,5,6,4', 'broken or double photo ids are given anew');
+  invariants(b, 'photo ids');
 }
 
 /* ---------- 21. Phase A: Koxa and the visiting cat do things together ---------- */
@@ -2216,10 +2236,10 @@ section('Visitors 3');
     invariants(lp.st, 'lap photo'); invariants(lb.st, 'bench photo');
     invariants(st, 'photos'); invariants(o.st, 'photo out'); invariants(gq.st, 'photo guest');
     // an older photo stays as it was; broken new fields are dropped
-    const old = { t: t - D, pose: 'sit', room: 'garden', mood: 'calm', phase: 'day', season: 'summer', note: '', visitor: 'mourek' };
-    const h = clone(st); h.album = [clone(old), Object.assign(clone(old), { t: t - D + 1, vx: 'x', vflip: 'yes', nokoxa: 1, vpose: 7 }), Object.assign(clone(old), { t: t - D + 2, visitor: null, vpose: 'sit', vx: 5, nokoxa: true })];
+    const old = { id: 1, t: t - D, pose: 'sit', room: 'garden', mood: 'calm', phase: 'day', season: 'summer', note: '', visitor: 'mourek' };
+    const h = clone(st); h.album = [clone(old), Object.assign(clone(old), { id: 2, t: t - D + 1, vx: 'x', vflip: 'yes', nokoxa: 1, vpose: 7 }), Object.assign(clone(old), { id: 3, t: t - D + 2, visitor: null, vpose: 'sit', vx: 5, nokoxa: true })];
     E.repair(h);
-    ok(JSON.stringify(h.album[0]) === JSON.stringify(old) && JSON.stringify(h.album[1]) === JSON.stringify(Object.assign(clone(old), { t: t - D + 1 })) && !('vpose' in h.album[2]) && !('nokoxa' in h.album[2]), 'repair: an old photo unchanged, broken fields dropped');
+    ok(JSON.stringify(h.album[0]) === JSON.stringify(old) && JSON.stringify(h.album[1]) === JSON.stringify(Object.assign(clone(old), { id: 2, t: t - D + 1 })) && !('vpose' in h.album[2]) && !('nokoxa' in h.album[2]), 'repair: an old photo unchanged, broken fields dropped');
     invariants(h, 'old photos');
   }
   // a month with the garden, treats, games, strokes and evening invitations: canonical every day, guests never stay long
@@ -5183,7 +5203,7 @@ section('Anička');
     ok(al.kid && al.kid.photos.length === 1 && al.photos.every(x => !x.kid) && al.kid.visits === 1 && al.kid.met === k.kid.met, 'album(st).kid: her own part; the other photos without hers');
     const r = clone(k); E.repair(r); ok(JSON.stringify(r) === JSON.stringify(k), 'canonical with her photo');
     E.act(k, 'kidPhoto', null, k.t + 2000);
-    ok(E.act(k, 'deletePhoto', { t: p.t }, k.t + 3000).events.some(e => e.type === 'photoDeleted') && E.album(k).kid.photos.length === 1, 'deletePhoto removes her photo too');
+    ok(E.act(k, 'deletePhoto', { id: p.id }, k.t + 3000).events.some(e => e.type === 'photoDeleted') && E.album(k).kid.photos.length === 1, 'deletePhoto removes her photo too');
     const bad = clone(k); bad.album.push({ t: k.t, kid: true, kpose: 7, visitor: 'mourek', nokoxa: true }, { t: k.t, kid: 'yes', nokoxa: true }); E.repair(bad);
     const b1 = bad.album[bad.album.length - 2], b2 = bad.album[bad.album.length - 1];
     ok(!b1.kid && b1.visitor === 'mourek' && !b2.kid && !b2.nokoxa, 'repair: a photo is hers only with kid: true and no cat');

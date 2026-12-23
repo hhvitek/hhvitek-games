@@ -17,8 +17,8 @@ const SEED = 7919;   // of every new Koxa (the only single draw of the page); in
 let draws = 0;       // the ids of lives and saves: one sequence, so those of two windows differ
 
 // An open window of the game. storage (a Map) is shared by the windows given the same one.
-function open(storage) {
-  const p = { t: 0, hidden: false, reloads: 0, failKey: null, on: { window: {}, document: {} }, els: new Map() };
+function open(storage, later = 0) {
+  const p = { t: later, hidden: false, reloads: 0, failKey: null, on: { window: {}, document: {} }, els: new Map() };
   const timers = [], intervals = [];
   let raf = [], tid = 0;
   const listen = who => (type, fn) => { const L = p.on[who] || (p.on[who] = {}); (L[type] || (L[type] = [])).push(fn); };
@@ -44,7 +44,7 @@ function open(storage) {
       localStorage, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, Math: math,
       crypto: { getRandomValues: a => a.fill(a.length === 1 ? SEED : ++draws) },
       location: { ...ctx.location, reload() { p.reloads++; } }, addEventListener: listen('window'),
-      performance: { now: () => p.t }, __kockaNow: T0,
+      performance: { now: () => p.t }, __kockaNow: T0 + later,
       requestAnimationFrame: f => raf.push(f), setInterval: (f, ms) => intervals.push({ f, ms }),
       setTimeout: (f, ms) => { timers.push({ id: ++tid, f, at: p.t + (+ms || 0) }); return tid; },
       clearTimeout: id => { const i = timers.findIndex(x => x.id === id); if (i >= 0) timers.splice(i, 1); },
@@ -215,6 +215,104 @@ const TESTS = {
     assert.equal(p.st().pamlsky, had + 2); assert(p.saved().treatTransfer, 'the receipt waits');
     p.click('#settingsIn', '[data-act]', { act: 'restart' }); p.choose('Ano');
     assert(p.modal().includes('nemohl uložit') && p.reloads === 0 && p.saved().lifeId === life);
+  },
+  'selling the last piece: its row stays without a button, so nothing moves under the finger'() {
+    const p = open(new Map()); p.st().pantry = { strawberry: 2, radish: 1 }; p.K.openShop();
+    const shop = () => p.el('#shopIn').innerHTML, sells = () => [...shop().matchAll(/data-sell="(\w+)"/g)].map(m => m[1]).join(), rows = () => (shop().match(/class="srow/g) || []).length;
+    const n = rows(); assert.equal(sells(), 'strawberry,radish');
+    p.click('#shopIn', '[data-buy],[data-sell]', { sell: 'strawberry' }); assert.equal(sells(), 'strawberry,radish');
+    p.click('#shopIn', '[data-buy],[data-sell]', { sell: 'strawberry' }); assert.equal(sells(), 'radish'); assert.equal(rows(), n);
+    p.click('#shopIn', '[data-buy],[data-sell]', { sell: 'radish' }); assert.equal(sells(), ''); assert.equal(rows(), n);
+    p.K.openShop(); assert.equal(rows(), n - 2, 'gone when the shop is opened again');
+  },
+  'the laser and the minigames never take her down from the tree'() {
+    const p = open(new Map());
+    p.K.go('garden', 1); assert(p.st().yard); p.st().yard.tree = { since: p.st().t, calls: 0 };
+    p.fire('#btnLaser', 'click'); assert(p.el('#toast').textContent.includes('na stromě')); p.frames(300);
+    for (const id of ['mouse', 'fishing', 'hide']) { p.K.startGame(id); assert(!p.playing(), id); }
+    assert(p.st().yard && p.st().yard.tree && !p.el('#hint').textContent.includes('tečkou'), 'still up there, the laser off');
+  },
+  'a photo of Anička opens like the others, and the cross deletes just that photo'() {
+    const p = open(new Map()), t = p.st().t;
+    const ph = (id, more) => Object.assign({ id, t, pose: 'sit', room: 'garden', mood: 'calm', phase: 'day', season: 'summer', note: 'n' + id, visitor: null }, more);
+    p.st().album = [ph(1), ph(2, { kid: true, kpose: 'wave' }), ph(3)]; p.st().photoN = 3; Object.assign(p.st().kid, { met: t, visits: 1 });
+    p.K.openDiary(); assert.deepEqual([...p.el('#diaryIn').innerHTML.matchAll(/data-ph="(\d+)"/g)].map(m => m[1]), ['3', '1', '2']);
+    p.click('#diaryIn', '[data-ph]', { ph: '2' }); assert(p.modal().includes('Poslat')); p.choose('Smazat');
+    p.choose('Smazat'); assert.equal(p.st().album.map(x => x.id).join(), '1,3');
+  },
+  'the click of a touch that began in the picture never presses a button that has just appeared'() {
+    const p = open(new Map()), el = (hits, dataset = {}) => { const e = { dataset, closest: s => (hits.some(h => s.split(',').includes(h)) ? e : null) }; return e; };
+    const scene = el(['#scene']), item = el(['.it[data-item]', 'button'], { item: 'food' }), btn = el(['button', '#modal']);
+    const clicks = (from, to, detail = 1) => { p.fire('document', 'pointerdown', { target: from }); return !p.fire('document', 'click', { target: to, detail }).stopped; };
+    assert(!clicks(scene, btn), 'the picture, then a dialog button'); assert(!clicks(item, btn), 'the tray, then a dialog button');
+    assert(clicks(btn, btn), 'a real tap on the button'); assert(clicks(item, item)); assert(clicks(scene, scene)); assert(clicks(scene, btn, 0), 'the keyboard');
+  },
+  'a catch: picked up she is praised; taken to the garden she brings it along'() {
+    const p = open(new Map());
+    p.K.go('hall', 1); p.K.forceCatch('mouse'); p.frames(300); p.K.go('garden', 1); p.frames(300);
+    assert(p.st().yard && p.st().catch && p.K.her === 'garden', 'in the garden, the catch still waits for praise');
+    p.K.go('hall', -1); p.frames(300); assert(!p.st().yard && p.K.her === 'hall');
+  },
+  // every minigame and Výcvik with a catch in the hall: it never moves her, never runs out meanwhile, and waits on afterwards
+  'a catch during the minigames and Výcvik: praised, waiting or nearly over; finished, Back, left'() {
+    for (const id of ['mouse', 'laserRun', 'feather', 'fishing', 'hide', 'train']) for (const how of ['praised', 'waiting', 'nearly over']) for (const end of ['finish', 'back', 'away']) {
+      const p = open(new Map()), what = [id, how, end].join(', '), train = id === 'train', runs = () => (train ? !p.el('#btnCtx2').hidden : p.playing());
+      p.st().bond = 150; p.K.go('hall', 1); p.K.forceCatch('mouse'); p.frames(300);
+      if (how === 'praised') p.K.act('praise');
+      if (how === 'nearly over') { p.frames(108000); assert(p.st().catch, what); }
+      if (!['fishing', 'hide'].includes(id)) p.K.go('living', -1);
+      if (train) { p.fire('#btnMore', 'click'); p.choose('Výcvik'); p.choose('Sedni'); } else p.K.startGame(id);
+      assert(runs(), what); const sulks = p.K.events.length;
+      const still = ms => p.frames(ms, () => {
+        const hid = p.K.hideGame && p.K.hideGame.hidden;
+        assert.equal(p.K.her, id === 'hide' ? (hid ? hid.room : p.K.her) : p.K.view, what + ': she stays');
+        assert(!p.st().catch && !p.K.tease.sulk, what + ': the catch does nothing');
+      });
+      still(id === 'hide' ? 2600 : 15000);
+      if (id === 'hide') for (const room of ['living', 'kitchen', 'living', 'hall', 'living']) { p.K.go(room, 1); still(700); }
+      if (end === 'finish') { if (id === 'hide') p.K.stopGame(); else if (!train) p.frames(18000); }
+      if (end === 'back' || (train && end === 'finish')) p.fire('window', 'popstate');
+      if (end === 'away') { p.show(false); p.pass(16 * MIN); p.show(true); }
+      if (train && end === 'away' && runs()) { still(1000); p.fire('window', 'popstate'); }   // at home and awake Výcvik goes on
+      assert(!runs(), what + ': ended');
+      if ((end === 'away' && !train) || how === 'praised') { assert(!p.st().catch && !p.K.events.slice(sulks).some(e => e.type === 'catchSnub'), what + ': no late sulk'); continue; }
+      const C = p.st().catch; assert(C && C.until - C.at === 120000 && C.at <= p.st().t, what + ': waits on');
+      p.K.act('praise'); assert(p.K.events.some(e => e.type === 'praised') && !p.st().catch, what + ': can be praised');
+    }
+  },
+  'a catch laid aside during a round is in every save: reload, leaving, two windows'() {
+    const left = s => (s.st.catch ? s.st.catch.until - s.st.t : 0);
+    for (const id of ['mouse', 'hide', 'train']) {
+      const round = () => {   // the round starts 40 s after she put the catch down
+        const p = open(new Map()); p.st().bond = 150; p.K.go('hall', 1); p.K.forceCatch('mouse'); p.frames(40000);
+        if (id === 'train') { p.fire('#btnMore', 'click'); p.choose('Výcvik'); p.choose('Sedni'); } else p.K.startGame(id);
+        p.interval(30000); p.frames(10000); p.interval(30000);   // the ticks of 10 s in the round
+        assert(!p.st().catch && Math.abs(left(p.saved()) - 80000) < 1500, id + ': saved with the time it had left: ' + left(p.saved())); return p;
+      };
+      // another window opened on this save, gap ms after the first one was left
+      const again = (p, gap) => { const q = open(p.storage, p.t + gap); q.frames(100); return q; };
+      { const p = round(), q = again(p, 0); assert(q.st().catch && !q.playing(), id + ': a reload in the round'); q.K.act('praise'); assert.equal(q.K.events.filter(e => e.type === 'praised').length, 1); assert(!q.saved().st.catch);
+        const r = again(q, 0); assert(!r.st().catch, id + ': praised once, not back after another reload'); p.frames(500);
+        if (id !== 'train') { p.K.stopGame(); assert(!p.saved().st.catch && p.reloads > 0, id + ': the older window loads the new save'); } }
+      { const p = round(); p.show(false); const q = again(p, 60000); assert(q.st().catch, id + ': back after 1 minute it still waits'); }
+      // longer than it had left: exactly as when the page is left without a round (3 minutes = she sulks a little, an hour = it passed)
+      for (const gap of [180000, 3600000]) {
+        const p = round(); p.show(false); const q = again(p, gap);
+        const n = open(new Map()); n.st().bond = 150; n.K.go('hall', 1); n.K.forceCatch('mouse'); n.frames(40000); n.interval(30000); n.show(false); const m = again(n, gap);
+        assert(!q.st().catch && !m.st().catch); assert.equal(!!q.K.tease.sulk, !!m.K.tease.sulk, id + ': as without a round');
+      }
+    }
+  },
+  'a catch laid aside during a round never gets into a new life or a deleted save'() {
+    const round = () => { const p = open(new Map()); p.K.go('hall', 1); p.K.forceCatch('mouse'); p.frames(300); p.interval(30000); p.K.startGame('mouse'); p.frames(1000); assert(p.playing() && !p.st().catch); return p; };
+    const restart = p => { p.click('#settingsIn', '[data-act]', { act: 'restart' }); p.choose('Ano'); };
+    const p = round(), life = p.saved().lifeId;
+    p.failKey = KEY; restart(p); p.failKey = null; p.choose('Zavřít');
+    p.interval(30000); p.K.act('opened'); assert(p.saved().lifeId === life && p.saved().st.catch, 'could not start over: the old life keeps it');
+    restart(p); p.show(false); assert(p.saved().lifeId !== life && !p.saved().st.catch, 'the new life has none');
+    const q = open(p.storage, p.t); q.frames(300); assert(!q.st().catch);
+    const d = round(); d.storage.delete(KEY); d.show(false); d.interval(30000); assert(!d.storage.has(KEY), 'a deleted save stays deleted');
+    const o = round(), n = open(o.storage, o.t); n.K.act('praise'); o.interval(30000); o.show(false); assert(!o.saved().st.catch, 'nor into the newer save of another window');
   },
 };
 let failed = 0;
