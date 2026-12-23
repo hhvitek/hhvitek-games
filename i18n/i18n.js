@@ -17,6 +17,10 @@
 // (ICU would use it for quoting), and # is special only inside a plural. A number param is formatted with
 // Intl.NumberFormat (pass a string to keep it as written, e.g. a year).
 // Rule for every text: whole sentences with params, never a sentence built from pieces (Czech has cases).
+//
+// The second block, "One save, several copies of a page", is here because every game loads this file before its own
+// script: a copy of a game brought back by Back, or left in another tab, never overwrites a newer save.
+// The third one, "Double taps", is here for the same reason; it gives the games quietTaps().
 (() => {
   'use strict';
   const G = globalThis;
@@ -229,4 +233,97 @@
   };
   I18N.lang = pick();
   G.I18N = I18N;
+})();
+
+/* ---------- One save, several copies of a page ---------- */
+// A game keeps its state in memory and writes all of it at every save. Back can bring back a copy of the page the browser
+// kept in memory (back-forward cache), and a game can be open in two tabs: such a copy would write its old state over the
+// newer one. So the page knows the text it last read or wrote under games.<id>.state. When the storage holds another one
+// (also none, after "Smazat uložená data"), the page is stale: it writes nothing more, not even while it is being left,
+// and loads itself again as soon as it is seen.
+// Two copies seen at once (two windows) do not reload each other: a stale one finds out when it gets the focus or saves.
+// Kočka guards her own save (Save ownership in games/kocka/index.html); only the changed language is handled here for her.
+(() => {
+  'use strict';
+  const G = globalThis, doc = G.document;
+  // a game's own page, also when the project lies inside another folder named "games"; there the launcher
+  // (games/<project>/index.html) looks the same, but it loads this file as i18n/i18n.js, not from ../../
+  const src = (doc && doc.currentScript && doc.currentScript.getAttribute('src')) || '../../';
+  const id = src.startsWith('../../') && (/\/games\/([^/]+)\/(?:index\.html)?$/.exec((G.location && G.location.pathname) || '') || [])[1];
+  if (!id || !doc || typeof G.addEventListener !== 'function' || typeof G.Storage !== 'function') return;
+  const KEY = id === 'kocka' ? null : `games.${id}.state`, LANG = 'games.lang';
+  let LS, seen, lang, stale = false;
+  try { LS = G.localStorage; seen = KEY && LS.getItem(KEY); lang = LS.getItem(LANG); } catch (e) { return; } // blocked storage: nothing is saved
+  const differs = (key, was) => { try { return LS.getItem(key) !== was; } catch (e) { return false; } };
+  const reload = () => { if (!doc.hidden) G.location.reload(); };
+
+  if (KEY) for (const name of ['setItem', 'removeItem']) {
+    const write = G.Storage.prototype[name];
+    G.Storage.prototype[name] = function (key, ...rest) {
+      const state = this === LS && key === KEY;
+      if (!stale && state && differs(KEY, seen)) { stale = true; reload(); }
+      if (stale) throw new Error('The game was saved by another copy of this page'); // caught by save(), like a full storage
+      write.call(this, key, ...rest);
+      if (state) seen = LS.getItem(KEY);
+    };
+  }
+
+  const check = () => {
+    if (KEY && !stale) stale = differs(KEY, seen);
+    // the player chose another language meanwhile (?lang= is for development and wins over the choice)
+    if (stale || (differs(LANG, lang) && !/[?&]lang=/.test(G.location.search))) reload();
+  };
+  G.addEventListener('pageshow', check);
+  G.addEventListener('focus', check);
+  G.addEventListener('visibilitychange', check, true); // before the game's own listeners, which may save
+})();
+
+/* ---------- Double taps ---------- */
+// The second tap of a quick double tap would land on what is under the finger now: a button of a screen or dialog (a layer)
+// that has just opened, or a button or the board behind one that has just closed. So for a moment after a layer opened or
+// closed, a tap at the place of the tap before it does nothing; a tap elsewhere is a new one and works at once. A press
+// that began before a layer appeared (an end dialog comes from a timer) never presses the layer's buttons either.
+// Keyboard and script clicks always pass. A game that swaps a button for another one without a layer calls quietTaps(ms).
+(() => {
+  'use strict';
+  const G = globalThis, doc = G.document;
+  const QUIET = 400, NEAR = 40, SAME = 1000; // ms after the change; px; ms between the tap and the change it may belong to
+  const LAYERS = '#modal, [id^="screen"]';
+  let at = -Infinity, until = at, spot = null, press = null; // the last change, the end of the quiet time, the tap before the change, the last press
+  const changed = (ms = QUIET) => { at = G.performance.now(); until = at + ms; spot = press && at - press.t < SAME ? press : null; };
+  G.quietTaps = changed;
+  if (!doc || typeof doc.querySelectorAll !== 'function' || typeof G.addEventListener !== 'function' || typeof G.MutationObserver !== 'function') return;
+
+  // hidden set again to what it was is no change; closed and opened at once is one (another dialog in the same place)
+  const watcher = new G.MutationObserver(list => {
+    const later = new Map();
+    let real = false;
+    for (const r of list.reverse()) {
+      if (r.type === 'childList') { if (!r.target.closest('[hidden]')) real = true; continue; }
+      const was = r.oldValue !== null, is = later.has(r.target) ? later.get(r.target) : r.target.hidden;
+      if (was !== is) real = true;
+      later.set(r.target, was);
+    }
+    if (real) changed();
+  });
+  const watch = () => {
+    for (const el of doc.querySelectorAll(LAYERS)) watcher.observe(el, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
+    const card = doc.querySelector('#modalCard');
+    if (card) watcher.observe(card, { childList: true });
+  };
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', watch); else watch();
+
+  G.addEventListener('pointerdown', e => {
+    if (!e.isTrusted) return;
+    const x = e.clientX, y = e.clientY, t = e.timeStamp;
+    const again = !!spot && t < until && Math.hypot(x - spot.x, y - spot.y) < NEAR;
+    const early = t < at && !!e.target.closest && !!e.target.closest(LAYERS); // the page was busy: pressed before the layer was there
+    press = { x, y, t, target: e.target, quiet: again || early, clicked: false };
+    if (press.quiet) e.stopPropagation(); // only the start: the end of a drag always reaches the game
+  }, true);
+  G.addEventListener('click', e => {
+    if (!e.isTrusted || !e.detail || !press || press.clicked) return; // detail 0: the keyboard; clicked: a label passes its click on
+    press.clicked = true;
+    if (press.quiet || (at > press.t && e.target !== press.target)) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
 })();

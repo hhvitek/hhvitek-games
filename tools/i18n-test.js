@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Tests the texts runtime (i18n/i18n.js) in a Node vm and the hard-coded-text detector of tools/i18n.js.
+// Tests the texts runtime (i18n/i18n.js, with its guards of the games' saves and of double taps) in a Node vm and the
+// hard-coded-text detector of tools/i18n.js.
 //   node tools/i18n-test.js
 // Only Node's built-in modules. Exit code 1 when something fails. Run it after changing either file.
 'use strict';
@@ -213,6 +214,100 @@ const READY = [{ code: 'cs', name: 'Čeština', ready: true }, { code: 'en', nam
   eq(h(['function other() {', '  return "Tap a card";', '}'].join('\n')), 0, 'sink: return of another function is not checked');
   eq(h('toast("Move one"); // i18n-ignore'), 0, 'sink: i18n-ignore');
   eq(h('<title data-t="a.b">Dáma</title>', false), 0, 'title: the fallback inside <title data-t> is exempt');
+}
+
+/* ---------- One save, several copies of a page ---------- */
+{
+  const KEY = 'games.dama.state', store = new Map();
+  class Storage {
+    getItem(k) { return store.has(k) ? store.get(k) : null; }
+    setItem(k, v) { if (this.full) throw new Error('full'); store.set(k, String(v)); }
+    removeItem(k) { store.delete(k); }
+  }
+  // one open page of a game; every page has its own Storage class over the same data, as in a browser
+  const page = (id, { search = '?menu', blocked = false, pathname = `/x/games/${id}/index.html`, src = '../../i18n/i18n.js' } = {}) => {
+    const listeners = {}, Own = class extends Storage {};
+    for (const m of ['setItem', 'removeItem']) Own.prototype[m] = Storage.prototype[m];
+    const p = { reloads: 0, local: new Own(), session: new Own(), document: { hidden: false, currentScript: { getAttribute: () => src } }, fire: type => { for (const fn of listeners[type] || []) fn({ type }); } };
+    const ctx = { console, document: p.document, Storage: Own, sessionStorage: p.session, addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+      location: { search, pathname, reload() { p.reloads++; } } };
+    Object.defineProperty(ctx, 'localStorage', { get() { if (blocked) throw new Error('denied'); return p.local; } });
+    vm.createContext(ctx); vm.runInContext(SRC, ctx);
+    p.save = v => { try { p.local.setItem(KEY, v); return true; } catch (e) { return false; } };
+    return p;
+  };
+  const a = page('dama');
+  ok(a.save('a1') && a.save('a2'), 'guard: a page saves again and again');
+  a.fire('pageshow'); a.fire('focus'); a.fire('visibilitychange');
+  eq(a.reloads, 0, 'guard: nothing changed, no reload (also a copy brought back by Back)');
+  const b = page('dama');
+  ok(b.save('b1'), 'guard: the second copy saves');
+  a.fire('pageshow');
+  eq(a.reloads, 1, 'guard: an old copy shown again loads itself');
+  ok(!a.save('a3'), 'guard: and does not save while it is being left');
+  eq(store.get(KEY), 'b1', 'guard: the newer save stays');
+  let threw = false; try { a.session.setItem('games.prsi.series', 'old'); } catch (e) { threw = true; }
+  ok(threw, 'guard: nor anything else (the badge, the tally of Prší)');
+  const c = page('dama'); b.save('b2');
+  ok(!c.save('c1') && c.reloads === 1 && store.get(KEY) === 'b2', 'guard: a stale copy that was never hidden finds out when it saves');
+  const d = page('dama'); d.document.hidden = true; b.save('b3');
+  ok(!d.save('d1') && d.reloads === 0, 'guard: a hidden stale page only stops saving');
+  d.document.hidden = false; d.fire('visibilitychange');
+  eq(d.reloads, 1, 'guard: and loads itself when it is seen');
+  const e = page('dama'); store.delete(KEY);
+  e.fire('pageshow');
+  ok(e.reloads === 1 && !e.save('e1') && !store.has(KEY), 'guard: deleted data do not come back');
+  const f = page('dama'); f.save('f1'); f.local.full = true;
+  ok(!f.save('f2'), 'guard: storage is full'); f.fire('focus');
+  eq(f.reloads, 0, 'guard: a failed save is not another copy, the game goes on');
+  const g = page('dama'), dev = page('dama', { search: '?lang=en' }); store.set('games.lang', 'en'); g.fire('pageshow'); dev.fire('pageshow');
+  ok(g.reloads === 1 && dev.reloads === 0, 'guard: another language was chosen, not with ?lang=');
+  ok(g.save('g1'), 'guard: a page left because of the language still saves itself');
+  const k = page('kocka'); store.set('games.kocka.state', 'other'); k.fire('pageshow');
+  eq(k.reloads, 0, 'guard: Kočka guards her own save');
+  const x = page('dama', { blocked: true }); x.fire('pageshow');
+  eq(x.reloads, 0, 'guard: blocked storage');
+  // the page is told by its own folder, wherever the project lies
+  const guarded = (id, pathname, src) => { const p = page(id, { pathname, src }); store.set(`games.${id}.state`, 'by another copy ' + Math.random()); p.fire('focus'); return p.reloads === 1; };
+  for (const at of ['/games/dama/', '/games/dama/index.html', '/D:/games/hry/games/dama/index.html', '/games/games/dama/', '/C:/hry/games/dama/index.html']) ok(guarded('dama', at), `guard: Dáma at ${at}`);
+  ok(guarded('_template', '/games/_template/index.html'), 'guard: the template');
+  const launcher = page('dama', { pathname: '/D:/games/hry/index.html', src: 'i18n/i18n.js' }); store.set('games.lang', 'cs'); launcher.fire('focus');
+  eq(launcher.reloads, 0, 'guard: the launcher inside a folder named games is not a game');
+}
+
+/* ---------- Double taps ---------- */
+{
+  // a page with one dialog; the clock is moved by hand and the observer reports at once
+  const page = () => {
+    let now = 5000, observer, hidden = true;
+    const on = {}, body = { closest: () => null }, button = { closest: () => modal };
+    const modal = { closest: () => (hidden ? modal : null), get hidden() { return hidden; } };
+    const ctx = { console, location: { search: '' }, performance: { now: () => now }, addEventListener: (type, fn) => { on[type] = fn; },
+      MutationObserver: class { constructor(fn) { observer = fn; } observe() {} },
+      document: { readyState: 'complete', querySelectorAll: () => [modal], querySelector: () => null } };
+    vm.createContext(ctx); vm.runInContext(SRC, ctx);
+    const send = (type, more) => { let passes = true; const stop = () => { passes = false; }; on[type](Object.assign({ isTrusted: true, timeStamp: now, detail: 1, preventDefault() {}, stopPropagation: stop, stopImmediatePropagation: stop }, more)); return passes; };
+    const p = {
+      wait: ms => { now += ms; }, quiet: () => ctx.quietTaps(),
+      set(...values) { const list = []; for (const v of values) { list.push({ type: 'attributes', target: modal, oldValue: hidden ? '' : null }); hidden = v; } observer(list); },
+      down: (x, y, more) => send('pointerdown', { clientX: x, clientY: y, target: hidden ? body : button, ...more }),
+      click: more => send('click', { target: hidden ? body : button, ...more }),
+      tap(x = 100, y = 100) { const d = p.down(x, y); return p.click() && d; },
+    };
+    return p;
+  };
+  let p = page();
+  ok(p.tap(), 'taps: the first one works'); p.set(false); p.wait(120);
+  ok(!p.tap(110, 95), 'taps: the second one at the same place does nothing after a dialog opened'); p.wait(100);
+  ok(p.tap(100, 200), 'taps: another place works at once'); p.wait(300);
+  ok(p.tap(), 'taps: the same place works later'); p.set(true); p.wait(150);
+  ok(!p.down(100, 100) && p.click({ detail: 0 }), 'taps: also after it closed; the keyboard always works');
+  p = page(); p.tap(); p.wait(100); ok(p.tap() && p.tap(), 'taps: quick ones without a dialog all work');
+  p.set(true); p.wait(50); ok(p.tap(), 'taps: hidden set again to the same value is no change');
+  p = page(); p.tap(); p.set(false); p.wait(600); p.tap(); p.set(true, false); p.wait(100); ok(!p.tap(), 'taps: a dialog replaced by another one counts as opened');
+  p = page(); p.down(50, 50); p.wait(80); p.set(false); p.wait(40); ok(!p.click(), 'taps: a press that began before the dialog does not press its button');
+  p = page(); p.tap(); p.wait(3000); p.set(false); p.wait(50); ok(p.tap(), 'taps: a tap long before the change does not count');
+  p = page(); p.tap(); p.quiet(); p.wait(200); ok(!p.tap(), 'taps: quietTaps() for a swapped button');
 }
 
 console.log(`${passed} passed, ${failed} failed`);

@@ -157,6 +157,9 @@ for (const id of ids) {
   // a second i18n.js would start an empty catalog and lose the texts loaded before it (e.g. i18n/cards.js)
   for (const f of new Set(html.match(/<script src="\.\.\/\.\.\/i18n\/[^"]+"><\/script>/g) || [])) if (html.split(f).length > 2) P.push(`${f} is loaded twice`);
   if (converted) for (const p of i18n.checkGame(id)) P.push(`texts: ${p}`);
+  // Back or a second tab can show an old copy of the page: the guard in i18n/i18n.js keeps it from overwriting a newer save
+  need(html.includes('<script src="../../i18n/i18n.js"></script>'), 'loads ../../i18n/i18n.js (its block "One save, several copies of a page" guards the save)');
+  if (id !== 'kocka') need(hasKey('state') && !/localStorage\s*(\[|\.games)/.test(html), 'the save is written with localStorage.setItem(KEY, …) only, so the guard in i18n/i18n.js sees it');
 
   // launcher contract
   need(/<html lang="cs"/.test(html), '<html lang="cs">');
@@ -312,7 +315,10 @@ if (!ONLY || ONLY === 'launcher') {
   if (/importScripts\([^)]*images\/sets\.js/.test(sw.replace(/try \{ importScripts\('images\/sets\.js'\); \} catch/, ''))) P.push('sw.js: images/sets.js must be optional (try/catch)');
   report('launcher + sw.js', P);
   // the shared texts (i18n/), the languages and flags
-  report('texts (i18n/)', i18n.checkShared());
+  const shared = i18n.checkShared();
+  if (!/\/\* -{10} One save, several copies of a page -{10} \*\//.test(read('i18n/i18n.js'))) shared.push('i18n/i18n.js: the block "One save, several copies of a page" (an old copy of a game never overwrites a newer save)');
+  if (!/\/\* -{10} Double taps -{10} \*\//.test(read('i18n/i18n.js'))) shared.push('i18n/i18n.js: the block "Double taps" (the second tap of a double tap never presses what a screen or dialog has just put under the finger)');
+  report('texts (i18n/)', shared);
 }
 
 console.log(failed ? `\n${failed} with problems` : '\nall checks passed');
