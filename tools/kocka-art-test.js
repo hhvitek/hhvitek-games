@@ -57,16 +57,44 @@ for (const o of [{ gaze: [3, 0] }, { eyes: 'huge' }, { content: true }, { yawn: 
 ok(draw('sit', { gaze: [99, -99] }) === draw('sit', { gaze: [4, -3] }), 'gaze is clamped');
 ok(draw('sit', { tilt: -90 }) === draw('sit', { tilt: -14 }), 'tilt is clamped');
 for (const o of [{ meow: true }, { openMouth: true }, { yawn: true }]) ok(draw('sit', Object.assign({ blep: true }, o)) === draw('sit', o), 'no blep with ' + Object.keys(o));
-ok(!/M0 13\.6V16\.5/.test(A.cat('sit', { yawn: true })), 'a yawn has no closed mouth under it');
+ok(!A.cat('sit', { yawn: true }).includes('M0 13.6V16.5M-8 16.5Q-4 21.5'), 'a yawn has no closed smile under it');
+// cute, never weird (user's decision 2026-12-23): what was redrawn for it must not come back
+for (const p of A.poses) for (const o of [{ yawn: true }, { chatter: true }, { meow: true }, { openMouth: true }, { achoo: true }, { grab: true }]) for (const kit of [0, 1])
+  ok(!/<path[^>]*fill="(#fff|#ffffff|white)"/i.test(A.cat(p, Object.assign({ mood: 'calm', kit }, o))), name(p, 'kit ' + kit, o) + ': no white teeth');
+{ const spin = A.css.match(/@keyframes kx-spin\{(.*)\}/)[1], w = [...spin.matchAll(/scaleX\((-?[\d.]+)\)/g)].map(m => Math.abs(m[1]));
+  ok(w.length > 1 && Math.min(...w) >= 0.65, 'the spin is never narrower than .65 of her: ' + w);
+  ok([...A.css.match(/@keyframes kx-spinS\{(.*)\}/)[1].matchAll(/scaleX\((-?[\d.]+)\)/g)].every(m => Math.abs(m[1]) === 1), 'the side view of the spin is only mirrored');
+  const s = A.cat('trickSpin', 'happy'); ok(['kx-spinS', 'kx-spinF', 'kx-spinB'].every(c => s.includes(c)), 'the spin has its three views'); }
+for (const p of ['sit', 'loaf', 'sleep', 'walk1', 'belly']) {
+  const dots = [...A.cat(p, { ill: 'fleas' }).split('class="kx-fleas"')[1].matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="([\d.]+)" fill="([^"]+)"/g)];
+  ok(dots.length >= 3 && dots.every(m => m[3] <= 3 && m[4] !== 'none'), p + ': fleas are small full dots, no rings');
+  // outside her: in no region of the body
+  const inside = (x, y, path) => path.split('M').slice(1).some(d => { const v = d.match(/-?\d*\.?\d+/g).map(Number), q = []; for (let k = 0; k + 1 < v.length; k += 2) q.push([v[k], v[k + 1]]); let c = false; for (let a = 0, b = q.length - 1; a < q.length; b = a++) if ((q[a][1] > y) !== (q[b][1] > y) && x < (q[b][0] - q[a][0]) * (y - q[a][1]) / (q[b][1] - q[a][1]) + q[a][0]) c = !c; return c; });
+  ok(dots.every(m => A.regions(p, { ill: 'fleas' }).filter(r => ['head', 'paws', 'tail'].includes(r.id)).every(r => !inside(+m[1], +m[2], r.path))), p + ': no flea on her');
+}
+{ // the slow blink: the shut eye with its line comes at once and exactly when the lid has stopped half way, so there is never a slit or a dark socket
+  const key = k => [...A.css.match(new RegExp(`@keyframes ${k}\\{(.*)\\}`))[1].matchAll(/([\d.%,]+)\{(?:opacity:([\d.]+)|transform:translateY\((-?[\d.]+)(?:px)?\))\}/g)].flatMap(m => m[1].split(',').map(p => [parseFloat(p), Number(m[2] != null ? m[2] : m[3])]));
+  const shut = key('kx-sblinkL'), lid = key('kx-sblink'), on = shut.filter(q => q[1] === 1).map(q => q[0]), off = shut.filter(q => q[1] === 0).map(q => q[0]);
+  ok(Math.max(...lid.map(q => q[1])) <= 14, 'the sinking lid never reaches the lower rim');
+  ok(on.length && on.every(p => off.every(o => Math.abs(o - p) >= 0.099)) && Math.min(...on) - Math.max(...off.filter(o => o < on[0])) < 0.2 && Math.min(...off.filter(o => o > on[1])) - Math.max(...on) < 0.2, 'the shut eye takes over within a frame');
+  const s = A.cat('sit', { slowBlink: true }); ok(s.split('class="kx-sbL"><ellipse').length === 3 && s.split('kx-sbS').length === 3, 'the shut eye covers the whole eye and has its line'); }
+{ // licking: the regions lie on the body as it is drawn
+  const xs = A.regions('lickOther', 'calm').find(r => r.id === 'back').path.match(/-?\d*\.?\d+/g).map(Number).filter((_, k) => k % 2 === 0); ok(Math.min(...xs) < 62, 'lickOther: the back region follows the body'); }
+for (const p of ['carried', 'climb', 'tailCatch']) ok(/stroke="url\(#/.test(A.neighbour('mourek', p, {})), 'a tabby keeps her stripes at the roots of the legs: ' + p);
+ok((A.cat('trickSpin', { ill: 'fleas' }).match(/class="kx-fleas"/g) || []).length === 3, 'the fleas are placed anew in every view of the spin');
+ok(!/a9d8f2/.test(A.cat('sit', { ill: 'cold' })), 'a cold has no drip under the nose');
+{ const L = A.lids({ w: 369, h: 440 }); ok(![L.upper, L.lower].some(s => /fill="#0c0504"|#6b3524|#4a2418/.test(s)), 'the lids have no lashes, no crease and no skin colour'); }
 ok(draw('groom', {}) === draw('groom', { groom: 'lick' }), 'licking is the default of groom');
 ok(!/kx-(lick|wipe)/.test(A.cat('groom', { groom: 'freeze' })), 'a frozen wash does not move');
 
 // the lap paw
 eq(A.lapPaw('sit', {}), null, 'no lap paw in sit');
 for (const p of ['lapLoaf', 'lapCurl']) for (const kit of [0, 1]) {
-  const rest = A.lapPaw(p, { kit }), far = A.lapPaw(p, { kit, pawOver: [rest[0], rest[1] - 200] }), near = A.lapPaw(p, { kit, pawOver: [rest[0] - 10, rest[1] - 20] });
+  const rest = A.lapPaw(p, { kit }), far = A.lapPaw(p, { kit, pawOver: [rest[0] + 200, rest[1]] }), near = A.lapPaw(p, { kit, pawOver: [rest[0] + 32, rest[1] - 10] });
   ok(Math.abs(Math.hypot(far[0] - rest[0], far[1] - rest[1]) - 46) < 0.2, `${p} kit ${kit}: the reach is 46 units (${far} from ${rest})`);
-  ok(Math.hypot(near[0] - rest[0] + 10, near[1] - rest[1] + 20) < 0.2, `${p} kit ${kit}: a near point is reached`);
+  ok(Math.hypot(near[0] - rest[0] - 32, near[1] - rest[1] + 10) < 0.2, `${p} kit ${kit}: a near point is reached`);
+  // a finger on her face: the paw stays below the mouth (only grown cats lie on the lap)
+  if (!kit) for (let u = 20; u <= 110; u += 10) for (let v = 80; v <= 180; v += 10) { const q = A.lapPaw(p, { kit, pawOver: [u, v] }), m = A.mouth(p, { kit }), e = A.headPoint(p, { kit }); ok(Math.hypot((q[0] - m.x) / 26, (q[1] - m.y) / 14) > 1 && Math.hypot((q[0] - e.x) / 34, (q[1] - e.y) / 24) > 1, `${p} kit ${kit}: the paw at ${q} is off the face (${u}, ${v})`); }
   // the drawn paw lies there: the middle of one of the 'paws' ovals
   const paws = A.regions(p, { kit, pawOver: near }).find(r => r.id === 'paws').path.split('M').slice(1).map(d => { const v = d.match(/-?\d*\.?\d+/g).map(Number), xs = v.filter((_, k) => k % 2 === 0), ys = v.filter((_, k) => k % 2); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; });
   ok(paws.some(q => Math.hypot(q[0] - near[0], q[1] - near[1]) < 1.5), `${p} kit ${kit}: the paw is drawn at lapPaw (${near}; ${paws.join(' | ')})`);
@@ -102,8 +130,8 @@ for (const [w, h] of [[369, 553], [369, 440], [336, 332]]) {
   const L = A.lids({ w, h }), g = L.geo, at = `lids ${w} × ${h}`, P = c => A.lidPose(g, c);
   ok(wellFormed(L.upper) && wellFormed(L.lower) && /^<svg/.test(L.upper) && /^<svg/.test(L.lower), at + ': two whole SVGs');
   ok([L.top, L.lashTop, g.u0, g.l0, g.sagU, g.sagL, g.lash, g.yM].every(Number.isFinite), at + ': numbers');
-  // the lowest point of the upper layer is a corner's lashes, the highest of the lower one a corner's short lashes
-  ok(P(0).u + g.sagU + g.lash < 0 && P(0).l - g.sagL - g.lash * 0.42 > h && P(0).dim === 0 && !P(0).inside, at + ': open, both are outside');
+  // the lowest point of the upper layer is the soft edge at a corner, the highest of the lower one the soft edge at a corner
+  ok(P(0).u + g.sagU + g.lash < 0 && P(0).l - g.sagL - g.lash > h && P(0).dim === 0 && !P(0).inside, at + ': open, both are outside');
   ok(Math.abs(P(A.LID_SHUT).u - g.yM) <= 1 && Math.abs(P(A.LID_SHUT).l - g.yM) <= 1 && P(A.LID_SHUT).inside === 1, at + ': the edges meet at yM');
   ok(P(1).u > P(1).l && P(0.89).u < P(0.89).l && !P(0.89).inside, at + ': shut, they overlap');
   ok(P(1).u - L.top <= 0 && P(1).l - L.lashTop + Number(L.lower.match(/height="([\d.]+)"/)[1]) >= h, at + ': shut, they cover the scene');
@@ -118,8 +146,8 @@ ok(wellFormed(A.lidInside({})), 'lidInside without anything');
 
 // the slow blink, the statue, walkPaw, the chatter, the tit
 const crypto = require('crypto'), hash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
-// the drawings of 1.0.40: an option nobody asked for changes nothing. A pose redrawn on purpose gets a new hash here
-const GOLD = {sit: 'a6aae5d41d00', loaf: '4d61a08243e8', sleep: '4f00b0ddfcba', window: 'a456178f5f54', crouch: '9319e0477f53', walk1: 'df3d661d9b93', trot: '40949ee5cfca', lapLoaf: '429ab6a922ae', stalk: '5bd6a1d10864', trickSit: '495b039c4c7f'};
+// the drawings of 1.0.40: an option nobody asked for changes nothing. A pose redrawn on purpose gets a new hash here (2026-12-23: the rosier cheeks, the patches on the back of the head)
+const GOLD = {sit: '8854ea6ea6ff', loaf: '562e3f22a963', sleep: '4f00b0ddfcba', window: '0752441fd1ef', crouch: '38a324b03cbb', walk1: 'beb1dcc34cd6', trot: 'e1ee5cc00946', lapLoaf: 'b6c2495551fd', stalk: '5bd6a1d10864', trickSit: '495b039c4c7f'};
 for (const [p, h] of Object.entries(GOLD)) eq(hash(['calm', 'happy'].map(mood => draw(p, { mood, gaze: [2, 1] }) + norm(A.neighbour('liza', p, { mood, kit: 1 }))).join('')), h, p + ' as in 1.0.40');
 for (const p of ['sit', 'loaf', 'lapLoaf', 'crouch', 'inBox', 'trickSit', 'walkPaw']) for (const mood of ['happy', 'calm', 'grumpy', 'sad']) for (const kit of [0, 1]) {
   const s = A.cat(p, { mood, kit, slowBlink: true }), at = `${p} ${mood} kit ${kit} slowBlink`;

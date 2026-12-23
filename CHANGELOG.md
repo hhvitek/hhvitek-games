@@ -7,6 +7,10 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+- **Kočka je zase jen roztomilá.** Při zívání a při pohledu na ptáčka má Koxa malou, milou pusu. Žádné tesáky.
+- Kočka: když zavřeš oči, setmí se měkce jako večer. Víčka už nemají chlupaté řasy.
+- Kočka: hezčí mytí, skákání, šplhání, chytání tlapkami i trik s otočkou. Nemocná Koxa vypadá ospale, ne naštvaně, a syčí tišeji.
+
 ## 1.0.41 – 2026-12-23
 
 - **Kočka: zavři oči.** Potáhni prstem od horního okraje obrázku dolů a zavřeš oči. Když je necháš zavřené asi vteřinu, Koxa ti pomalu mrkne zpátky.

@@ -198,6 +198,11 @@ const TESTS = {
     pull(p, 900); assert(watch(p, 3000).some(x => slowOn(x.o)));
   },
   /* ---------- Cukr, káva, limonáda ---------- */
+  'an early look into the dark: the prints of the next closing are again four steps, in order'() {
+    const p = play({}); p.K.oci.last({ ids: ['step', 'stalk', 'up'], end: 'nose' }); assert(p.K.oci.start(1));
+    p.K.eyes(1); p.frames(3000, () => p.K.oci.state.steps.length < 2); const cut = p.K.oci.state.steps.length; p.K.eyes(0); assert(cut >= 1 && cut < 4, 'cut short after ' + cut); p.frames(900);
+    for (let i = 0; i < 2; i++) { p.K.eyes(1); p.frames(2200); assert.deepEqual([...p.K.oci.state.steps], [0, 1, 2, 3], 'closing ' + i); p.K.eyes(0); p.frames(900); }
+  },
   'the plan: 3 or 4 different stills of the room from far to near, every still and ending comes up, her temper shows'() {
     const p = at({}), STAGE = { step: 0, back: 0, stalk: 1, curtain: 1, wardrobe: 1, counter: 1, box: 1, branch: 1, crouch: 2, up: 2, peek: 3, tail: 3 };
     const MID = { living: ['stalk', 'curtain', 'box'], kitchen: ['stalk', 'counter'], hall: ['stalk', 'wardrobe'], garden: ['stalk', 'branch'] };

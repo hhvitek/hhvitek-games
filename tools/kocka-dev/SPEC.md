@@ -933,7 +933,7 @@ or on nothing (`tools/kocka-test.js` measures it).
 | `o.achoo` | a one-time sneeze: the head jerks forward and down once (`kx-achoo` on the head group, ~0.5 s, plays once), eyes `squint` unless `o.eyes` says otherwise, mouth open. Not the cold's `h.sneeze` (that one keeps its `kx-sneeze` loop) |
 | `o.shakeHead` | the head shakes left–right twice (`kx-shakeHead`, ~0.6 s, once) |
 | `o.warn` | the tail tip lashes fast (`kx-warn` on the tail tip, ~0.35 s, infinite), ears `'turned'` unless `o.ears` is given, the skin on the back twitches (`kx-twitch`, a ripple of the back patch, ~0.9 s, infinite). Every pose with a tail; a pose without a visible tail only turns the ears |
-| `o.grab` | in `belly` and `lapBelly`: the front legs hug the space just above the belly (the hand), the hind legs kick (`kx-kick`, ~0.4 s, infinite); claws are never drawn |
+| `o.grab` | in `belly` and `lapBelly`: the front legs hug the space just above the belly (the hand), the hind legs kick (`kx-kick`, ~0.4 s, infinite), short legs with the paws apart, wide eyes and a small smile; claws are never drawn |
 
 Also the CSS class **`kx-flick`** on any ancestor: her right ear twitches once (~0.4 s), for taps on a sleeping cat.
 
@@ -1524,7 +1524,8 @@ in the Deníček. `Kocka.life(false)` leaves only the lids themselves. Tests: `t
   `lidOver`): there a tap, a slip under `LID_BUTTON` (20 px, a mouse), a hold and a sideways drag stay the button's, and after a pull no click of it follows; the next press counts at once. Input tells a pull from a stroke (`lidZone`, `lidStart` / `lid` / `lidEnd` / `cancel lid`; decided
   once, within 40° of straight down); a pull never starts on a cat or within `LID_RAY` px above one (in Cukr, káva, limonáda only not on her), in a minigame, at Výcvik,
   with the laser, on Anička, beside a finger that calls her or while she is carried. The art gives two rigid layers (`A.lids`, `A.lidPose`); a frame only
-  moves them (`lidPut`: two transforms, one opacity). `c` = 0 open … 1 shut, `LID_SHUT` .985, open again under `LID_OPEN` .72.
+  moves them (`lidPut`: two transforms, one opacity). They are a soft dusky plum dark with a blurred edge: no lashes, no crease, no skin
+  colour (nothing in the game may disgust). `c` = 0 open … 1 shut, `LID_SHUT` .985, open again under `LID_OPEN` .72.
   At rest `#lids` is hidden. Behind shut lids there is always the room's own light (`A.lidInside`). Below `LID_SHUT` nothing
   else happens: a pull by mistake costs nothing. Reduced motion: the picture only goes dark. A hidden page or another window opens them.
 - **The game moves them too:** `lidCut(fn)` (a blink too quick to see closing hides a cut), `lidAuto(fn)` (the player's
@@ -1538,7 +1539,9 @@ in the Deníček. `Kocka.life(false)` leaves only the lids themselves. Tests: `t
   when `ociCan()`: happy or calm, free, wanting nothing, alone with the player, no wet lawn. She comes a step
   closer with every closing: 3 or 4 stills (`ociPlan`: far, mid, near, edge; `ociPlace`; `ociFits` drops those a low screen cuts or
   an arrow covers), then an ending, mostly by her temper: pounce (playful), nose to the glass (huffy), rubbing
-  (touchy). In the dark: four steps heard, felt and seen as paw prints that grow and come lower; then a pat or a purr every
+  (touchy). The near stills show clearly her: her front, or (`tail`) her back with the tail tip flicking; at the glass (`nose`) her face
+  is 3.8×, straight, and smiles from the first moment (as in the peek over the edge: no stare), the leap grows gently to 2.6×. In the dark: four steps heard, felt and seen as paw prints that
+  grow and come lower, apart from each other, the older ones fade; then a pat or a purr every
   `OCI_PAT` ms. One closing moves her once. The hint line says what to do until the ending has come.
 - **A hand on her face:** at a near or edge still a tap or a stroke does not end the game but takes it to the ending "rubbing"
   (`ociTouch`: under `lidCut` she is there and rubs against the hand, a purr, a heart); during the endings nose and rubbing it
@@ -1559,5 +1562,5 @@ in the Deníček. `Kocka.life(false)` leaves only the lids themselves. Tests: `t
   behind the glass (`#titBox`, cut to it), so the room is never redrawn. It hops, pecks, looks in, only where the glass is seen (`titSpan`: not
   behind an arrow or the curtain). Koxa, when free, watches it once a visit: from the sill with her back to us, or, where the arrows would cover
   her head, from the floor where she is, her face to us: big eyes, the gaze and the head up to the window. She chatters her
-  teeth three times (`chatter`: the head shivers, from the front the jaw beats; `titMark`: strokes between her and the bird), never
+  teeth three times (`chatter`: the head trembles a little, from the front the lower lip goes, no teeth; `titMark`: strokes between her and the bird), never
   with `warn`, which means an annoyed cat. It flies off, she looks after it. A tap sends it off and she lays her ears back. Reduced motion: it only appears, and she only looks.

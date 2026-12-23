@@ -1182,8 +1182,8 @@ function KockaInput() {
     filt(eR, biquad('bandpass', 2400, 1.2, R), 0.08, rough);
     return { smooth: soft(sm, 3), rough: soft(filt(rough, biquad('lowpass', 2600, 0.7, R)), 3), seconds: n / R };
   }
-  // synthHiss(rate, rnd) → Float32Array: a hiss of 0.6–1 s: breath through bared teeth, noise above ~2.5 kHz with a
-  // peak at 4.5–6.5 kHz, a fast attack, a short hold and a decay, turbulent; mostly with a short spit (a burst and a
+  // synthHiss(rate, rnd) → Float32Array: a hiss of 0.6–1 s, about half as loud as a meow: breath, noise above ~2.5 kHz with a
+  // peak round 4.5 kHz and softened highs, a soft attack, a short hold and a decay, turbulent; mostly with a short spit (a burst and a
   // pop) at the start
   function synthHiss(R = 22050, rnd = Math.random) {
     const r = (a, b) => a + (b - a) * rnd(), d = r(0.6, 1.0), spit = rnd() < 0.75, t0 = spit ? r(0.02, 0.035) : 0;
@@ -1191,16 +1191,17 @@ function KockaInput() {
     for (let i = 0; i < n; i++) wn[i] = rnd() * 2 - 1;
     const hp = filt(wn, biquad('highpass', r(2200, 2800), 0.7, R));
     const h = filt(hp, biquad('bandpass', r(4500, 6500), 1.2, R), 1.4);
-    filt(hp, biquad('highpass', 6000, 0.7, R), 0.5, h);
-    const out = new Float32Array(n), hold = d * r(0.15, 0.25), tau = d * 0.35;
+    filt(hp, biquad('highpass', 6000, 0.7, R), 0.2, h);
+    const soften = biquad('lowpass', 5200, 0.6, R);   // breath, not a jet of steam: she warns, she does not frighten
+    const hs = filt(h, soften), out = new Float32Array(n), hold = d * r(0.15, 0.25), tau = d * 0.35;
     let turb = 0;
     const rho = Math.exp(-1 / (0.03 * R));
     for (let i = 0; i < n; i++) {
       const t = i / R - t0;
       if (t < 0) continue;
       turb = turb * rho + (rnd() * 2 - 1) * Math.sqrt(1 - rho * rho) * 1.7;
-      const env = (t < 0.015 ? ease(t / 0.015) : t < hold ? 1 : Math.exp(-(t - hold) / tau)) * clamp((d - t) / (0.1 * d), 0, 1);
-      out[i] = h[i] * env * (1 + 0.22 * turb);
+      const env = (t < 0.05 ? ease(t / 0.05) : t < hold ? 1 : Math.exp(-(t - hold) / tau)) * clamp((d - t) / (0.1 * d), 0, 1);
+      out[i] = hs[i] * env * (1 + 0.22 * turb);
     }
     normalize(out, 1);
     if (spit) {
@@ -1209,10 +1210,10 @@ function KockaInput() {
       for (let i = 0; i < len; i++) m = Math.max(m, Math.abs(bp[i]));
       for (let i = 0; i < len && i < n; i++) {
         const t = i / R, e = Math.exp(-t / 0.006);
-        out[i] += (bp[i] / (m || 1)) * 1.3 * e + 0.5 * Math.sin(TAU * f * t) * Math.exp(-t / 0.008);
+        out[i] += (bp[i] / (m || 1)) * 0.5 * e + 0.25 * Math.sin(TAU * f * t) * Math.exp(-t / 0.008);
       }
     }
-    return normalize(soft(out, 2), 0.8);
+    return normalize(soft(out, 2), 0.4);
   }
 
   /* Computed effects of her things and of the room: short, quiet (their peaks stay below the clink's) */
@@ -1493,9 +1494,9 @@ function KockaInput() {
       const d = r(0.6, 1.1), nz = noise(c), hp = c.createBiquadFilter(), bp = c.createBiquadFilter(), g = c.createGain();
       hp.type = 'highpass'; hp.frequency.value = r(1600, 2200);
       bp.type = 'peaking'; bp.frequency.value = r(3500, 5500); bp.Q.value = 1; bp.gain.value = 9;
-      const a = r(0.2, 0.28);
+      const a = r(0.1, 0.14);
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(a * 1.4, t + 0.02);                               // the spit at the start
+      g.gain.linearRampToValueAtTime(a * 1.2, t + 0.04);                               // the spit at the start
       g.gain.linearRampToValueAtTime(a, t + 0.09);
       g.gain.setValueAtTime(a, t + d * 0.6);
       g.gain.linearRampToValueAtTime(0, t + d);
