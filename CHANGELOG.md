@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+## 1.0.40 – 2026-12-23
+
 - **Kočka: Koxa ožívá.** Pořád něco dělá: rozhlíží se, zívá, myje se po částech a občas zapomene venku špičku jazyka. Pohyby na sebe navazují a před skokem se přikrčí.
 - Kočka: večer ji občas popadne šílenství. Proletí bytem, shrne koberec a pak se myje, jako by se nic nestalo.
 - Kočka: škrabadlo opravdu škrábe, z tunelu svítí oči a lampa svítí a hodí na zeď její velký stín.

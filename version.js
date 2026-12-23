@@ -1,7 +1,21 @@
 // The app version, shown in the launcher's Nastavení and used by sw.js to name its cache.
 // Written by tools/release.js from CHANGELOG.md: never edit by hand.
-globalThis.APP_VERSION = { version: '1.0.39', date: '2026-12-23' };
+globalThis.APP_VERSION = { version: '1.0.40', date: '2026-12-23' };
 globalThis.APP_CHANGES = [
+  {
+    "version": "1.0.40",
+    "date": "2026-12-23",
+    "items": [
+      "**Kočka: Koxa ožívá.** Pořád něco dělá: rozhlíží se, zívá, myje se po částech a občas zapomene venku špičku jazyka. Pohyby na sebe navazují a před skokem se přikrčí.",
+      "Kočka: večer ji občas popadne šílenství. Proletí bytem, shrne koberec a pak se myje, jako by se nic nestalo.",
+      "Kočka: škrabadlo opravdu škrábe, z tunelu svítí oči a lampa svítí a hodí na zeď její velký stín.",
+      "Kočka: přivítá tě, přijde ti přičichnout k prstu, když ho podržíš na prázdném místě v pokoji, a někdy za tebou sama přijde do vedlejší místnosti.",
+      "Kočka: na klíně hněte, tváří se podle toho, jak ji hladíš, a položí ti tlapku přes prst.",
+      "Kočka: zkus ťuknout na obrázek, závěs, botu, krmítko, jezírko nebo motýla.",
+      "Kočka: první trik přijde asi po týdnu a toulky do měsíce. Přátelství roste i tomu, kdo přijde jen jednou denně.",
+      "Kočka: honička se sousedovic kočkou se už nezasekne, laserová honička nedojde a okno na jména koťat se otevře, až na některé ťukneš."
+    ]
+  },
   {
     "version": "1.0.39",
     "date": "2026-12-23",
