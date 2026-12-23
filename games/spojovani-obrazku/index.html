@@ -138,6 +138,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -380,7 +381,7 @@ function faceSVG(f) {
   }
   if (f < 31) { // winds
     const k = f - 27;
-    return `<text x="33" y="62" font-size="40" fill="${INK}" ${CJK}>${'東南西北'[k]}</text>` + corner('VJZS'[k]);
+    return `<text x="33" y="62" font-size="40" fill="${INK}" ${CJK}>${'東南西北'[k]}</text>` + corner(t(`spojovani-obrazku.wind.${['east', 'south', 'west', 'north'][k]}`));
   }
   if (f === 31) return `<text x="30" y="60" font-size="44" fill="${RED}" ${CJK}>中</text>`;
   if (f === 32) return `<text x="30" y="60" font-size="42" fill="${GRN}" ${CJK}>發</text>`;
@@ -465,6 +466,14 @@ function pairsNow(C, R, alive, faces) {
     for (let b = a + 1; b < C * R; b++) if (alive[b] && kind[b] === kind[a] && hit[b] !== -2) out.push([a, b]);
   }
   return out;
+}
+// How many of them can be taken together. A picture is on at most four tiles, so it gives two pairs when two of its
+// lines share no tile, otherwise one.
+function pairCount(pairs, faces) {
+  const by = {};
+  for (const p of pairs) (by[kindOf(faces[p[0]])] = by[kindOf(faces[p[0]])] || []).push(p);
+  const apart = ([a, b], [c, d]) => a !== c && a !== d && b !== c && b !== d;
+  return Object.values(by).reduce((n, l) => n + (l.some(p => l.some(q => apart(p, q))) ? 2 : 1), 0);
 }
 
 /* ---------- Dealing (always solvable) ---------- */
@@ -587,7 +596,7 @@ function validGame(x) {
     if (!Array.isArray(x.hist) || !x.hist.every(okH)) x.hist = [];
     x.status = x.a.some(v => v) ? 'playing' : 'won';
     x.started = x.started === true; x.counted = x.counted === true; x.mixed = x.mixed === true; x.hinted = x.hinted === true;
-    if (x.status === 'won') x.counted = true;
+    if (x.status === 'won' && !x.hinted) x.counted = true;
     x.sel = -1;
     return true;
   } catch (e) { return false; }
@@ -611,13 +620,13 @@ function makeGame(size) {
 }
 function newGame(msg) {
   G = makeGame(S.size);
-  hintPair = hintLine = null; save(); render();
+  hintPair = hintLine = null; hideToast(); save(); render();
   if (msg) toast(msg);
 }
 function restart() {
   // the same deal again, without its shuffles (G.counted keeps a won game from counting twice, G.hinted stays)
   G.f = G.f0.slice(); G.r = G.r0.slice(); G.a.fill(1); G.hist = []; G.seed = G.seed0; G.status = 'playing'; G.sel = -1; G.mixed = false;
-  hintPair = hintLine = null; save(); render();
+  hintPair = hintLine = null; hideToast(); save(); render();
 }
 // Statistics per board size (user's rule 2026-11-13): only a finished game counts, once, at its first win (Undo
 // after the end takes nothing back, and winning the same game again is not counted twice), and never a game in which
@@ -713,7 +722,7 @@ function removePair(a, b, pts) {
       const st = statOf(G.size), name = t(sizeOf(G.size).nameKey);
       // only while it is still won (a quick Zpět may have brought a pair back)
       whenFree(G, 250, () => { if (G.status === 'won') showModal(`<h2>${th('spojovani-obrazku.win.title')}</h2><p>${th('spojovani-obrazku.win.text')}</p>
-        ${G.hinted ? `<p>${th('spojovani-obrazku.win.hinted')}</p>` : `<p>${th('spojovani-obrazku.win.stats', { size: name, won: st.won, played: st.played, clean: fresh && !G.mixed })}</p>`}`,
+        ${G.hinted && !G.counted ? `<p>${th('spojovani-obrazku.win.hinted')}</p>` : `<p>${th('spojovani-obrazku.win.stats', { size: name, won: st.won, played: st.played, clean: fresh && !G.mixed })}</p>`}`,
         [{ text: th('common.newGame'), fn: () => newGame() }, { text: th('spojovani-obrazku.win.close'), cls: 'alt' }]); });
     } else if (!pairsNow(G.C, G.R, G.a, G.f).length) { const h0 = G.hist.length; whenFree(G, 250, () => { if (G.hist.length === h0) stuck(); }); }
   };
@@ -733,7 +742,7 @@ function undo() {
   const h = G.hist.pop();
   if (h.p) G.a[h.p[0]] = G.a[h.p[1]] = 1;
   else { G.f = h.s; G.r = h.r; G.seed = h.seed; if (typeof h.m === 'boolean') G.mixed = h.m; } // an undone shuffle no longer counts as one
-  G.status = 'playing'; G.sel = -1; hintPair = hintLine = null;
+  G.status = 'playing'; G.sel = -1; hintPair = hintLine = null; hideToast();
   buzz(); save(); render();
   if (!h.p) toast(t('spojovani-obrazku.toast.shuffleUndone'));
 }
@@ -784,7 +793,7 @@ function showHint() {
   if (!note) { toast(msg, keep()); return; }
   // the first hint of a game says first that the game no longer counts
   toast(t('spojovani-obrazku.toast.hintedNoCount'), keep());
-  setTimeout(() => { if (hintPair === p) toast(msg, keep()); }, 2600);
+  setTimeout(() => { if (hintPair === p && nothingOpen()) toast(msg, keep()); }, 2600);
 }
 
 /* ---------- Rendering ---------- */
@@ -849,7 +858,7 @@ function render() {
   const pairs = playing ? pairsNow(G.C, G.R, G.a, G.f) : [];
   $('#hint').textContent = !playing ? t('spojovani-obrazku.hint.won')
     : def.img && G.sel >= 0 ? IMG[def.id].items[G.f[G.sel]].name
-    : t('spojovani-obrazku.hint.left', { n, pairs: pairs.length });
+    : t('spojovani-obrazku.hint.left', { n, pairs: pairCount(pairs, G.f) });
   if (!n) {
     GEO = null;
     board.style.width = board.style.height = '';

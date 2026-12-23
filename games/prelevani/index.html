@@ -167,6 +167,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:10px}
 .stepper{display:flex;align-items:center;gap:12px}
 .sbtn{flex:none;width:60px;height:60px;border-radius:50%;background:var(--pbtn);color:var(--pbtn-ink);font-size:36px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:0 3px 0 var(--pbtn-sh)}
@@ -377,6 +378,21 @@ function usefulMoves(tubes) {
   }
   return moves;
 }
+// No way out: every position the useful moves lead to is known (at most STUCK_LIMIT of them) and none has one more
+// finished tube. More positions = not sure, so not stuck.
+const STUCK_LIMIT = 100;
+function isStuck(tubes) {
+  const done = tubes.filter(isDone).length, seen = new Set([stateKey(tubes)]), queue = [tubes];
+  for (const cur of queue) for (const [a, b] of usefulMoves(cur)) {
+    const next = clone(cur); applyPour(next, a, b);
+    if (next.filter(isDone).length > done) return false;
+    const k = stateKey(next);
+    if (seen.has(k)) continue;
+    if (seen.size >= STUCK_LIMIT) return false;
+    seen.add(k); queue.push(next);
+  }
+  return true;
+}
 const stateKey = tubes => tubes.map(t => t.map(c => String.fromCharCode(97 + c)).join('')).sort().join('|');
 
 // Depth-first search with a visited set; returns the list of moves or null (unsolvable or too big)
@@ -536,16 +552,20 @@ function applyLook() {
   document.querySelector('meta[name="theme-color"]').content = THEMES.find(m => m.id === S.theme).meta;
 }
 
+let stuck = false; // of the position drawn last
+function showHint() {
+  $('#hint').textContent = t(G.status === 'won' ? 'prelevani.hint.won'
+    : sel !== null ? 'prelevani.hint.to'
+    : stuck ? (G.extraUsed ? 'prelevani.hint.stuckUsed' : 'prelevani.hint.stuck')
+    : 'prelevani.hint.from');
+}
 function render() {
   applyLook();
   const won = G.status === 'won';
   const moves = G.moves || 0;
   $('#info').innerHTML = th('prelevani.info', { level: G.level, moves });
-  const stuck = !won && usefulMoves(G.tubes).length === 0;
-  $('#hint').textContent = t(won ? 'prelevani.hint.won'
-    : stuck ? (G.extraUsed ? 'prelevani.hint.stuckUsed' : 'prelevani.hint.stuck')
-    : sel !== null ? 'prelevani.hint.to'
-    : 'prelevani.hint.from');
+  stuck = !won && isStuck(G.tubes);
+  showHint();
   const add = $('#btnAdd');
   if (won) add.innerHTML = th('prelevani.nextGame');
   else add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' + th('prelevani.add');
@@ -597,7 +617,7 @@ function select(i) {
   sel = i;
   document.querySelectorAll('.tube.sel').forEach(el => el.classList.remove('sel'));
   if (i !== null) tubeEl(i).classList.add('sel');
-  $('#hint').textContent = t(i !== null ? 'prelevani.hint.to' : 'prelevani.hint.from');
+  showHint();
 }
 
 function tapTube(i) {
@@ -674,7 +694,7 @@ $('#btnUndo').addEventListener('click', () => {
 
 $('#btnAdd').addEventListener('click', () => {
   if (busy) { busyToast(); return; }
-  if (G.status === 'won') { newGame(); return; }
+  if (G.status === 'won') { newGame(); quietTaps(); return; } // the same button is Přidat zkumavku now
   if (G.extraUsed) { toast(t('prelevani.toast.addOnce')); return; }
   G.tubes.push([]);
   G.history.forEach(h => h.push([]));

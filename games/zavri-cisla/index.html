@@ -144,6 +144,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -329,6 +330,7 @@ function validGame(g) {
       && validSubsets(openList(h), sum(h.roll)).length)) g.history = [];
     g.record = g.record === true;
     g.counted = g.counted === true;
+    if (!TILES.includes(g.nextTiles)) g.nextTiles = null;
     if (g.open.every(o => !o)) g.status = 'won';
     else if (g.phase === 'pick' && !validSubsets(openList(g), sum(g.roll)).length) g.status = 'lost';
     else g.status = 'playing';
@@ -458,16 +460,23 @@ function render() {
     info.innerHTML = th('zavri-cisla.info.roll', { left, sum: remaining(g) });
     hint.textContent = t(oneDieNow(g) ? 'zavri-cisla.hint.oneDie' : 'zavri-cisla.hint.roll');
   }
-  if (!playing) go.textContent = t('common.newGame');
-  else if (g.phase === 'roll' || busy) go.textContent = t(oneDieNow(g) && g.phase === 'roll' ? 'zavri-cisla.go.rollOne' : 'zavri-cisla.go.roll');
+  if (!playing && !busy) go.textContent = t('common.newGame'); // a losing roll is known before its dice stop: the button must not tell
+  else if (g.phase === 'roll' || busy) go.textContent = t((busy ? g.roll.length === 1 : oneDieNow(g)) ? 'zavri-cisla.go.rollOne' : 'zavri-cisla.go.roll');
   else go.textContent = t('zavri-cisla.go.close');
   go.classList.toggle('dim', busy || (picking && selSum !== total));
   $('#btnUndo').classList.toggle('dim', busy || (!g.history.length && !(playing && g.sel.length)));
   layout();
 }
+// The hint is always one line: a long one gets smaller letters, so the box and the dice never move because of it
+function fitHint() {
+  const h = $('#hint');
+  let px = 19;
+  do h.style.fontSize = px + 'px'; while (h.offsetHeight > 26 && --px >= 14);
+}
 // The tile and dice size come from the room that is left, so the box fits without scrolling
 function layout() {
   if (!G) return;
+  fitHint();
   const b = $('#board'), bs = getComputedStyle(b);
   const W = b.clientWidth - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight), H = b.clientHeight - parseFloat(bs.paddingTop) - parseFloat(bs.paddingBottom) - 1;   // 12 px above and below; 1 px for rounding
   const rows = ROWS[G.rules.tiles], per = Math.max(...rows), fr = 12, rp = 8, gap = 8, bgap = 10;
@@ -485,9 +494,11 @@ function layout() {
 }
 
 /* ---------- Game flow ---------- */
+// the end dialog comes a moment later; a quick tap on Nová hra meanwhile shows it at once instead of
+// starting a new game unseen
+let endDue = null; // the game whose end dialog has not been shown yet
 function scheduleEnd(g0, ms) {
-  // an end dialog only for the game that ended (not over a new game, an Undo or an open screen)
-  whenFree(g0, ms, () => { if (G.status !== 'playing' && !busy) showEnd(); });
+  whenFree(g0, ms, showEnd);
 }
 function roll() {
   // always two values from the seed (one die shows the first): after Undo the next roll is the same
@@ -495,7 +506,7 @@ function roll() {
   const g = G, r = [1 + Math.floor(rand01(g) * 6), 1 + Math.floor(rand01(g) * 6)];
   if (oneDieNow(g)) r.length = 1;
   g.roll = r; g.phase = 'pick'; g.sel = [];
-  if (!validSubsets(openList(g), sum(r)).length) { g.status = 'lost'; recordEnd(); }
+  if (!validSubsets(openList(g), sum(r)).length) { g.status = 'lost'; endDue = g; recordEnd(); }
   save(); // the result is saved before the animation, so a reload cannot roll again
   busy = true; render(); buzz(10);
   rollTimer = setInterval(() => document.querySelectorAll('#felt .die').forEach(d => setFace(d, 1 + rnd(6))), 90);
@@ -508,14 +519,14 @@ function closeSelected() {
   G.history.push({ open: G.open.slice(), roll: G.roll.slice(), seed: G.seed });
   for (const n of G.sel) G.open[n - 1] = false;
   G.sel = []; G.phase = 'roll';
-  if (G.open.every(o => !o)) { G.status = 'won'; recordEnd(); }
+  if (G.open.every(o => !o)) { G.status = 'won'; endDue = G; recordEnd(); }
   buzz(G.status === 'won' ? [40, 60, 40, 60, 80] : 20); save(); render();
   if (G.status === 'won') scheduleEnd(G, 900);
 }
 function ended() { toast(t(G.status === 'won' ? 'zavri-cisla.toast.wonEnded' : 'zavri-cisla.toast.lostEnded')); }
 function goAction() {
   if (busy) { toast(t('zavri-cisla.toast.busy')); return; }
-  if (G.status !== 'playing') { newGame(); return; }
+  if (G.status !== 'playing') { if (endDue === G) showEnd(); else newGame(); return; }
   if (G.phase === 'roll') { roll(); return; }
   const total = sum(G.roll), s = sum(G.sel);
   if (s !== total) { toast(s ? t('zavri-cisla.toast.sumMismatch', { sel: s, total }) : t('zavri-cisla.toast.pick', { total })); return; }
@@ -558,11 +569,15 @@ function undo() {
   if (G.status === 'playing' && G.sel.length) { G.sel = []; buzz(); save(); render(); return; }
   if (!G.history.length) { toast(t(G.roll ? 'zavri-cisla.toast.rollNoUndo' : 'common.nothingToUndo')); return; }
   const h = G.history.pop();
+  endDue = null;
+  if (G.status !== 'playing') G.nextTiles = S.tiles;
   G.open = h.open; G.roll = h.roll; G.seed = h.seed; G.phase = 'pick'; G.sel = []; G.status = 'playing'; G.record = false;
   buzz(); save(); render();
 }
 $('#btnUndo').addEventListener('click', undo);
 function showEnd() {
+  if (endDue !== G || busy) return;
+  endDue = null;
   const st = stats[rulesKey(G.rules)];
   let html;
   if (G.status === 'won') {
@@ -580,15 +595,19 @@ function showEnd() {
 }
 // A new game in the middle of one asks first
 $('#btnNew').addEventListener('click', () => {
+  if (busy) { toast(t('zavri-cisla.toast.busy')); return; }
   if (G.status === 'playing' && !isFresh()) {
     showModal(`<h2>${th('common.confirmNew.title')}</h2><p>${th('common.confirmNew.text')}</p>`, [{ text: th('common.confirmNew.yes'), fn: () => newGame() }, { text: th('common.confirmNew.no'), cls: 'alt' }]);
-  } else newGame();
+  } else if (endDue === G) showEnd(); // the result of the finished game has not been shown yet: it comes first
+  else newGame();
 });
 
 /* ---------- Settings (a separate screen, applied at once, no Save button) ---------- */
 const opt = (act, on, title, desc) => `<button class="opt" data-act="${act}" aria-pressed="${on}"><span class="radio"></span><span><b>${title}</b>${desc ? `<span class="d">${desc}</span>` : ''}</span></button>`;
 const toggleRow = (key, label) => `<div class="field trow"><div class="flabel">${label}</div><button class="sw" data-act="toggle:${key}" aria-pressed="${S[key]}">${th(S[key] ? 'common.on' : 'common.off')}</button></div>`;
 const inProgress = () => G && G.status === 'playing' && !isFresh();
+// The tile count was changed after the end and Undo then revived the game: it is played on, the change waits for the next one
+const tilesWait = () => inProgress() && S.tiles === G.nextTiles;
 function renderSettings() {
   const st = stats[rulesKey(S)];
   const variant = th('zavri-cisla.stats.variant', { n: S.tiles, one: S.oneDie });
@@ -599,13 +618,13 @@ function renderSettings() {
         ${opt('tiles:9', S.tiles === 9, th('zavri-cisla.set.tiles.9'), th('zavri-cisla.set.tiles.9.desc'))}
         ${opt('tiles:10', S.tiles === 10, th('zavri-cisla.set.tiles.10'), th('zavri-cisla.set.tiles.10.desc'))}
         ${opt('tiles:12', S.tiles === 12, th('zavri-cisla.set.tiles.12'), th('zavri-cisla.set.tiles.12.desc'))}
-        ${S.tiles !== G.rules.tiles && !isFresh() ? `<div class="notice">${th('zavri-cisla.set.pendingTiles', { n: S.tiles })}</div>` : ''}
+        ${S.tiles !== G.rules.tiles && !isFresh() ? `<div class="notice">${endDue === G ? th('zavri-cisla.set.result') : tilesWait() ? th('zavri-cisla.set.oneDie.keep') : th('zavri-cisla.set.pendingTiles', { n: S.tiles })}</div>` : ''}
       </div>
       ${toggleRow('oneDie', th('zavri-cisla.set.oneDie'))}
       <div class="fnote" style="margin-top:-6px">${th('zavri-cisla.set.oneDie.note')}</div>
       ${S.oneDie !== G.rules.oneDie && S.tiles === G.rules.tiles && !isFresh() ? (inProgress()
         ? `<div class="notice">${th('zavri-cisla.set.oneDie.keep')}</div>`
-        : `<div class="notice">${th('zavri-cisla.set.oneDie.new')}</div>`) : ''}
+        : `<div class="notice">${th(endDue === G ? 'zavri-cisla.set.result' : 'zavri-cisla.set.oneDie.new')}</div>`) : ''}
     </section>
     <section class="card"><h3>${th('zavri-cisla.set.control')}</h3>
       <div class="field"><div class="flabel">${th('zavri-cisla.set.closing')}</div>
@@ -652,8 +671,10 @@ function openSettings() { hideToast(); renderSettings(); $('#screenSettings').hi
 // A change of the rules starts a new game after returning (the tile count at once, the one-die rule only when no game is in progress)
 function closeSettings() {
   $('#screenSettings').hidden = true;
+  // a game that just ended shows its result first (whenFree opens it now); the new rules come with Nová hra
+  if (endDue === G) { render(); return; }
   // a finished game (it can still be revived by Undo) is replaced only with a message, like one in progress
-  if (S.tiles !== G.rules.tiles) newGame(!isFresh() ? t('zavri-cisla.toast.newTiles', { n: S.tiles }) : '');
+  if (S.tiles !== G.rules.tiles && !tilesWait()) newGame(!isFresh() ? t('zavri-cisla.toast.newTiles', { n: S.tiles }) : '');
   else if (S.oneDie !== G.rules.oneDie && !inProgress()) newGame(!isFresh() ? t('zavri-cisla.toast.newRule') : '');
   else render();
 }
@@ -722,7 +743,7 @@ if (saved && saved.stats && typeof saved.stats === 'object') {
 if (saved && validGame(saved.game)) {
   G = saved.game;
   // a rule chosen just before the app was closed (Settings still open): applied now, as closing Settings would
-  if (S.tiles !== G.rules.tiles || (S.oneDie !== G.rules.oneDie && !inProgress())) closeSettings(); else render();
+  if ((S.tiles !== G.rules.tiles && !tilesWait()) || (S.oneDie !== G.rules.oneDie && !inProgress())) closeSettings(); else render();
 }
 else newGame();
 

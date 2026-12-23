@@ -176,6 +176,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -562,7 +563,7 @@ function validGame(g) {
     g.status = g.val.every((v, i) => v === +g.sol[i]) ? 'won' : 'playing';
     // Trial runs: each keeps the grid as it was when it started; a broken one only loses the trials (the grid stays)
     const okTrials = T => Array.isArray(T) && T.length <= TRIAL_MAX && T.every(x => x && typeof x === 'object'
-      && Number.isInteger(x.i) && x.i >= -1 && x.i < n && Number.isInteger(x.d) && x.d >= 0 && x.d <= N
+      && Number.isInteger(x.i) && x.i >= -1 && x.i < n
       && Array.isArray(x.val) && x.val.length === n && x.val.every(okV) && Array.isArray(x.notes) && x.notes.length === n && x.notes.every(okN));
     if (!okTrials(g.trials)) g.trials = [];
     // a broken history only loses Undo, not the game; an entry may also hold the trials before it ({ tr })
@@ -672,18 +673,27 @@ function input(i, d) {
   const list = [{ i, v: d, n: 0 }];
   if (S.autoClean) for (const p of geo(G.size).peers[i]) if (!G.val[p] && (G.notes[p] & BIT(d))) list.push({ i: p, v: 0, n: G.notes[p] & ~BIT(d) });
   // the first number written in a trial is its guess: that cell gets the ring and Zahodit can cross the number out there
-  const top = G.trials[G.trials.length - 1];
-  if (top && top.i < 0) {
-    const T = copyTrials(G.trials); Object.assign(T[T.length - 1], { i, d });
-    change(list, -1, T);
-  } else change(list);
+  const k = G.trials.length;
+  change(list, -1, k && !guessOf(k - 1) && d !== G.trials[k - 1].val[i] ? trialsWithGuess(k, i) : null);
 }
 
 /* ---------- Trial runs ("Pokus") ---------- */
-// G.trials = [{ i, d, val, notes }] from the outermost: the grid as it was when the trial started (val, notes) and its
-// guess (cell i, number d; -1/0 until the first number is written). Every change is one Undo step like any other.
+// G.trials = [{ i, val, notes }] from the outermost: the grid as it was when the trial started (val, notes) and the
+// cell of its guess (-1 until the first number is written). Every change is one Undo step like any other.
 // A cell is drawn in the colour of the innermost trial whose starting grid it differs from.
-const copyTrials = T => T.map(x => ({ i: x.i, d: x.d, val: x.val.slice(), notes: x.notes.slice() }));
+const copyTrials = T => T.map(x => ({ i: x.i, val: x.val.slice(), notes: x.notes.slice() }));
+// The number tried in trial k (0 = none): read from the grid, so it follows a guess that is rewritten, erased or
+// undone; an outer trial's grid is the one its inner trial started from. After an erased guess the next number is the guess.
+function guessOf(k) {
+  const x = G.trials[k], v = x.i >= 0 ? (G.trials[k + 1] || G).val[x.i] : 0;
+  return v && v !== x.val[x.i] ? v : 0;
+}
+// A copy of the n outermost trials with cell i as the guess of the last of them
+function trialsWithGuess(n, i) {
+  const T = copyTrials(G.trials.slice(0, n));
+  T[n - 1].i = i;
+  return T;
+}
 function trialLevel(i) {
   for (let k = G.trials.length; k > 0; k--) { const x = G.trials[k - 1]; if (G.val[i] !== x.val[i] || G.notes[i] !== x.notes[i]) return k; }
   return 0;
@@ -691,38 +701,47 @@ function trialLevel(i) {
 function startTrial() {
   const k = G.trials.length;
   if (k >= TRIAL_MAX) { toast(t('sudoku.toast.trialMax')); return; }
-  change([], -1, [...copyTrials(G.trials), { i: -1, d: 0, val: G.val.slice(), notes: G.notes.slice() }]);
+  change([], -1, [...copyTrials(G.trials), { i: -1, val: G.val.slice(), notes: G.notes.slice() }]);
   toast(k ? t('sudoku.toast.trialNested', { lv: k + 1 }) : t('sudoku.toast.trialStart'));
+  quietTaps(); // a double tap starts one trial, not two
 }
 // Back to the grid of the innermost trial's start; exclude: also cross its guess out of that cell's notes
 function discardTrial(exclude) {
+  const d = G.trials.length ? guessOf(G.trials.length - 1) : 0;
   const T = copyTrials(G.trials), x = T.pop(); if (!x) return;
   const list = [];
   G.val.forEach((v, i) => { if (!isGiven(i) && (v !== x.val[i] || G.notes[i] !== x.notes[i])) list.push({ i, v: x.val[i], n: x.notes[i] }); });
   let left = 0;
-  if (exclude && x.i >= 0 && x.d && !x.val[x.i]) {
-    const n = x.notes[x.i] & ~BIT(x.d), e = list.find(c => c.i === x.i);
+  if (exclude && d && !x.val[x.i]) {
+    const n = x.notes[x.i] & ~BIT(d), e = list.find(c => c.i === x.i);
     if (e) e.n = n; else if (n !== G.notes[x.i]) list.push({ i: x.i, v: 0, n });
     left = n;
   }
   G.sel = x.i >= 0 ? x.i : G.sel;
   change(list, -1, T);
   if (!exclude) toast(t('sudoku.toast.trialDiscarded'));
-  else if (POP[left] === 1) toast(t('sudoku.toast.trialExcludedOne', { d: x.d, e: Math.log2(left) + 1 }));
-  else toast(t('sudoku.toast.trialExcluded', { d: x.d }));
+  else if (POP[left] === 1) toast(t('sudoku.toast.trialExcludedOne', { d, e: Math.log2(left) + 1 }));
+  else toast(t('sudoku.toast.trialExcluded', { d }));
 }
-// Ask how to throw the trial away only when it has a guess that can be crossed out
+// Ask how to throw the trial away only when its guess can be crossed out: it is in the cell's notes
 function askDiscard() {
-  const x = G.trials[G.trials.length - 1]; if (!x) return;
-  if (x.i < 0 || !x.d || x.val[x.i]) { discardTrial(false); return; }
-  showModal(`<h2>${th('sudoku.trial.ask.title')}</h2><p>${th('sudoku.trial.ask.text', { d: x.d })}</p>`,
-    [{ text: th('sudoku.trial.ask.exclude', { d: x.d }), fn: () => discardTrial(true) },
+  const k = G.trials.length; if (!k) return;
+  const x = G.trials[k - 1], d = guessOf(k - 1);
+  if (!d || x.val[x.i] || !(x.notes[x.i] & BIT(d))) { discardTrial(false); return; }
+  showModal(`<h2>${th('sudoku.trial.ask.title')}</h2><p>${th('sudoku.trial.ask.text', { d })}</p>`,
+    [{ text: th('sudoku.trial.ask.exclude', { d }), fn: () => discardTrial(true) },
      { text: th('sudoku.trial.ask.discard'), fn: () => discardTrial(false) },
      { text: th('sudoku.trial.ask.cancel'), cls: 'alt' }]);
 }
 function keepTrial() {
   const k = G.trials.length; if (!k) return;
-  change([], -1, copyTrials(G.trials).slice(0, -1));
+  let T = [];
+  if (k > 1) {
+    // the outer trial keeps its own guess when the kept one did not touch it, otherwise it takes over the kept one's
+    const own = guessOf(k - 2), i = G.trials[k - 2].i;
+    T = trialsWithGuess(k - 1, own && G.val[i] === own ? i : guessOf(k - 1) ? G.trials[k - 1].i : -1);
+  }
+  change([], -1, T);
   toast(k > 1 ? t('sudoku.toast.trialKeptNested', { lv: k, up: k - 1 }) : t('sudoku.toast.trialKept'));
 }
 function eraseCell(i) {
@@ -774,7 +793,9 @@ function doHint() {
   const list = [{ i, v: d, n: 0 }];
   if (S.autoClean) for (const p of P.peers[i]) if (!G.val[p] && (G.notes[p] & BIT(d))) list.push({ i: p, v: 0, n: G.notes[p] & ~BIT(d) });
   toast(t({ only: 'sudoku.toast.hintOnly', row: 'sudoku.toast.hintRow', col: 'sudoku.toast.hintCol', box: 'sudoku.toast.hintBox' }[why] || 'sudoku.toast.hintPlain', { d }));
-  change(list, i);
+  // a number from Poradit is no guess, not even in the cell where an erased one was
+  const k = G.trials.length;
+  change(list, i, k && G.trials[k - 1].i === i ? trialsWithGuess(k, -1) : null);
 }
 function doCheck() {
   const wrong = wrongCells();
@@ -848,7 +869,7 @@ function render() {
   const focus = !S.hlSame ? 0 : !cellMode ? (G.held > 0 ? G.held : 0) : (sel >= 0 ? G.val[sel] : 0);
   const peers = S.hlPeers && sel >= 0 ? new Set(P.peers[sel]) : null;
   const errs = errorSet();
-  const guess = new Map(G.trials.map((x, k) => [x.i, k + 1])); // guess cell → its trial level (an inner one wins)
+  const guess = new Map(G.trials.map((x, k) => [guessOf(k) ? x.i : -1, k + 1])); // guess cell → its trial level (an inner one wins)
   let h = '';
   for (let by = 0; by < P.by; by++) for (let bx = 0; bx < P.bx; bx++) {
     h += '<div class="box">';
@@ -894,9 +915,9 @@ function render() {
   // the hint line, or during a trial its bar with Zahodit and Nechat
   const bar = $('#hint');
   if (playing && nt) {
-    const x = G.trials[nt - 1];
+    const d = guessOf(nt - 1);
     bar.className = 'hint trial L' + nt;
-    bar.innerHTML = `<b>${x.i >= 0 && x.d ? th('sudoku.trial.try', { lv: nt, d: x.d }) : th('sudoku.trial.empty', { lv: nt })}</b>`
+    bar.innerHTML = `<b>${d ? th('sudoku.trial.try', { lv: nt, d }) : th('sudoku.trial.empty', { lv: nt })}</b>`
       + `<button data-tr="discard">${th('sudoku.trial.discard')}</button><button class="keep" data-tr="keep">${th('sudoku.trial.keep')}</button>`;
   } else { bar.className = 'hint'; bar.textContent = hintText(); }
   layout();
@@ -957,6 +978,11 @@ function layout() {
   root.style.setProperty('--cell', cell + 'px');
   root.style.setProperty('--kh', kh.toFixed(1) + 'px');
   root.style.setProperty('--ah', ah.toFixed(1) + 'px');
+  // a label too long for its button ("Možnosti" in a narrow column) gets smaller letters instead of being cut
+  for (const el of document.querySelectorAll('.act .lb')) {
+    el.style.fontSize = '';
+    if (el.scrollWidth > el.clientWidth) el.style.fontSize = Math.floor(parseFloat(getComputedStyle(el).fontSize) * (el.clientWidth - 6) / (el.scrollWidth - 4) * 10) / 10 + 'px'; // 4 = its side padding, 2 = rounding
+  }
 }
 
 /* ---------- Controls ---------- */
@@ -1037,6 +1063,7 @@ $('#hint').addEventListener('click', e => {
   const b = e.target.closest('[data-tr]'); if (!b || busy || G.status !== 'playing' || !G.trials.length) return;
   hinted = -1;
   if (b.dataset.tr === 'keep') keepTrial(); else askDiscard();
+  quietTaps(); // the same button now ends the outer trial
 });
 
 function showModal(html, buttons) {

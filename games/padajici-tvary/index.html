@@ -102,6 +102,10 @@ a.round{text-decoration:none}
 .score i{font-style:normal}
 .sc-next{flex:none;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:var(--soft)}
 .nbox{width:62px;height:36px;display:grid;place-items:center;border-radius:10px;background:var(--frame)}
+@media (max-width:380px){ /* a five-digit score and record beside "Další" */
+  .sc-top{gap:8px}
+  .rec{font-size:16px}
+}
 
 /* Board */
 .play{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px var(--gut) 8px} /* at least 12 px between the board and the score row / the buttons (8 + the 4 px on top of .controls), on every screen */
@@ -161,6 +165,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:10px}
 .stepper{display:flex;align-items:center;gap:12px}
 .sbtn{flex:none;width:60px;height:60px;border-radius:50%;background:var(--pbtn);color:var(--pbtn-ink);font-size:36px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:0 3px 0 var(--pbtn-sh)}
@@ -177,7 +182,7 @@ a.round{text-decoration:none}
 .tile{border-radius:16px;border:3px solid var(--pline);padding:8px;background:var(--popt);font-size:18px;font-weight:700;display:flex;flex-direction:column;gap:8px;color:var(--pink)}
 .tile[aria-pressed="true"]{border-color:var(--pbtn);background:var(--popt-on)}
 .swatch{height:76px;border-radius:10px;display:grid;place-items:center;background:var(--bg);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
-.mini{--s:14px;display:grid;grid-template-columns:repeat(5,var(--s));grid-auto-rows:var(--s);gap:2px;padding:3px;border-radius:6px;background:var(--frame)}
+.mini{--s:12px;display:grid;grid-template-columns:repeat(5,var(--s));grid-auto-rows:var(--s);gap:2px;padding:3px;border-radius:6px;background:var(--frame)}
 .trow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .trow .flabel{margin:0}
 .sw{flex:none;min-width:124px;height:54px;border-radius:27px;font-size:19px;font-weight:800;background:var(--psw);color:var(--pink)}
@@ -512,8 +517,9 @@ function whenFree(g0, ms, fn) {
 }
 function toast(msg) {
   const el = $('#toast'); el.textContent = msg; el.classList.remove('hide');
-  // just below the score row, never over it (the CSS top is the fallback)
-  const row = document.querySelector('.score').getBoundingClientRect(); if (row.height) el.style.top = Math.round(row.bottom + 8) + 'px';
+  // over the bottom buttons, never over the top of the board, where the next piece appears; and never below the visible bottom
+  const vh = window.visualViewport ? visualViewport.height : innerHeight;
+  el.style.top = Math.round(Math.max(0, Math.min($('.row2').getBoundingClientRect().top, vh - el.getBoundingClientRect().height - 8))) + 'px';
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hide'), 2600);
 }
 const fmt = n => I18N.num(n);
@@ -600,6 +606,7 @@ function hardDrop() {
   const d = dropDist(); G.piece.y += d; lock(d);
 }
 function lock(bonus) {
+  hideToast(); // "Tvar je dole" is over
   const sz = dims(), p = G.piece, color = COLOR[p.t], lvl0 = level();
   G.history.push({ b: G.board.slice(), s: G.score, l: G.lines, t: p.t, n: G.next, bag: G.bag.slice(), seed: G.seed });
   if (G.history.length > HISTORY) G.history.shift();
@@ -884,6 +891,7 @@ function renderHelp() {
     <div class="screen-head"><button class="back" data-act="close">${th('common.back')}</button><h2>${th('game.padajici-tvary.name')}<small>${th('common.help')}</small></h2></div>
     <section class="card help">
       <ol>
+        <li>${th('padajici-tvary.help.goal')}</li>
         <li>${hf('padajici-tvary.help.1')}</li>
         <li>${hf('padajici-tvary.help.2', { ghost: !!S.ghost })}</li>
         <li>${th('padajici-tvary.help.3')}

@@ -100,8 +100,7 @@ a.round{text-decoration:none}
 @keyframes bump{40%{transform:scale(1.15)}}
 
 /* Board */
-.play{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px var(--gut) 8px} /* at least 12 px between the board and the score row / the buttons (8 + the 4 px on top of .controls), on every screen */
-.swipe .play{touch-action:none}
+.play{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px var(--gut) 8px;touch-action:none} /* at least 12 px between the board and the score row / the buttons (8 + the 4 px on top of .controls), on every screen */
 .board{position:relative;display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:var(--gap);padding:var(--bpad);background:var(--frame);border-radius:calc(var(--gap) * 1.6);box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .cell{border-radius:calc(var(--cs) * .12);background:var(--cell);box-shadow:inset 0 2px 4px rgba(0,0,0,.12)}
 .layer{position:absolute;left:var(--bpad);top:var(--bpad);width:0;height:0}
@@ -151,6 +150,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:10px}
 .stepper{display:flex;align-items:center;gap:12px}
 .sbtn{flex:none;width:60px;height:60px;border-radius:50%;background:var(--pbtn);color:var(--pbtn-ink);font-size:36px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:0 3px 0 var(--pbtn-sh)}
@@ -501,7 +501,6 @@ let CS = 80, GAP = 8, builtN = 0, layer = null;
 const posOf = k => { const N = G.n; return `translate(${(k % N) * (CS + GAP)}px,${(k / N | 0) * (CS + GAP)}px)`; };
 function applyLook() {
   root.dataset.theme = S.theme;
-  root.classList.toggle('swipe', S.swipe);
   document.querySelector('meta[name="theme-color"]').content = THEMES.find(m => m.id === S.theme).meta;
 }
 function buildBoard() {
@@ -778,12 +777,12 @@ function renderHelp() {
     <div class="screen-head"><button class="back" data-act="close">${th('common.back')}</button><h2>${th('game.spojovani-cisel.name')}<small>${th('common.help')}</small></h2></div>
     <section class="card help">
       <ol>
+        <li>${th('spojovani-cisel.help.4', { goal: String(goal()) })}</li>
         <li>${th('spojovani-cisel.help.1', { swipe: S.swipe })}</li>
         <li>${th('spojovani-cisel.help.2')}
           <div class="demo">${tl(2)}${tl(2)}<span>→</span>${tl(4)}</div>
           <div class="demo">${tl(8)}${tl(8)}<span>→</span>${tl(16)}</div></li>
         <li>${th('spojovani-cisel.help.3')}</li>
-        <li>${th('spojovani-cisel.help.4', { goal: String(goal()) })}</li>
         <li>${th('spojovani-cisel.help.5')}</li>
         <li>${th('spojovani-cisel.help.6')}</li>
         <li>${th('spojovani-cisel.help.7')}</li>

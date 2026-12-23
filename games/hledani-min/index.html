@@ -157,6 +157,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -517,6 +518,7 @@ function validGame(g) {
     g.helped = g.helped === true; g.record = g.record === true;
     // a save from before the flag existed was counted as played at its first tap: never count it twice
     g.counted = g.counted === true || (typeof g.counted !== 'boolean' && g.mine !== null);
+    if (!g.st.includes(1)) g.mine = null; // no cell open yet: the first one opened places them, so it is safe
     // the end from the board: an opened mine is a loss, every safe cell open is a win
     const booms = g.mine ? g.st.map((v, i) => v === 1 && g.mine[i] ? i : -1).filter(i => i >= 0) : [];
     const opened = g.st.filter(v => v === 1).length;
@@ -579,6 +581,7 @@ function placeMines(first) {
   if (!r.ok) toast(t('hledani-min.toast.noGuessFailed'));
 }
 function openCell(c) {
+  if (G.st[c] !== 0) return; // a flagged cell must not place the mines: the first cell really opened is the safe one
   if (!G.mine) placeMines(c);
   const opened = E.reveal(G.w, G.h, G.mine, num(), G.st, c);
   if (!opened.length) return;
@@ -676,13 +679,16 @@ function giveHint() {
   hideToast();
   if (G.status !== 'playing') { ended(); return; }
   const n = G.w * G.h, mid = (G.h >> 1) * G.w + (G.w >> 1);
-  if (!G.mine) { hint = { c: mid, kind: 'open' }; render(); showCell(mid); toast(t('hledani-min.firstSafe')); return; } // no help yet: nothing is known
   const open = G.st.map(v => v === 1 ? 1 : 0), know = new Uint8Array(n);
   E.deduce(G.w, G.h, num(), open, know, G.m);
   const lastH = G.history[G.history.length - 1], last = lastH ? (Array.isArray(lastH.c) ? lastH.c[0] : lastH.c) : mid;
   const dist = c => Math.max(Math.abs(c % G.w - last % G.w), Math.abs(((c / G.w) | 0) - ((last / G.w) | 0)));
   const nearest = test => { let best = -1; for (let i = 0; i < n; i++) if (test(i) && (best < 0 || dist(i) < dist(best))) best = i; return best; };
   let c, kind;
+  if (!G.mine) { // no help yet: nothing is known, any cell without a flag will do
+    if ((c = nearest(i => G.st[i] === 0)) >= 0) { hint = { c, kind: 'open' }; render(); showCell(c); }
+    toast(t('hledani-min.firstSafe')); return;
+  }
   if ((c = nearest(i => G.st[i] === 2 && know[i] === 1)) >= 0) kind = 'unflag';
   else if ((c = nearest(i => G.st[i] === 0 && know[i] === 1)) >= 0) kind = 'open';
   else if ((c = nearest(i => G.st[i] === 0 && know[i] === 2)) >= 0) kind = 'flag';
@@ -978,8 +984,7 @@ $('#settingsIn').addEventListener('click', e => {
     showModal(`<h2>${th('hledani-min.stats.clear.title')}</h2><p>${th('hledani-min.stats.clear.text')}</p>`, [
       { text: th('hledani-min.stats.clear.yes'), fn: () => {
         stats = {}; G.record = false;
-        // the game on the board was counted as played already: it stays counted, so its win can still be added
-        if (G.counted && !G.wonCounted && !G.helped) stat().played = 1;
+        if (G.status === 'playing') G.counted = false; // an older version counted a game at its first tap: now it counts at its end
         save(); renderSettings(); toast(t('hledani-min.stats.cleared')); } },
       { text: th('hledani-min.stats.clear.no'), cls: 'alt' }]);
     return;

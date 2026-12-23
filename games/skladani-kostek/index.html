@@ -154,6 +154,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:10px}
 .stepper{display:flex;align-items:center;gap:12px}
 .sbtn{flex:none;width:60px;height:60px;border-radius:50%;background:var(--pbtn);color:var(--pbtn-ink);font-size:36px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:0 3px 0 var(--pbtn-sh)}
@@ -912,6 +913,7 @@ function renderHelp() {
     <div class="screen-head"><button class="back" data-act="close">${th('common.back')}</button><h2>${th('game.skladani-kostek.name')}<small>${th('common.help')}</small></h2></div>
     <section class="card help">
       <ol>
+        <li>${th('skladani-kostek.help.goal')}</li>
         <li>${th('skladani-kostek.help.1')}</li>
         <li>${th('skladani-kostek.help.2', { boxes: !!G.rules.boxes })}
           <div class="demo"><span class="mini">${demo}</span><span>${th('skladani-kostek.help.2.demo')}</span></div></li>

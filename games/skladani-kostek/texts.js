@@ -63,6 +63,8 @@ I18N.add({
   'skladani-kostek.set.hlLines':    { cs: 'Ukázat řady, které zmizí', en: 'Show lines that will clear' },
   'skladani-kostek.set.dimNoFit':   { cs: 'Ztlumit kostky, které se nevejdou', en: 'Dim pieces that don\'t fit' },
 
+  'skladani-kostek.help.goal':      { cs: 'Skládej kostky na desku tak, aby vznikaly plné řádky a sloupce. Ty zmizí a přinesou body.',
+                                      en: 'Place the pieces on the grid to fill whole rows and columns. Full ones clear and score points.' },
   'skladani-kostek.help.1':         { cs: 'Dole jsou vždy <b>tři kostky</b>. Polož je na desku v libovolném pořadí. Kostku <b>přetáhni prstem</b> na desku: při tažení je nad prstem a na desce je vidět, kam dopadne. Nebo <b>ťukni na kostku</b> dole a potom na místo na desce. Objeví se náhled – ťukni na něj znovu nebo na <b>Položit</b>.',
                                       en: 'There are always <b>three pieces</b> at the bottom. Place them on the grid in any order. <b>Drag a piece</b> onto the grid: as you drag, it floats above your finger and the grid shows where it will land. Or <b>tap a piece</b>, then a spot on the grid. A preview appears – tap it again or tap <b>Place</b>.' },
   'skladani-kostek.help.2':         { cs: 'Plný <b>řádek</b> nebo <b>sloupec</b>{boxes, select, true { (nebo čtverec 3 × 3)} other {}} zmizí a uvolní místo.',

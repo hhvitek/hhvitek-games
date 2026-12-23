@@ -31,7 +31,7 @@ I18N.add({
   'barevne-kostky.praise.cleared': { cs: 'Vyčištěno! +{n}', en: 'Cleared! +{n}', note: 'n = the bonus for the empty board' },
   'barevne-kostky.praise.gain':    { cs: '+{n}', en: '+{n}' },
 
-  'barevne-kostky.hint.over':      { cs: 'Už nejde nic odebrat', en: 'Nothing left to remove' },
+  'barevne-kostky.hint.over':      { cs: 'Už nejde nic odebrat', en: 'No moves left' },
   'barevne-kostky.hint.cleared':   { cs: 'Pole je celé vyčištěné!', en: 'The whole board is clear!' },
   'barevne-kostky.hint.selected':  { cs: '{n, plural, one {# kostka} few {# kostky} many {# kostek} other {# kostek}} = +{p, plural, one {# bod} few {# body} many {# bodů} other {# bodů}} · ťukni znovu',
                                      en: '{n, plural, one {# block} other {# blocks}} = +{p, plural, one {# point} other {# points}} · tap again',
@@ -44,7 +44,7 @@ I18N.add({
   'barevne-kostky.toast.notClearable': { cs: 'Tentokrát se nepodařilo připravit pole, které jde celé vyčistit. Kostky jsou rozházené náhodně.',
                                          en: 'Couldn\'t make a fully clearable board this time, so the blocks are random.' },
   'barevne-kostky.toast.nothingToUndo': { cs: 'Zatím není co vracet', en: 'Nothing to undo yet' },
-  'barevne-kostky.toast.overLeft': { cs: 'Už nejde nic odebrat – ťukni na Zpět nebo Nová hra', en: 'Nothing left to remove – tap Undo or New game' },
+  'barevne-kostky.toast.overLeft': { cs: 'Už nejde nic odebrat – ťukni na Zpět nebo Nová hra', en: 'No moves left – tap Undo or New game' },
   'barevne-kostky.toast.overCleared': { cs: 'Pole je vyčištěné – ťukni na Nová hra', en: 'The board is clear – tap New game' },
   'barevne-kostky.toast.lone':     { cs: 'Tahle kostka nemá vedle sebe žádnou stejnou', en: 'No block of the same colour touches this one' },
   'barevne-kostky.toast.min3':     { cs: 'Skupina musí mít aspoň 3 kostky', en: 'A group needs at least 3 blocks' },
@@ -55,7 +55,7 @@ I18N.add({
   'barevne-kostky.toast.noMore':   { cs: 'Víc barev už nejde', en: 'You can\'t have more colours' },
   'barevne-kostky.toast.newSettings': { cs: 'Začala nová hra s novým nastavením', en: 'A new game has started with the new settings' },
 
-  'barevne-kostky.over.title':     { cs: 'Už nejde nic odebrat', en: 'Nothing left to remove' },
+  'barevne-kostky.over.title':     { cs: 'Už nejde nic odebrat', en: 'No moves left' },
   'barevne-kostky.over.titleCleared': { cs: 'Vyčištěno! 🎉', en: 'Cleared! 🎉' },
   'barevne-kostky.over.left':      { cs: '{n, plural, one {Zbyla # kostka.} few {Zbyly # kostky.} many {Zbylo # kostek.} other {Zbylo # kostek.}}',
                                      en: '{n, plural, one {# block is left.} other {# blocks are left.}}' },

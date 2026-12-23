@@ -104,7 +104,7 @@ I18N.add({
   'lode.stats.note':          { cs: '{fleet}. Počítají se jen dohrané hry bez Poradit.',
                                 en: '{fleet}. Only finished games played without a hint count.',
                                 note: 'fleet = the name of the chosen fleet' },
-  'lode.stats':               { cs: '<b>{level}</b><br>Odehráno {played, plural, one {# hra} few {# hry} many {# her} other {# her}}, výher {won}{hasBest, select, true {, nejméně výstřelů {best}} other {}}',
+  'lode.stats':               { cs: '<b>{level}</b><br>Odehráno: {played, plural, one {# hra} few {# hry} many {# her} other {# her}}, výher: {won}{hasBest, select, true {, nejméně výstřelů: {best}} other {}}',
                                 en: '<b>{level}</b><br>{played, plural, one {# game} other {# games}} played, {won} won{hasBest, select, true {, fewest shots {best}} other {}}' },
   // help
   'lode.help.rules':          { cs: 'Pravidla', en: 'Rules' },
@@ -116,7 +116,7 @@ I18N.add({
                                 en: 'You take turns to shoot, one shot each. <b>If you hit a ship, you shoot again</b> (you can turn this off in Settings). You take turns to start from game to game.' },
   'lode.help.rule.4':         { cs: '<b>Voda</b>: vedle. <b>Zásah</b>: trefa do lodi. <b>Potopena</b>: loď má zasažená všechna pole. Kolem potopené lodi se voda označí sama, protože tam už žádná loď být nemůže.',
                                 en: '<b>Miss</b>: nothing there. <b>Hit</b>: you\'ve struck a ship. <b>Sunk</b>: every square of the ship has been hit. The water around a sunk ship is marked automatically, because no other ship can be there.' },
-  'lode.help.rule.5':         { cs: '<b>Vyhrává, kdo první potopí celé loďstvo soupeře.</b>', en: '<b>The first to sink the other player\'s whole fleet wins.</b>' },
+  'lode.help.rule.5':         { cs: '<b>Cíl:</b> potopit všechny lodě soupeře dřív, než on potopí tvoje.', en: '<b>Goal:</b> sink all of your opponent\'s ships before they sink yours.' },
   'lode.help.controls':       { cs: 'Ovládání', en: 'Controls' },
   'lode.help.control.1':      { cs: '<b>Před bitvou</b> jsou tvoje lodě ve velkém moři rozmístěné náhodně. Loď přesuneš tažením prstem, ťuknutím ji otočíš. Zelená loď se tam vejde, červená ne. <b>Zamíchat</b> rozmístí všechny lodě znovu, <b>Zpět</b> vrátí poslední změnu. <b>Hrát</b> začne bitvu.',
                                 en: '<b>Before the battle</b>, your ships are placed at random on the large grid. Drag a ship to move it and tap it to rotate. A green ship fits, a red one doesn\'t. <b>Shuffle</b> rearranges all the ships, <b>Undo</b> takes back the last change and <b>Play</b> starts the battle.' },

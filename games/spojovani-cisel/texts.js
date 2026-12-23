@@ -10,7 +10,7 @@ I18N.add({
   'spojovani-cisel.theme.contrast':  { cs: 'Vysoký kontrast', en: 'High contrast' },
   'spojovani-cisel.goal.512.desc':   { cs: 'Kratší hra, cíl je brzy na dosah.', en: 'A shorter game – you\'ll reach the goal soon.' },
   'spojovani-cisel.goal.1024.desc':  { cs: 'Středně dlouhá hra.', en: 'A medium-length game.' },
-  'spojovani-cisel.goal.2048.desc':  { cs: 'Klasický cíl, chce trpělivost.', en: 'The classic goal – it takes patience.' },
+  'spojovani-cisel.goal.2048.desc':  { cs: 'Nejdelší hra, chce trpělivost.', en: 'The longest game – it takes patience.' },
   'spojovani-cisel.tiles.cats':      { cs: 'Kočky', en: 'Cats', note: 'a picture set (photos of cats)' },
   'spojovani-cisel.tiles.nachod':    { cs: 'Náchodsko', en: 'Náchod region', note: 'a picture set (photos of the Náchod region)' },
   'spojovani-cisel.tiles.coats':     { cs: 'Znaky obcí', en: 'Municipal coats of arms', note: 'a picture set (coats of arms of towns and villages)' },

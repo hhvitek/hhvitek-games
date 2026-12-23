@@ -98,6 +98,7 @@ main{flex:1;min-height:0;display:grid;place-items:center;padding:12px var(--gut)
 [data-theme="paper"] #boardWrap{box-shadow:0 0 0 2px #d8c6ad,0 3px 10px rgba(60,30,10,.18)}
 [data-theme="paper"] .stat{box-shadow:inset 0 0 0 2px #e6d8c6}
 #tiles{position:relative;width:calc(var(--cell) * var(--n));height:calc(var(--cell) * var(--n));touch-action:none;border-radius:12px;
+  clip-path:inset(-18px -100vmax -100vmax); /* new stones wait above the board: never drawn over the score row (18 px = 12 px gap + 6 px frame) */
   background:repeating-conic-gradient(var(--ca) 0 25%, var(--cb) 0 50%) 0 0 / calc(var(--cell) * 2) calc(var(--cell) * 2)}
 #fx{position:absolute;inset:0;pointer-events:none}
 .tile{position:absolute;left:0;top:0;width:var(--cell);height:var(--cell);
@@ -155,6 +156,7 @@ main{flex:1;min-height:0;display:grid;place-items:center;padding:12px var(--gut)
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:10px}
 .stepper{display:flex;align-items:center;gap:12px}
 .sbtn{flex:none;width:60px;height:60px;border-radius:50%;background:var(--pbtn);color:var(--pbtn-ink);font-size:36px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:0 3px 0 var(--pbtn-sh)}
@@ -507,7 +509,7 @@ function load() {
 function save() {
   try {
     const g = G && { n: G.n, kinds: G.kinds, moves: G.moves, specials: G.specials, cells: G.cells.map(enc), score: G.score,
-      left: G.left, made: G.made, status: G.status, pics: G.pics, undo: G.undo, seed: G.seed, recPrev: G.recPrev, hinted: G.hinted };
+      left: G.left, made: G.made, status: G.status, pics: G.pics, undo: G.undo, seed: G.seed, counted: G.counted, hinted: G.hinted };
     localStorage.setItem(KEY, JSON.stringify({ settings: S, game: g, records: R }));
     // Launcher contract: unfinished game = "in progress" badge on the tile
     if (G && G.status === 'playing' && G.made > 0) localStorage.setItem(BADGE, '1');
@@ -545,7 +547,8 @@ function restoreGame(g) {
       && u.c.every(v => dec(v, kinds)) && num(u.score) && num(u.left) && num(u.made)).slice(-UNDO_MAX);
     const out = { n, kinds, moves: g.moves, specials: !!g.specials, cells, score: g.score, left, made: g.made,
       status, pics: validPics(g.pics) ? g.pics : null, undo, seed: Number.isInteger(g.seed) ? g.seed : rnd(2 ** 31),
-      recPrev: num(g.recPrev) ? g.recPrev : undefined, hinted: g.hinted === true };
+      // older saves have no counted: their game that is over was counted at its end (unless Poradit was used)
+      counted: typeof g.counted === 'boolean' ? g.counted : status === 'over' && g.hinted !== true, hinted: g.hinted === true };
     if (findRuns(cells, n).length || !findMoves(cells, n).length) out.cells = reshuffle(cells, n, kinds);
     return out;
   } catch (e) { return null; }
@@ -565,7 +568,7 @@ const picsNow = () => S.symbols !== 'shapes' && G && G.pics && G.pics.set === S.
 function newGame() {
   token++; busy = false; sel = null; hintPair = null;
   G = { n: S.n, kinds: S.kinds, moves: S.moves, specials: S.specials, cells: generate(S.n, S.kinds),
-    score: 0, left: S.moves, made: 0, status: 'playing', pics: null, undo: [], seed: rnd(2 ** 31), hinted: false };
+    score: 0, left: S.moves, made: 0, status: 'playing', pics: null, undo: [], seed: rnd(2 ** 31), counted: false, hinted: false };
   ensurePics(); clearFx();
   save(); layout(); rebuild(); render();
 }
@@ -713,9 +716,11 @@ async function trySwap(a, b) {
     if (last) {
       G.status = 'over';
       const prev = best();
-      // rule: a game in which Poradit was used never sets a record (G.hinted, kept by Undo)
-      end = { prev, record: !G.hinted && G.score > prev && G.score > 0, hinted: G.hinted };
-      if (end.record) { G.recPrev = prev; R[recKey(G)] = G.score; }
+      // rule: a game in which Poradit was used never sets a record (G.hinted, kept by Undo). The record is taken once,
+      // at the first end without it (G.counted): Undo does not take it back and a later end is not counted again
+      end = { prev, record: !G.counted && !G.hinted && G.score > prev && G.score > 0, hinted: G.hinted, again: G.counted };
+      if (!G.hinted) G.counted = true;
+      if (end.record) R[recKey(G)] = G.score;
     }
     busy = false; save(); render();
     if (end) { const tk = token; whenFree(G, 700, () => { if (tk === token && G.status === 'over') showEnd(end); }); }
@@ -818,8 +823,6 @@ function undo() {
   if (busy) { toast(t('spoj-tri.toast.busy')); return; }
   if (!G.undo.length) { toast(t(G.made ? 'spoj-tri.toast.tooOld' : 'common.nothingToUndo')); return; }
   const u = G.undo.pop();
-  if (G.status === 'over' && G.recPrev !== undefined) { if (G.recPrev > 0) R[recKey(G)] = G.recPrev; else delete R[recKey(G)]; }
-  delete G.recPrev;
   if (Number.isInteger(u.seed)) G.seed = u.seed;
   G.cells = u.c.map(v => dec(v, G.kinds));
   G.score = u.score; G.left = u.left; G.made = u.made; G.status = 'playing';
@@ -838,7 +841,7 @@ function showHint() {
   const first = !G.hinted;
   G.hinted = true; // rule: a game with a hint never counts for the record; Undo does not clear it
   buzz(); save(); render();
-  if (first && G.moves) toast(t('spoj-tri.toast.hinted'));
+  if (first && G.moves && !G.counted) toast(t('spoj-tri.toast.hinted'));
 }
 function tap(i) {
   if (busy) { toast(t('spoj-tri.toast.busy')); return; }
@@ -949,7 +952,8 @@ function showModal(html, buttons) {
 }
 function showEnd(end) {
   buzz([40, 60, 40, 60, 80]);
-  const rec = end.hinted ? `<p>${th('spoj-tri.end.hinted', { hasPrev: !!end.prev, prev: fmt(end.prev || 0) })}</p>`
+  const rec = end.again ? `<p>${th('spoj-tri.end.record', { prev: fmt(end.prev) })}</p><p>${th('spoj-tri.end.notCounted')}</p>`
+    : end.hinted ? `<p>${th('spoj-tri.end.hinted', { hasPrev: !!end.prev, prev: fmt(end.prev || 0) })}</p>`
     : end.record ? (end.prev ? `<p>${th('spoj-tri.end.newRecord', { prev: fmt(end.prev) })}</p>` : `<p>${th('spoj-tri.end.firstRecord')}</p>`)
     : `<p>${th('spoj-tri.end.record', { prev: fmt(end.prev) })}</p>`;
   showModal(`<h2>${th('spoj-tri.end.title')}</h2><p>${th('spoj-tri.end.text')}</p><div class="score">${fmt(G.score)}</div>${rec}`,

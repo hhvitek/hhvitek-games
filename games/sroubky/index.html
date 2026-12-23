@@ -77,6 +77,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .top-right{flex:none;display:flex;gap:8px}
 .topbar:has(#btnHome:not([hidden])){gap:8px}
 .topbar:has(#btnHome:not([hidden])) h1{font-size:20px}
+/* at most two lines: a third one would flow into a second column, which makes the name too wide, and the title fit in
+   i18n/i18n.js then lowers the font until the name is whole again ("Nuts and Bolts" at 393 px) */
+.topbar h1{column-count:1;column-fill:auto;max-height:2.2em}
 /* narrow phones (360 px): less room between the bar buttons, so the name fits whole; the outer margin stays */
 @media (max-width:380px){
   .topbar,.topbar:has(#btnHome:not([hidden])){gap:4px}
@@ -156,6 +159,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -847,7 +851,7 @@ $('#btnRestart').addEventListener('click', () => {
 // Poradit: the solver's next move from here; the nuts lift and the target is marked (a tap on it plays the move)
 $('#btnHint').addEventListener('click', () => {
   if (busy) { busyToast(); return; }
-  if (G.status !== 'playing') { newGame(); return; }
+  if (G.status !== 'playing') { newGame(); quietTaps(); return; } // the same button is Poradit now
   let v = analyse();
   if (v.kind === 'unknown') v = analyse(400000);
   if (v.kind === 'lost' || v.kind === 'nomove') { toast(t('sroubky.toast.hintLost'), 3500); return; }

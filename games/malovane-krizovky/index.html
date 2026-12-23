@@ -180,6 +180,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .trow{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1370,7 +1371,7 @@ $('#btnHint').addEventListener('click', () => {
   // the first hint of a puzzle that could still get its ★ says once that it no longer can (rule: no star with Poradit)
   let first = false;
   if (!hint || (hint.wrong && wrong !== hint.i) || (!hint.wrong && G.cells[hint.i])) {
-    first = G.hints === 0 && !G.warned && !G.counted;
+    first = G.hints === 0 && !G.warned && !G.counted && !(D.done[G.id] && D.done[G.id].clean); // a ★ it already has stays
     G.hints++;
     if (wrong >= 0) hint = { i: wrong, wrong: true };
     else {

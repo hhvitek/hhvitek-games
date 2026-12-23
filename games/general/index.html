@@ -146,7 +146,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 /* ---------- Bottom buttons ---------- */
 .tray{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px var(--gut) 12px;background:var(--bar);border-top:1px solid var(--line)}
-#hint{text-align:center;font-size:17px;line-height:1.3;color:var(--soft);min-height:22px}
+#hint{text-align:center;font-size:17px;line-height:1.3;color:var(--soft);min-height:22.1px}
 .row{display:flex;gap:10px}
 .undo{flex:.8 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;height:58px;border-radius:16px;font-size:20px;font-weight:800;color:var(--ink);background:var(--undo-bg);box-shadow:inset 0 0 0 2px var(--chip-line)}
 .undo svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -190,6 +190,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -850,10 +851,17 @@ function render() {
   $('#btnUndo').classList.toggle('dim', !((mine && g.phase === 'pick' && !busy && g.selUndo.length) || canUndoWrite()));
   layout();
 }
+// The hint is always one line: a long one gets smaller letters, so the sheet and the dice never move because of it
+function fitHint() {
+  const h = $('#hint');
+  let px = 17;
+  do h.style.fontSize = px + 'px'; while (h.offsetHeight > 23 && --px >= 13);
+}
 // Sizes from the room that is left: the dice row, then ten rows of the sheet (so nothing scrolls)
 function layout() {
   const m = $('#mid');
   if (!G || !m) return;
+  fitHint();
   const W = m.clientWidth - 2 * GUT, H = m.clientHeight - 24 - 12; // inside #mid's padding, without the gap between sheet and dice
   const ds = Math.max(34, Math.min(72, W / 5.8, H * 0.17));
   const sheetH = H - ds * 1.34;

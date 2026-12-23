@@ -93,6 +93,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 /* ---------- The two players: a row above the board (the opponent) and below it (you), each with its disc count ---------- */
 .side{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 var(--gut);padding:4px 10px;min-height:52px;border-radius:16px;border:3px solid transparent;background:var(--bar);--op-ava:40px;--op-ava-bg:var(--chip);--op-name:20px}
+#foeRow{min-height:60px} /* room for the name with the stars under it: the row (and the board below) keeps its place when the tag comes and goes */
 .side.on{border-color:var(--accent)}
 .side .me{font-size:21px;font-weight:800}
 .side .tag{flex:none;font-size:18px;font-weight:800;padding:2px 10px;border-radius:12px;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
@@ -159,6 +160,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -994,7 +996,7 @@ function doMove(sq, flip, gap, after) {
 // after a move has been shown: the end, a pass, or the computer's turn
 function afterMove(side) {
   if (G.status !== 'playing') { endDialog(); return; }
-  if (stm() === side) toast(t(side === G.you ? 'reversi.toast.foePassed' : 'reversi.toast.youPassed', { name: nm() }));
+  if (stm() === side) whenFree(G, 0, () => toast(t(side === G.you ? 'reversi.toast.foePassed' : 'reversi.toast.youPassed', { name: nm() })));
   cpuTurn();
 }
 function playYours(sq) {
@@ -1146,7 +1148,7 @@ $('#btnHint').addEventListener('click', () => {
     hintSq = list.includes(r.sq) ? r.sq : -1;
     const first = hintSq >= 0 && markHinted();
     save(); render();
-    if (first) toast(t('reversi.toast.hinted'), 3200);
+    if (first) whenFree(g0, 0, () => toast(t('reversi.toast.hinted'), 3200)); // Settings or Help may have been opened meanwhile
   });
 });
 // the first advice in a game that is not counted yet: true when the toast should say it
@@ -1235,6 +1237,7 @@ function renderHelp() {
   $('#helpIn').innerHTML = `
     <div class="screen-head"><button class="back" data-act="close">${th('common.back')}</button><h2>${th('game.reversi.name')}<small>${th('common.help')}</small></h2></div>
     <section class="card help"><h3>${th('reversi.help.rules')}</h3><ul>
+      <li>${th('reversi.help.goal')}</li>
       ${[1, 2, 3, 4, 5].map(i => `<li>${th(`reversi.help.rule.${i}`)}</li>`).join('')}
     </ul></section>
     <section class="card help"><h3>${th('reversi.help.tips')}</h3><ul>

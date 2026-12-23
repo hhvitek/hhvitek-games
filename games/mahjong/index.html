@@ -132,6 +132,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -429,7 +430,7 @@ function faceSVG(f) {
   }
   if (f < 31) { // winds
     const k = f - 27;
-    return `<text x="33" y="62" font-size="40" fill="${INK}" ${CJK}>${'東南西北'[k]}</text>` + corner('VJZS'[k]);
+    return `<text x="33" y="62" font-size="40" fill="${INK}" ${CJK}>${'東南西北'[k]}</text>` + corner(t(`mahjong.wind.${['east', 'south', 'west', 'north'][k]}`));
   }
   if (f === 31) return `<text x="30" y="60" font-size="44" fill="${RED}" ${CJK}>中</text>`;
   if (f === 32) return `<text x="30" y="60" font-size="42" fill="${GRN}" ${CJK}>發</text>`;
@@ -635,12 +636,12 @@ function makeGame(size, prev) {
 }
 function newGame(msg) {
   G = makeGame(S.size, G && G.lay);
-  hintPair = null; save(); render();
+  hintPair = null; hideToast(); save(); render();
   if (msg) toast(msg);
 }
 function restart() {
   G.f = G.f0.slice(); G.r = G.r0.slice(); G.a.fill(1); G.hist = []; G.status = 'playing'; G.sel = -1;
-  hintPair = null; save(); render();
+  hintPair = null; hideToast(); save(); render();
 }
 
 /* ---------- Helpers ---------- */
@@ -723,7 +724,7 @@ function undo() {
   const h = G.hist.pop();
   if (h.p) G.a[h.p[0]] = G.a[h.p[1]] = 1;
   else if (h.s) { G.f = h.s; if (h.r) G.r = h.r; }
-  G.sel = -1; hintPair = null;
+  G.sel = -1; hintPair = null; hideToast();
   buzz(); save(); render();
   if (!h.p) toast(t('mahjong.toast.shuffleUndone'));
 }

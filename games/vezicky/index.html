@@ -150,6 +150,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -456,7 +457,8 @@ const recOf = () => bests[G.diff] || 0;
 let sel = null;   // the tray stack chosen by a tap (then a tap on an empty cell places it)
 let hint = null;  // Poradit: { i, cell }
 let drag = null, pv = null; // dragging a stack, and the cell it would land on
-const isFresh = () => G.score === 0 && G.history.length === 0;
+// the board too: after more than HISTORY moves Undo runs out before the board is empty
+const isFresh = () => G.score === 0 && G.history.length === 0 && G.board.every(s => !s.length);
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
 function save() {
   try {
@@ -623,14 +625,23 @@ function renderBoard() {
     if (s.length) out += stackSVG(s, x, y, R, thick(i, s.length));
     else if (pv !== null && pv.cell === i && G.tray[pv.i]) out += `<g class="pv">${stackSVG(G.tray[pv.i], x, y, R, thick(i, G.tray[pv.i].length))}</g>`;
   }
-  // empty cells with a tower in front of them: the outline again, above the towers, so free cells are always seen
+  // empty cells with a tower in front of them: the outline again, above the towers, so free cells are always seen;
+  // it leaves out the number or mark on a tower's top (unless a tower in front hides that one)
+  let over = '', holes = '';
   for (const i of ORDER) {
-    if (b[i].length) continue;
+    if (b[i].length) {
+      const { x, y } = GEO.xy[i], ty = y - b[i].length * thick(i, b[i].length);
+      const hidden = ORDER.some(j => E.CELLS[j].c === E.CELLS[i].c && E.CELLS[j].y > E.CELLS[i].y && b[j].length && GEO.xy[j].y - b[j].length * thick(j, b[j].length) - HK * R < ty);
+      const [l, r] = S.marks && S.counts ? [.58, .52] : S.marks ? [.32, .32] : E.runLen(b[i]) > 9 ? [.36, .36] : [.22, .22];
+      if (!hidden && (S.marks || S.counts)) holes += `<rect x="${f1(x - l * R)}" y="${f1(ty - R * .28)}" width="${f1((l + r) * R)}" height="${f1(R * .56)}"/>`;
+      continue;
+    }
     const front = E.NB[i].some(j => E.CELLS[j].y > E.CELLS[i].y && b[j].length && b[j].length * thick(j, b[j].length) > R * .3);
     if (!front) continue;
     const cls = hint && hint.cell === i ? ' hint' : '';
-    out += `<path class="cell-over${cls}" d="${hexD(GEO.xy[i].x, GEO.xy[i].y, R)}"/>`;
+    over += `<path class="cell-over${cls}" d="${hexD(GEO.xy[i].x, GEO.xy[i].y, R)}"/>`;
   }
+  if (over) out += `<mask id="mTop" maskUnits="userSpaceOnUse" x="0" y="0" width="${f1(GEO.w)}" height="${f1(GEO.h)}"><rect width="100%" height="100%" fill="#fff"/>${holes}</mask><g mask="url(#mTop)">${over}</g>`;
   $('#gBoard').innerHTML = out;
 }
 function renderTray() {
@@ -803,7 +814,9 @@ function place(i, cell) {
   buzz(12);
   if (r.points && !A) bump();
   if (fresh) { toast(t('vezicky.toast.newColor', { color: t(COLORS[fresh - 1].nameKey) })); const dots = $('#cols').children; if (dots[fresh - 1]) dots[fresh - 1].classList.add('new'); }
-  if (G.status === 'over') whenFree(G, dur + 600, () => { if (G.status === 'over') showOver(end); });
+  // only while this very end is on the board: Undo keeps G, and another move may have ended the game again meanwhile
+  const board = G.board;
+  if (G.status === 'over') whenFree(G, dur + 600, () => { if (G.board === board) showOver(end); });
   return true;
 }
 function undo() {
@@ -920,7 +933,7 @@ $('#btnHint').addEventListener('click', () => {
   save(); buzz(8); render();
   toast(t(first ? 'vezicky.toast.hinted' : 'vezicky.toast.hintAgain'));
 });
-$('#btnAgain').addEventListener('click', () => newGame());
+$('#btnAgain').addEventListener('click', () => { newGame(); quietTaps(); }); // Poradit is now where Nová hra was
 // rule: a new game in the middle of one asks first
 $('#btnNew').addEventListener('click', () => {
   finishAnim();
@@ -982,7 +995,7 @@ function renderHelp() {
   const pal = COLORS.map((k, i) => `<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 1h10l5 9-5 9H5L0 10z" fill="${k.c}"/>${S.marks ? `<path transform="translate(4 4) scale(.6)" d="${SYMBOLS[i]}" fill="${k.t}" fill-rule="evenodd"/>` : ''}</svg>${th(k.nameKey)}</span>`).join('');
   $('#helpIn').innerHTML = `
     <div class="screen-head"><button class="back" data-act="close">${th('common.back')}</button><h2>${th('game.vezicky.name')}<small>${th('common.help')}</small></h2></div>
-    <section class="card help"><ol>
+    <section class="card help"><p>${th('vezicky.help.goal')}</p><ol>
       ${Array.from({ length: 7 }, (_, i) => `<li>${th(`vezicky.help.${i + 1}`, { step: E.STEP, max: E.MAXC })}</li>`).join('')}
     </ol><div class="pal">${pal}</div></section>
     <button class="big" data-act="close">${th('common.gotIt')}</button>`;

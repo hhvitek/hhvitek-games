@@ -131,6 +131,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -161,10 +162,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .mcard{width:100%;max-width:380px;background:var(--pp);color:var(--pink);border-radius:22px;padding:24px 20px 20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .mcard h2{font-size:28px;margin-bottom:10px}
 .mcard p{font-size:20px;line-height:1.4;margin-bottom:12px}
-/* the toast sits just above the bottom buttons (--toast-b is measured in layout()) */
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + var(--toast-b,160px));transform:translateX(-50%);z-index:60;width:max-content;max-width:90vw;background:color-mix(in srgb,var(--ink) 94%,var(--page));color:var(--page);font-size:19px;font-weight:600;line-height:1.35;padding:14px 20px;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.5);text-align:center;transition:opacity .25s;pointer-events:none}
+/* the toast starts at the top of the bottom buttons and grows down over them: never over the board (toast()) */
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 160px);transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100vw - 24px);background:color-mix(in srgb,var(--ink) 94%,var(--page));color:var(--page);font-size:17px;font-weight:600;line-height:1.25;padding:9px 14px;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.5);text-align:center;transition:opacity .25s;pointer-events:none}
 #toast.hide{opacity:0}
-#toast.top{bottom:auto;top:var(--toast-t,120px)}
 /* Where supported, the toast text is pushed away from the ink colour, so it stays readable on every theme */
 @supports (color: rgb(from red r g b)){
   #toast{background:var(--ink);color:color-mix(in srgb,var(--page) 35%,rgb(from var(--ink) calc(255 - r) calc(255 - g) calc(255 - b)))}
@@ -696,25 +696,15 @@ function buzz(ms = 12) {
 let toastT;
 function toast(msg, ms = 2600) {
   const el = $('#toast'); el.textContent = msg; el.classList.remove('hide');
-  placeToast(el);
+  // its top at the top of the bottom buttons (one row lower when Poradit frames the arrow in the first row), but
+  // never below the visible bottom (a long text on a short screen)
+  const vh = window.visualViewport ? visualViewport.height : innerHeight;
+  const row = $('.arrow.hint[data-d="0"]') ? $('#rowArrows') : $('.tray .row');
+  el.style.bottom = 'auto';
+  el.style.top = Math.round(Math.max(0, Math.min(row.getBoundingClientRect().top, vh - el.getBoundingClientRect().height - 8))) + 'px';
   clearTimeout(toastT); toastT = setTimeout(hideToast, ms);
 }
 function hideToast() { $('#toast').classList.add('hide'); }
-// The toast never hides the ball or the goal: it goes above the bottom buttons or just below the score row,
-// whichever covers neither; when both would cover something, the place that leaves the ball free
-function placeToast(t) {
-  t.classList.remove('top');
-  if (!M) return;
-  const mz = $('#maze').getBoundingClientRect(), ox = mz.left + WALL * cs, oy = mz.top + WALL * cs;
-  const spot = (x, y, r) => ({ l: ox + (x - r) * cs, r: ox + (x + r) * cs, t: oy + (y - r) * cs, b: oy + (y + r) * cs });
-  const [gx, gy] = center(M.goal), ball = spot(B.x, B.y, BALL + .15), goal = spot(gx, gy, GOAL_R + .15);
-  const w = t.offsetWidth, h = t.offsetHeight, l = (innerWidth - w) / 2, cst = getComputedStyle(root);
-  const bottom = innerHeight - (parseFloat(cst.getPropertyValue('--toast-b')) || 160);
-  const top = parseFloat(cst.getPropertyValue('--toast-t')) || 120;
-  const hits = (y0, s) => l < s.r && s.l < l + w && y0 < s.b && s.t < y0 + h;
-  const score = y0 => (hits(y0, ball) ? 2 : 0) + (hits(y0, goal) ? 1 : 0);
-  if (score(top) < score(bottom - h)) t.classList.add('top');
-}
 // rule: an end dialog belongs to the game that ended and never opens over Settings, Help or another dialog:
 // whenFree waits until they are closed, then runs fn - if the game is still the same (not a new one meanwhile)
 const nothingOpen = () => ['#modal', '#screenSettings', '#screenHelp', '#screenCredits'].every(s => { const el = document.querySelector(s); return !el || el.hidden; });
@@ -772,7 +762,7 @@ function render() {
   updateUndo();
   $('#btnHint').classList.toggle('dim', G.status !== 'playing');
   if (M && (M !== baseM || S.theme !== baseTheme)) drawBase(); // the walls are drawn again only for a new maze or theme (layout() redraws on resize)
-  // the arrows came or went: the board gets the room that is left now (and the toast its place)
+  // the arrows came or went: the board gets the room that is left now
   if (arrows !== lastArrows) { lastArrows = arrows; layout(); }
 }
 let lastArrows = null;
@@ -788,8 +778,6 @@ function layout() {
   const w = Math.round(uw * cs), h = Math.round(uh * cs), mz = $('#maze');
   mz.style.width = w + 'px'; mz.style.height = h + 'px';
   for (const c of [cvBase, cvTop]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-  root.style.setProperty('--toast-b', ($('.tray').offsetHeight + 14) + 'px');
-  root.style.setProperty('--toast-t', Math.round($('.stats').getBoundingClientRect().bottom + 10) + 'px');
   drawBase(); lastKey = '';
 }
 const toCells = ctx => ctx.setTransform(dpr * cs, 0, 0, dpr * cs, dpr * WALL * cs, dpr * WALL * cs);
@@ -1040,7 +1028,13 @@ initSensor();
 window.addEventListener('resize', layout);
 if (window.visualViewport) visualViewport.addEventListener('resize', layout);
 try { if (screen.orientation) screen.orientation.addEventListener('change', startLevel); } catch (e) {}
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  // no frame runs while the page is hidden, so the pause starts here; the old tilt is forgotten, and the first
+  // reading after the return counts as level even when the sensor wakes up late
+  paused = true; grav = level = null;
+  save();
+});
 addEventListener('pagehide', save);
 document.addEventListener('contextmenu', e => e.preventDefault());
 requestAnimationFrame(frame);

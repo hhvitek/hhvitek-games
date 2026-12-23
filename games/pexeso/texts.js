@@ -116,8 +116,8 @@ I18N.add({
   'pexeso.help.4':          { cs: 'Když jsou různé, zůstanou otočené až do dalšího ťuknutí. Zapamatuj si, kde byly.',
                               en: 'If they don\'t match, they stay face up until your next tap. Remember where they were!' },
   'pexeso.help.5':          { cs: 'Najdi všechny dvojice. Nikam se nespěchá.', en: 'Find all the pairs. There\'s no rush.' },
-  'pexeso.help.tries':      { cs: '<b>Pokusy</b> počítají otočené dvojice karet. Čím méně, tím lépe. Nejlepší výsledek se ukáže jako <b>Rekord</b>, zvlášť pro každý počet dvojic a obrázky.',
-                              en: '<b>Tries</b> counts each pair of cards you turn over. The fewer, the better. Your fewest tries are kept as your <b>Best</b>, separately for each number of pairs and picture set.' },
+  'pexeso.help.tries':      { cs: '<b>Pokusy</b> počítají otočené dvojice karet. Čím méně, tím lépe. Nejlepší výsledek se ukáže jako <b>Rekord</b>, zvlášť pro každý počet dvojic a každou sadu obrázků.',
+                              en: '<b>Tries</b> counts each pair of cards you turn over. The fewer, the better. Your fewest tries are kept as your <b>Best</b>, separately for each number of pairs and each picture set.' },
   'pexeso.help.undo':       { cs: '<b>Zpět</b> otočí zpátky kartu otočenou omylem. Pokus se tím nevrací a nalezenou dvojici vrátit nejde.',
                               en: '<b>Undo</b> turns back a card you turned over by mistake. The try still counts, and a found pair can\'t be undone.' },
 });

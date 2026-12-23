@@ -153,6 +153,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .trow{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -178,7 +179,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .mcard{width:100%;max-width:380px;background:var(--pp);color:var(--pink);border-radius:22px;padding:24px 20px 20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .mcard h2{font-size:28px;margin-bottom:10px}
 .mcard p{font-size:20px;line-height:1.4;margin-bottom:12px}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 160px);transform:translateX(-50%);z-index:60;width:max-content;max-width:90vw;background:color-mix(in srgb,var(--ink) 94%,var(--page));color:var(--page);font-size:19px;font-weight:600;line-height:1.35;padding:14px 20px;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.5);text-align:center;transition:opacity .25s;pointer-events:none}
+/* the toast starts at the top of the bottom buttons and grows down over them: never over the board (toast()) */
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 160px);transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100vw - 24px);background:color-mix(in srgb,var(--ink) 94%,var(--page));color:var(--page);font-size:17px;font-weight:600;line-height:1.25;padding:9px 14px;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.5);text-align:center;transition:opacity .25s;pointer-events:none}
 #toast.hide{opacity:0}
 /* Where supported, the toast text is pushed away from the ink colour, so it stays readable on every theme */
 @supports (color: rgb(from red r g b)){
@@ -285,7 +287,7 @@ const DEFAULTS = { look: 'cars', arrows: true, theme: 'night', vibrate: true };
 // row (h) or column (vertical); its other coordinate is pos[i]. One move = one piece slid any distance.
 const N = 6, EXIT_ROW = 2, GOAL = N - 2;
 const MAX_STATES = 25000;        // the most positions one puzzle may have (keeps every search quick)
-const LIVE_UP_TO = 12;           // puzzles up to this many moves are made on the spot, harder ones come from BANK
+const LIVE_UP_TO = 12;           // puzzles up to this many moves are made on the spot, harder ones always come from BANK
 const movesFor = level => Math.min(MAX_MOVES, 3 + level);
 const piecesFor = want => want <= 6 ? 9 : 12;   // pieces besides the red one on a board made on the spot
 
@@ -403,11 +405,21 @@ function nextMove(pieces, pos) {
   return { i, to: a.next[i], left: a.d0 };
 }
 
-// Harder puzzles, found in advance by tools/cesta-ven-bank.js (finding them here could take a long time).
+// Puzzles found in advance by tools/cesta-ven-bank.js: the harder ones (finding them here could take a long time)
+// and a few of every easier number of moves, for a phone too slow to make one in time.
 // BANK[d] = puzzles that need exactly d moves, each a 36-character lot written row by row:
 // '.' = empty, 'a' = the red piece, any other letter = one piece.
 /* BANK START */
 const BANK = {
+  4: ['..heeed.h...d..aajggif.jbbifcc......','b.....bddee.aa..hciff.hci..gg.i..jj.','hj..b.hjd.b.aad.i.ff..i.g..ee.g..cc.','.jj.bb..c...aac.f..hh.f.ddii...ggeee','i..j..i.bjg.aab.g...bdhh...d.effcc.e','...jj.bbbggdaa.cfd.e.cfi.e...i.hh..i','c.hh.fcee.gfaa.bg.ji.b..ji.d..j..d..','.iihh...ddd.aa.g..jjjg..eccbffe..b..','bec...becg..aacg..i...jfi...jfhhddd.','ee.hh........aad.bcccdjbfg.ij.fg.i..','ggii.....dd.aaef..j.ef..j.h...cchbb.','j.....j.dcc.aadh..e..h..ei.bbb.iggff'],
+  5: ['jjbbb..ggiih.aa..h.cc..h.eefff...ddd','bb..gg.i..cj.iaacj.iddce.f.hhe.f....','..bbjj.fee.h.faaih.f..i....ddg...ccg','j.....jceebf.caabf.cgg.f.h.ddd.h.iii','...fgg..if.eaaij.e...jbb.dd...ccc.hh','...ee.cc.jff.aajigbbb.ighddd..h.....','..cc.b.fff.baaej..g.ejiig.ed..hh.d..','h...dbhgccdb.gaad.jiee..jifff.......','..c...bbc.ggaaid.e.fid.e.fjj...f..hh','b...f.biiifjaaedcjghedcjgh.....h....','.bhhh.ib..f.i.aafgi..jjgdddee....ccc','..c..e.dciiegdcaaeghhjbb...j.....fff'],
+  6: ['.eccdd.e..ff..aah.....h.bb..g.jjiig.','..je....je..aaf...d.fbh.dccbh.diiggg','if....if.hhj.aab.j...b.jc..dddcee.gg','.giidd.gf.jj.gfaae..fhhe..c..b..c..b','gfff..g...hhdaac..d..c..d..beeii.bjj','hhhc.....c.iaa...igfjj.igfeeddgfbb..','..cjj...c.h.i.aah.ie.fg.de.fg.de..bb','...j...ccj..aaifb...ifb...dee.hhdgg.','g.hjj.g.h.d.aah.di.cbb.i.c..fe....fe','bbdhiiggdh..aadh..e.ff..e..jj.ecc...','.ccdd.jjjbh.aa.bh.feegg.f.......ii..','.iccff.ihddjaah.bj.geeb..g..b.......'],
+  7: ['g.ii.fgjddkfejaakhejbb.hcccm.h...mll','.eei..m.cihhm.caakgd...kgdj..lffjbbl','j..bb.j.giiij.gaahkkg..hmcffllmcddee','ddhh..iibbbkg.aamkgffjmke..jllecc...','j...k.jc..k..caaf.hhdef.mbdeggmbllii','.iggdd.imjj..imaaleec.hl.kcbhf.k.b.f','.iiccljhhfeljaafe.bbbfg.....gkddmm.k','bbbmffd..mhhdaa.ki.c..ki.cllggjjeee.','l.b.ffl.bk..haak.gh..eegcjiimmcj..dd','bbj.hhmmjcgkfaacgkfi.clldie...d.e...','.b..ee.bimjjaaiml.f.ddl.fkgggcfkhhhc','kkh.ccdehgggdehaald.jjfl...ifb.mmi.b'],
+  8: ['iicc.bmmgffbaag..bddl.hh..l.jj..eekk','efllhhefii..aak.g.ddkmg.bb.mj...ccj.','.l.gdd.lkg.e..kaaecccffhjjb..hiibmm.','dkee..dk.ccg.aab.g.hjbiilhjb.ml.jffm','ki.beeki.b..aadb..ffdllhcc.mmh.jj.gg','dlll..d.kkjjaabi...fbihhgfcc.mgfee.m','djjeeed.hhll..aagm..ffgm..ii.cbbkkkc','gcm.jjgcmbbblaae.klf.e.khfdd..h..ii.','f...jjf.dg.maadghmecdlhiec.lbiekkkb.','jjcll...ciggaa.ihbdfmmhbdf.eeedf..kk','dkeeccdk.h..daah.lbbihflmmi.fj..gggj','mceeiimc...laa.d.l..jdkk..jgg.bbhhff'],
+  9: ['.lllee.jjbffdaab..dicb.kdicggkhhcmm.','g..dbbgjjdimaaflim..flhhkkf.c...eec.','....bb.lljkkaa.jid.hhjidfmg..cfmgeec','.ccmmgddhhjgiaafj.ikkfj.b..l..b..lee','.kkl...jjlddaahc.fgghc.fmeec..mbbbii','dijj..dige.faage.fl.bbb.lhhhkk..mmcc','h.mmffh..eejhaablj.gcbl..gcbii.dddkk','kkkeefbbbjjf.aa..fl..cc.ldhgii.dhgmm','dd..ll.ff.ggaake.jc.kehjc.iehbc.immb','klii.fklddhf.aajhfgcmjbbgcm...gc.ee.','diill.dhh.k..aabkeg.cbfegjcbf..j.mmm','illl.bi.deebaadfgkcjjfgkc..f..hhmm..'],
+  10: ['.c..bm.ceebmaaid..f.idjjf.kk.lggghhl','imhhhjimcccjaad...kkdeb.lllebgff...g','c....kcjb..kmjbaalmddfil..gfilhhgeee','ll..bbddg.f.aaghf.kigheeki.ccmki.jjm','gkmmeegkidd.aai..cffijjcll...b.hhh.b','.ddii..kkeelaahbcl.jhbc..j.ff..gggmm','i.ccc.i..hmmaa.hb..fgjb.kfgjeek.ddll','fellmmfe.hhdaag.jdiig.jk..gcckbb...k','.jjccl..iiileaam..e..mffghdbbbghdkk.','.hhh..ccib.eaaib.e.jjjmmlggff.l.ddkk','lgh.iilghe..laae..bddeffb..ccj.kkmmj','.lleeehh...j.kaaijdkbbifdccmif...mgg'],
+  11: ['..ff..ddhgglaah..lekk..leibbcceijjmm','..gmm.ddgijjaabi....b.llfkcccefk.hhe','..lgmmhhlgj.d.aajcdb..kcdbe.k.ffeii.','.ich..kichg.kaahg.kdffeeldmm.jlbb..j','..ljj.h.lg..haag..dddgkkiimffbccmeeb','ddg...mmgc..aagc.ilfee.ilfhhhkbb.jjk','kk.imjellimjeaa.mcdfbh.cdfbh....bhgg','...lmmdddl..j.faaejgfkkehgfibbhcci..','..emmbj.ehdbjaahd.j.ihll.ficc..fkkgg','...hffdd.h..aamblkigmblkig.b.ejjcc.e','.ggddfc.eeefcaaj...kmjllhkmbbbhk..ii','illdddijjjbbaa.fhk.eefhk...mmg.ccc.g'],
+  12: ['.ff.....ehllaaehi.dcbbi.dc.mkkdjjmgg','.kjjll.kb...aabi.cdhhi.cdgg...mmeeff','.kklll.ddfeeaahf....hiijbb.ccj.gggmm','..bdhhffbdcekmaacekm.iiek.jjl.ggg.l.','.hhg....jgffaaj.m..cidm.kcideek.bbll','jbggffjb.ciiaa.c...llle.mmkke.hhddd.','h.dccih.dg.iaa.g.ijkkk..jleeff.lmmbb','deefcid.lfciaal...j.bhggj.bh...kkmm.','ffmm..iccbbbi.aahl..ejhlkdejh.kde.gg','lkmffflkmgddiaag.ji..g.j.bbb.chhee.c','ffjjkmggeekmaab..i..b..i..chddllch..','..bmmmkkbj.haabjlh.ee.l.dgfff.dgiicc'],
   13: ['..bgkkccbgl.j.aal.jdh.iijdhffneeemmn','ifg.ddifgme..aamejbb.llj..c.h.kkc.h.','.gg...heee.fhaac.fkkdc..l.dbbblii.jj','..cdhh.fcdeb.faaeb.fjii...jkllgg.k..','ifmmkkifbccc.hbaaljhdd.ljh.neegggn..','.f..gg.fiiikaaml.kjjmldde.hhnbe.ccnb','eehhj..iimjfaacm.fg.c...gdllbb.dkk..','jjjc..eegcddk.gaaikmm..ib...fhb.llfh','.jjbb...fh.daafh.dceeekkcl.iiiclggg.','...dd.ik.bbhikaa.hflle.hf.ceggf.cjjj','lmddbblm.j.ihaaj.iheeekkff.gg.nnccc.','lffcc.lii...mkaajgmk.ejg.dbej..dbehh'],
   14: ['.fkkoojfbb.ejh.aaelhdddilhnmmiggncc.','..bgkkccbgl.jdaal.jdh.iij.hffneeemmn','.eehhf...iifaacmj..dcmj.gdllbbg.kk..','.jjbbd..fh.daafh..ceeekkcl.iiiclggg.','e.bdjje.bdf.ehaafk.h.gmk.h.gml.iiccl','.dd..hikbb.hik.aahflle..f.ceggf.cjjj','ffccjglii.jglkaaj.mk.e..mdbe...dbehh','gclll.gcihffaaih.okmeh.okme.ndjjbbnd','..dceehhdci.mfaainmfbb.nm.jll.ggjkk.','.bbkk..iiggcaa..dcee.jdcmnnjffmllhhh','k.ff.mkgg.lmk.aalb.jceeb.jchdd..chii','g..eiigd.ejjbdaa.nbkhccn.kh.fl.mmmfl'],
   15: ['m.eee.mbbj..gaaj.kgc...khciilfhdd.lf','jjjc..eegcddk.gaaik.mmfib...fhb..llh','ddf...mmf.kkbjaa.cbj.lgcheelgch..lii','...ii..lhhbb.laa.jkked.jg.ed.cgff..c','..dceehhdc..mfaainmfbbinm.jll.ggjkk.','kjff.mkjgglmkaa.lb..ceeb..chdd..chii','b.jkiibfjkdm.faadm.f.ggh....lhcceel.','lkdd.mlkeicmaaeic.n..ibbnggg.fjjhh.f','llddd.bbgggjc.aanjceeenjm.kkiim.ffhh','mbb..fm.dl.faadl.k.j.eek.jiiggcchh..','..mkkkggmdjehaadjehb.lln.bfffncccii.','ciill.c.bhhkaabg.kdddg.....gjj.ff.ee'],
@@ -570,6 +582,10 @@ function buzz(ms = 12) {
 let toastT;
 function toast(msg, ms = 2600) {
   const el = $('#toast'); el.textContent = msg; el.classList.remove('hide');
+  // its top at the top of the bottom buttons, but never below the visible bottom (a long text on a short screen)
+  const vh = window.visualViewport ? visualViewport.height : innerHeight;
+  el.style.bottom = 'auto';
+  el.style.top = Math.round(Math.max(0, Math.min($('.tray .row').getBoundingClientRect().top, vh - el.getBoundingClientRect().height - 8))) + 'px';
   clearTimeout(toastT); toastT = setTimeout(hideToast, ms);
 }
 function hideToast() { $('#toast').classList.add('hide'); }
