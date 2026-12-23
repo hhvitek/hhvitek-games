@@ -93,6 +93,8 @@ I18N.add({
   'freecell.help.5':           { cs: 'Na <b>prázdný sloupec</b> jde jakákoli karta.', en: 'Any card can go in an <b>empty column</b>.' },
   'freecell.help.6':           { cs: 'Celou řadu karet jde přesunout najednou: stačí vzít tu nejvyšší z nich. Kolik karet jde najednou, záleží na volných políčkách a prázdných sloupcích. Hra to spočítá sama a řekne, když je řada moc dlouhá.',
                                  en: 'You can move a whole run of cards at once: just pick up its highest card. How many cards can move at once depends on your free cells and empty columns. The game works it out and tells you when a run is too long.' },
+  'freecell.help.auto':        { cs: 'Karty, které už ve sloupcích nebudou potřeba, se na hromádky přesouvají samy. Vypnout to jde v nastavení.',
+                                 en: 'Cards you no longer need in the columns move to the foundations by themselves. You can turn this off in Settings.' },
   'freecell.help.7':           { cs: '{mode, select, tap {Ťukni na kartu a ona se sama přesune, kam patří. Když nemá kam, odloží se na volné políčko. Když nejde nikam, zatřese se.} other {Ťukni na kartu, zvýrazní se. Čárkovaně se ukáže, kam může. Pak ťukni na místo, kam má jít.}} Kartu jde také přetáhnout prstem.',
                                  en: '{mode, select, tap {Tap a card and it moves to where it belongs by itself. If there\'s nowhere for it, it goes into a free cell. If it can\'t go anywhere at all, it shakes.} other {Tap a card to highlight it. Dashed outlines show where it can go. Then tap where you want it to go.}} You can also drag a card with your finger.' },
   'freecell.help.buttons':     { cs: 'Tlačítka', en: 'Buttons' },

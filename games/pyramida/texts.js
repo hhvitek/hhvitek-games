@@ -61,7 +61,7 @@ I18N.add({
   'pyramida.confirm.restart': { cs: 'Začít tuto znovu', en: 'Replay this deal' },
   'pyramida.confirm.keep':   { cs: 'Hrát dál', en: 'Keep playing' },
   // settings
-  'pyramida.passes':         { cs: 'Otáčení balíčku', en: 'Passes through the stock' },
+  'pyramida.passes':         { cs: 'Kolikrát jde projít balíčkem', en: 'Passes through the stock' },
   'pyramida.passes.0':       { cs: 'Neomezeně', en: 'Unlimited' },
   'pyramida.passes.0.desc':  { cs: 'Když balíček dojde, jde ho otočit znovu, kolikrát je potřeba. Nejsnazší.',
                                en: 'When the stock runs out, you can turn it over again as often as you like. Easiest.' },
@@ -70,7 +70,7 @@ I18N.add({
   'pyramida.passes.1':       { cs: 'Jen jednou', en: 'Only once' },
   'pyramida.passes.1.desc':  { cs: 'Balíček se neotáčí, každá karta přijde jen jednou. Nejtěžší.',
                                en: 'The stock isn\'t turned over, so every card comes up just once. Hardest.' },
-  'pyramida.passes.next':    { cs: 'Otáčení balíčku se změní od <b>příští hry</b>.{progress, select, true { Rozehraná hra zůstává.} other {}}',
+  'pyramida.passes.next':    { cs: 'Počet průchodů balíčkem se změní od <b>příští hry</b>.{progress, select, true { Rozehraná hra zůstává.} other {}}',
                                en: 'The new number of passes applies from the <b>next game</b>.{progress, select, true { The current game carries on.} other {}}' },
   'pyramida.newDeal':        { cs: 'Po návratu do hry se rozdá <b>nová hra</b>.', en: 'A <b>new game</b> will start when you close Settings.' },
   'pyramida.deal':           { cs: 'Rozdání karet', en: 'Deal' },

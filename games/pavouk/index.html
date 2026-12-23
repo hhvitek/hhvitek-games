@@ -125,6 +125,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -143,6 +144,7 @@ a.round{text-decoration:none}
 .swatch{height:96px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--tex),var(--grain,none),var(--tbl);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .mini{--cw:42px;--ch:60px;display:flex;gap:5px;justify-content:center}
 .mini .cd{position:relative;transform:none;flex:none;transition:none}
+@media (max-width:430px){.swatch .mini{--cw:36px;--ch:50px;gap:4px}}
 .notice{background:color-mix(in srgb,var(--pon) 18%,var(--pp));border:2px solid var(--pon);border-radius:14px;padding:14px;margin-top:12px;font-size:18px;line-height:1.35}
 .link{display:block;margin:18px auto 0;padding:12px 16px;font-size:18px;color:var(--psoft);text-decoration:underline}
 .stats{font-size:20px;line-height:1.5}
@@ -352,13 +354,13 @@ function listMoves(g, all) {
   }
   return M.sort((x, y) => y.sc - x.sc || (y.to > y.col) - (x.to > x.col));
 }
-// moves that do not lead to a position already seen in this game (so Hint does not go back and forth)
+// moves that do not lead to a position already seen in this game
 function freshMoves(g) {
   const seen = new Set(g.hist); seen.add(snap(g));
   return listMoves(g).filter(m => { const s = cloneG(g); moveRun(s, m.col, m.idx, m.to); collect(s); return !seen.has(snap(s)); });
 }
 // With 2 and 4 suits a move that helps nothing by itself can free the card under it (8♠ from 9♥ to 9♦, then
-// 9♥ goes on 10♥). Looked at one move ahead, so the game and Poradit do not give up while such a move is left:
+// 9♥ goes on 10♥). Looked at one move ahead, so the game does not give up while such a move is left:
 // the first sideways move to a new position after which a useful new move exists.
 function sideMove(g) {
   const seen = new Set(g.hist); seen.add(snap(g));
@@ -370,6 +372,79 @@ function sideMove(g) {
     if (after) return m;
   }
   return null;
+}
+// For Poradit a column is a string: the number of its face-down cards, then its cards as signs, the same for equal cards
+// and one apart for neighbours in suit. Strings are quick to cut, join and compare, so thousands of tables can be tried.
+const signRank = (s, i) => (s.charCodeAt(i) - 20) % 14, textDown = s => s.charCodeAt(0) - 1;
+const colText = (a, down) => String.fromCharCode(down + 1, ...a.map(c => 20 + suit(c) * 14 + rank(c)));
+const colTexts = g => g.tab.map((a, col) => colText(a, g.down[col]));
+const FULL_RUNS = SYM.map((_, s) => String.fromCharCode(...Array.from({ length: 13 }, (_, i) => 20 + s * 14 + 13 - i)));
+// the same for tables that differ only in the order of the columns or in which of two equal cards lies where
+const tableKey = cols => cols.slice().sort().join('');
+// How good the table is for Poradit: finished runs, then cards turned face up, empty columns, cards lying on a one-higher
+// card (more in suit). A turned card must outweigh the few empty columns it may cost.
+function colWorth(s) {
+  if (s.length === 1) return 25;
+  const down = textDown(s);
+  let w = -100 * down;
+  for (let i = down + 2; i < s.length; i++) if (signRank(s, i - 1) === signRank(s, i) + 1) w += s.charCodeAt(i - 1) === s.charCodeAt(i) + 1 ? 8 : 2;
+  return w;
+}
+const worth = g => colTexts(g).reduce((w, s) => w + colWorth(s), g.done.length * 1000);
+// The move Poradit shows: the first one of a short way to a better table than any seen since the last deal, never through
+// a table seen since then, so following Poradit does not go in circles. It looks move by move, always on from the best
+// PLAN_WIDTH tables, so it sees far when few cards are left. A way ends at a card that turns over: Poradit does not know
+// the face-down cards. null = nothing better found.
+const PLAN_NODES = 6000, PLAN_WIDTH = 100; // a limit in tables, not in time: the same table always gets the same advice
+function planMove(g) {
+  const cols0 = colTexts(g), w0 = worth(g), seen = new Set([tableKey(cols0)]), worthOf = new Map();
+  let best = w0, bestNow = w0, better = null;
+  for (const h of g.hist) {
+    const s = JSON.parse(h);
+    if (s.stock.length === g.stock.length) { best = Math.max(best, worth(s)); seen.add(tableKey(colTexts(s))); }
+  }
+  const end = seen.size + PLAN_NODES;
+  const worthText = s => { let w = worthOf.get(s); if (w === undefined) worthOf.set(s, w = colWorth(s)); return w; };
+  let level = [{ cols: cols0, w: w0, first: null }];
+  while (level.length && seen.size < end) {
+    const next = [];
+    let found = null;
+    for (const q of level) {
+      if (seen.size >= end) break;
+      const empty = q.cols.findIndex(s => s.length === 1); // one empty column is as good as another
+      for (let col = 0; col < COLS; col++) {
+        const a = q.cols[col], down = textDown(a);
+        // i = where the moved cards start in the text (the card number + 1)
+        for (let i = a.length - 1; i > down && (i === a.length - 1 || a.charCodeAt(i) === a.charCodeAt(i + 1) + 1); i--) {
+          const turns = down > 0 && i === down + 1;
+          const rest = turns ? String.fromCharCode(down) + a.slice(1, i) : a.slice(0, i);
+          for (let to = 0; to < COLS; to++) {
+            const pile = q.cols[to];
+            if (to === col || (pile.length > 1 ? signRank(pile, pile.length - 1) !== signRank(a, i) + 1 : to !== empty || i === 1)) continue;
+            let put = pile + a.slice(i), w = q.w - worthText(a) - worthText(pile), ends = turns;
+            if (put.length - 13 > textDown(put) && FULL_RUNS.includes(put.slice(-13))) {
+              put = put.slice(0, -13); w += 1000; ends = true;
+              if (put.length > 1 && textDown(put) === put.length - 1) put = String.fromCharCode(put.length - 1) + put.slice(1);
+            }
+            w += worthText(rest) + worthText(put);
+            const cols = q.cols.slice(); cols[col] = rest; cols[to] = put;
+            const key = tableKey(cols);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const first = q.first || { col, idx: i - 1, to };
+            if (w > best) { best = w; found = first; }
+            // a card that lies badly now (the player moved it away from a better place) still has somewhere to go; a column
+            // is not emptied here, it may have been filled just to deal
+            if (!q.first && i > 1 && w > bestNow) { bestNow = w; better = first; }
+            if (!ends) next.push({ cols, w, first });
+          }
+        }
+      }
+    }
+    if (found) return found;
+    level = next.sort((x, y) => y.w - x.w).slice(0, PLAN_WIDTH);
+  }
+  return better;
 }
 
 /* ---------- State and saving ---------- */
@@ -506,6 +581,7 @@ function deal() {
   if (!playing()) { if (G.status === 'won') toast(t('pavouk.toast.won')); return; }
   if (!G.stock.length) { toast(t('pavouk.toast.stockEmpty')); return; }
   const empty = G.tab.map((a, i) => a.length ? -1 : i).filter(i => i >= 0);
+  quietTaps(); // a double tap deals one row, not two
   if (dealBlocked(G)) {
     toast(t('pavouk.toast.dealBlocked'), 4500);
     HINT = empty.map(i => SLOT.col[i]); HINT.forEach(e => e.classList.add('hint'));
@@ -596,11 +672,11 @@ function checkEnd() {
     });
     return;
   }
-  if (G.stuckAt !== G.moves && !G.stock.length && !freshMoves(G).length && !sideMove(G)) {
-    G.stuckAt = G.moves; save();
-    const g0 = G, h0 = G.hist.length;
+  if (G.stuckAt !== G.moves && !G.stock.length && !freshMoves(G).length && !sideMove(G) && !planMove(G)) {
+    const g0 = G, h0 = G.hist.length, at = G.moves;
     whenFree(g0, 500, () => {
-      if (G.hist.length !== h0 || busy || !playing()) return;
+      if (G.moves !== at || G.stuckAt === at || G.hist.length !== h0 || busy || !playing()) return;
+      G.stuckAt = at; // only now: a dialog that did not get to open is asked for again
       countEnd(false); save(); // the stuck end counts the game as played, not won
       showModal(`<h2>${th('pavouk.stuck.title')}</h2><p>${th('pavouk.stuck.text')}</p>`,
         [{ text: th('pavouk.stuck.undo'), fn: undo }, { text: th('common.newGame'), fn: () => newGame() }, { text: th('pavouk.stuck.look'), cls: 'alt' }]);
@@ -619,15 +695,16 @@ function hint() {
   if (busy) { busyToast(); return; }
   if (!playing()) { toast(t('pavouk.toast.won')); return; }
   SEL = null; clearHint();
-  const M = freshMoves(G), side = M.length ? null : sideMove(G), m = M[0] || side; // side: a move that frees the next one
+  const m = planMove(G);
   const empty = G.tab.map((a, i) => a.length ? -1 : i).filter(i => i >= 0);
   let els = [], msg;
-  if (m && (side || m.sc >= 8 || empty.length || !G.stock.length)) {
+  if (m) {
     const run = G.tab[m.col].slice(m.idx), c = run[0], pile = G.tab[m.to];
     var hintMove = { col: m.col, idx: m.idx, to: m.to };
     run.forEach(x => els.push(EL[x]));
     els.push(pile.length ? EL[pile[pile.length - 1]] : SLOT.col[m.to]);
-    const full = m.sc >= 200;
+    const s = cloneG(G); moveRun(s, m.col, m.idx, m.to);
+    const full = fullAt(s, m.to);
     msg = pile.length ? t('pavouk.hint.onto', { card: nm(c), target: nm(pile[pile.length - 1]), full }) : t('pavouk.hint.toEmpty', { card: nm(c), full });
   } else if (G.stock.length && !dealBlocked(G)) {
     els = G.stock.slice(-COLS).map(c => EL[c]);
@@ -637,7 +714,8 @@ function hint() {
     els = empty.map(i => SLOT.col[i]);
     msg = t('pavouk.hint.fillEmpty');
   } else {
-    render(); toast(t('pavouk.toast.noUseful')); return;
+    // the same question as in checkEnd(), so Poradit never contradicts "Dál to nejde"
+    render(); toast(t(freshMoves(G).length || sideMove(G) ? 'pavouk.toast.noBetter' : 'pavouk.toast.noUseful'), 4500); return;
   }
   render();
   els.forEach(e => e.classList.add('hint'));
@@ -1073,7 +1151,10 @@ buildTable();
 const keep = saved && validGame(saved.game) && !(S.suits !== saved.game.suits && !saved.game.moves);
 if (keep) {
   G = saved.game; NS = G.suits;
-  if (playing() && collect(G)) { save(); setTimeout(checkEnd, 0); } // a completed run that did not get to fly away
+  if (playing()) {
+    if (collect(G)) save(); // a completed run that did not get to fly away
+    setTimeout(checkEnd, 0);
+  }
   render({ instant: true });
 } else { NS = S.suits; renderTray(); newGame(); }
 
@@ -1085,7 +1166,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 if (/[?&]menu(=|&|$)/.test(location.search)) $('#btnHome').hidden = false;
 
 // For testing
-window.Spider = { listMoves, freshMoves, runStart, collect, doMove, deal, hint, undo, newGame, get state() { return { S, G, ST, L, busy }; }, render: () => render() };
+window.Spider = { listMoves, freshMoves, planMove, runStart, collect, doMove, deal, hint, undo, newGame, get state() { return { S, G, ST, L, busy }; }, render: () => render() };
 })();
 </script>
 </body>

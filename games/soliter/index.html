@@ -126,6 +126,7 @@ a.round{text-decoration:none}
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -144,6 +145,7 @@ a.round{text-decoration:none}
 .swatch{height:96px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--tex),var(--grain,none),var(--tbl);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .mini{--cw:46px;--ch:64px;display:flex;gap:5px;justify-content:center}
 .mini .cd{position:relative;transform:none;flex:none;transition:none}
+@media (max-width:430px){.swatch .mini{--cw:36px;--ch:50px;gap:4px}}
 .notice{background:color-mix(in srgb,var(--pon) 18%,var(--pp));border:2px solid var(--pon);border-radius:14px;padding:14px;margin-top:12px;font-size:18px;line-height:1.35}
 .link{display:block;margin:18px auto 0;padding:12px 16px;font-size:18px;color:var(--psoft);text-decoration:underline}
 .stats{font-size:20px;line-height:1.5}
@@ -314,7 +316,8 @@ function svPlay(s, m) {
     const a = s.tab[m.col];
     run = a.splice(m.idx);
     if (a.length && s.down[m.col] >= a.length) s.down[m.col] = a.length - 1;
-  } else { run = s.T.splice(m.i, 1); s.p = m.i; }
+  } else if (m.k === 'f') run = [m.su * 13 + --s.f[m.su]]; // back from a foundation (only progress() does it)
+  else { run = s.T.splice(m.i, 1); s.p = m.i; }
   if (m.to < 0) s.f[suit(run[0])]++;
   else for (const c of run) s.tab[m.to].push(c);
 }
@@ -393,6 +396,47 @@ function solve(s0, n, limit, avoid) {
     const c = svClone(s); svPlay(c, m);
     if (rec(c)) return m;
     if (aborted) return null;
+  }
+  return null;
+}
+// The first move of the shortest way to real progress: a face-down card turned over or a card gone from the stock.
+// Unlike svMoves it also takes cards back from the foundations. Breadth first, so every followed hint shortens the
+// way and the hints never go in circles; safe cards go up at once, as in solve.
+// null = no way found (it can miss one that needs a safe card to stay down), undefined = not decided within the limit.
+function progress(s0, n, limit) {
+  // the stock never changes on the way, so a position is told by its columns; a move copies only the two it touches
+  const text = a => String.fromCharCode(...a.map(c => c + 60)), key = cols => cols.slice().sort().join('|');
+  const hidden = s => s.down.reduce((a, d) => a + d);
+  const cols0 = s0.tab.map(text), all = hidden(s0), seen = new Set([key(cols0)]), queue = [{ s: s0, cols: cols0, first: null }];
+  for (let q = 0; q < queue.length; q++) {
+    if (q >= limit) return undefined;
+    const { s, cols, first } = queue[q], M = [];
+    const done = svMoves(s, n).find(m => m.k === 'w' || (s.down[m.col] > 0 && m.idx === s.down[m.col]));
+    if (done) return first || done;
+    const tops = s.tab.map(a => a.length ? a[a.length - 1] : -1), empty = tops.indexOf(-1);
+    const add = (c, m) => {
+      for (let to = 0; to < 7; to++) if (tops[to] < 0 ? to === empty && rank(c) === 13 && m.idx !== 0 : canStack(c, tops[to])) M.push({ ...m, to });
+    };
+    s.tab.forEach((a, col) => {
+      for (let idx = s.down[col]; idx < a.length; idx++) add(a[idx], { k: 't', col, idx });
+      const c = tops[col];
+      if (c >= 0 && s.f[suit(c)] === rank(c) - 1) M.push({ k: 't', col, idx: a.length - 1, to: -1 });
+    });
+    s.f.forEach((k, su) => { if (k) add(su * 13 + k - 1, { k: 'f', su }); });
+    for (const m of M) {
+      const c = { tab: s.tab.slice(), down: s.down.slice(), T: s.T, p: s.p, f: s.f.slice() }, ct = cols.slice();
+      const step = x => {
+        const at = [x.col, x.to].filter(i => i >= 0);
+        for (const i of at) c.tab[i] = c.tab[i].slice();
+        svPlay(c, x);
+        for (const i of at) ct[i] = text(c.tab[i]);
+      };
+      step(m);
+      for (let x; (x = svSafeMove(c, n)) && x.k === 't';) step(x);
+      if (hidden(c) < all) return first || m;
+      const k = key(ct);
+      if (!seen.has(k)) { seen.add(k); queue.push({ s: c, cols: ct, first: first || m }); }
+    }
   }
   return null;
 }
@@ -668,6 +712,15 @@ const { NOTE_MS, validFlags, countEnd, markHinted, hintToast } = CARDS.statsKit(
 
 /* ---------- End of game ---------- */
 function hasUseful() { return svMoves(svFromPiles(G), G.draw).some(m => m.sc > 5); }
+// progress() for the cards on the table; the last answer is kept, because drawing asks about the same cards again
+const WAY_LIMIT = 2000; // about 0.05 s on a computer
+let wayKey = '', way = null;
+function findWay() {
+  // the move names columns by number, so their order belongs to the key (svKey sorts them)
+  const s = svFromPiles(G), k = JSON.stringify([s.tab, s.down, s.T, G.draw > 1 && s.p]);
+  if (k !== wayKey) { way = progress(s, G.draw, WAY_LIMIT); wayKey = k; }
+  return way;
+}
 function canFinish() {
   if (!playing() || G.down.some(d => d > 0)) return false;
   const s = svFromPiles(G);
@@ -730,10 +783,11 @@ function checkEnd() {
   // asked once per position of the laid-out cards (drawing from the stock does not ask again)
   const stuckKey = G.tab.map(a => a.length).join() + '|' + G.down.join() + '|' + G.found.map(a => a.length).join();
   if (G.stuckAt !== stuckKey && !hasUseful()) {
-    G.stuckAt = stuckKey; save();
-    const g0 = G, h0 = G.hist.length;
+    const g0 = G, h0 = G.hist.length, m0 = G.moves;
     whenFree(g0, 500, () => {
-      if (G.hist.length !== h0 || busy || !playing()) return;
+      if (G.hist.length !== h0 || G.moves !== m0 || G.stuckAt === stuckKey || busy || !playing()) return;
+      if (findWay()) return; // not decided counts as stuck: a lost game must end, and a later win still counts
+      G.stuckAt = stuckKey;
       countEnd(false); save(); // the stuck end counts the game as played, not won
       showModal(`<h2>${th('soliter.stuck.title')}</h2><p>${th('soliter.stuck.text')}</p>`,
         [{ text: th('soliter.stuck.undo'), fn: undo }, { text: th('common.newGame'), fn: () => newGame() }, { text: th('soliter.stuck.look'), cls: 'alt' }]);
@@ -766,7 +820,7 @@ function showHint() {
   const played = G.hist.map(h => {
     try { const t = svFromPiles(JSON.parse(h)); for (let x; (x = svSafeMove(t, G.draw));) svPlay(t, x); return svKey(t, G.draw); } catch (e) { return ''; }
   });
-  const m = (played.length && solve(s, G.draw, lim, played)) || solve(s, G.draw, lim) || svMoves(s, G.draw).find(x => x.sc > 5);
+  const m = (played.length && solve(s, G.draw, lim, played)) || solve(s, G.draw, lim) || svSafeMove(s, G.draw) || findWay() || svMoves(s, G.draw).find(x => x.sc > 5);
   if (!m) { render(); toast(t('soliter.toast.noUseful')); return; }
   const els = [];
   let msg;
@@ -774,7 +828,7 @@ function showHint() {
     els.push(G.stock.length ? EL[G.stock[G.stock.length - 1]] : SLOT.stock);
     msg = t(G.stock.length ? 'soliter.hint.draw' : 'soliter.hint.redeal');
   } else {
-    const src = m.k === 'w' ? { t: 'waste' } : { t: 'tab', col: m.col, idx: m.idx };
+    const src = m.k === 'w' ? { t: 'waste' } : m.k === 'f' ? { t: 'found', s: m.su } : { t: 'tab', col: m.col, idx: m.idx };
     const run = runOf(src), c = run[0];
     var hintMove = { src, dest: m.to < 0 ? { t: 'found' } : { t: 'tab', col: m.to } };
     run.forEach(x => els.push(EL[x]));
@@ -1011,11 +1065,11 @@ function tap(hit) {
     if (l.t === 'tab' && l.idx < G.down[l.col]) { toast(t('soliter.toast.faceDown')); return; }
     if (l.t === 'waste' && !l.top) { toast(t('soliter.toast.topOnly')); return; }
     if (!src) return;
-    if (S.mode === 'tap' && src.t === 'found') { toast(t('soliter.toast.dragBack')); return; }
     if (S.mode === 'tap') {
       // any card of the hinted run (they all blink) does the hinted move
       const h = hinted && hinted.src;
       if (h && (sameSrc(src, h) || src.t === 'tab' && h.t === 'tab' && src.col === h.col && src.idx >= h.idx) && !why(h, hinted.dest)) { doMove(h, hinted.dest); return; }
+      if (src.t === 'found') { toast(t('soliter.toast.dragBack')); return; }
       autoMove(src);
     }
     else { SEL = src; buzz(8); render(); }
@@ -1246,6 +1300,7 @@ buildTable();
 if (saved && validGame(saved.game) && !(!saved.game.moves && (S.draw !== saved.game.draw || S.deal !== dealOf(saved.game)))) {
   G = saved.game;
   render({ instant: true });
+  if (hasProgress()) setTimeout(checkEnd, 0); // closed before "Dál to nejde" got to open
 } else { renderTray(); newGame(); }
 
 const relayout = () => { if (!G || PD) return; render({ instant: true }); };
@@ -1256,7 +1311,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 if (/[?&]menu(=|&|$)/.test(location.search)) $('#btnHome').hidden = false;
 
 // For testing
-window.Solitaire = { solve, solvableDeck, dealFrom, svFromPiles, artSVG, doMove, draw, canFinish, get state() { return { S, G, ST }; }, render: () => render() };
+window.Solitaire = { solve, progress, solvableDeck, dealFrom, svFromPiles, artSVG, doMove, draw, canFinish, get state() { return { S, G, ST }; }, render: () => render() };
 })();
 </script>
 </body>
