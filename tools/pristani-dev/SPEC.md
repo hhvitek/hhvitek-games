@@ -137,11 +137,11 @@ per aid (`bests[missionId + (aid ? '+a' : '')]`); stars count either way.
 - Top bar (game theme): home (hidden without `?menu`), **"Mise"** button in place of "Nová hra" (opens the mission
   list; like Kočka's Deníček this game has no "Nová hra": a flight is short and "Znovu" restarts it at once, no
   confirmation), `<h1>Přistání</h1>`, "?" and settings.
-- Below it a HUD row: mission name, Výška (m), Rychlost ↓ and ↔ (m/s, green when safe for touchdown, red otherwise),
+- Below it a HUD row: mission name, Výška (m), Rychlost ↓ and ↔ (m/s, green / red as described in section 9),
   Palivo (bar), Zážehy (when limited), wind arrow with m/s. Compact, readable, no overlap at 360 px.
 - The scene canvas fills the rest down to the bottom safe area; the control zones lie over its lower part.
 - **Briefing** (before each flight, small card over the scene, not a paper screen): mission name, one sentence of
-  what is new, conditions, the best stars; big "Start" (a tap anywhere also starts; the first touch never burns).
+  what is new, conditions, the best stars; big "Start" (a tap anywhere also starts; that finger, and one put down in the first 0.5 s, burn only after 0.35 s of holding, two thumbs together, so a tap or a double tap never burns).
 - **Result card** (over the scene after the outcome animation): "Přistáno!" with stars and the 4 score lines and the
   points, "Nový rekord" when it is; or the failure reason. Buttons "Znovu" (primary on failure) and "Další mise"
   (primary on success), "Mise".
@@ -273,6 +273,11 @@ sea**. Angles inside a flight are **radians, positive = nose to the right** (clo
 - **HUD row**: two lines. Line 1: mission label, Zážehy pips, wind, the pause button (it moved here from line 2 so the
   four gauges fit at 360 px). Line 2: Výška m, Dolů m/s, Bokem m/s, Palivo bar. The speeds are neutral high up and turn
   green/red only below about 150 m or once the legs are out (constant red while falling from 3 km was just noise).
+  Red says the same as the tips and the help (`redDown(h)`): Dolů is red above `downLimit(h)` (section 10) with the
+  engine off and above the governor's descent + 0.5 m/s (at least the touchdown limit) with it on, and whenever
+  "Brzdi!" is up, at any height; Bokem is red over 2 m/s only below 30 m, neutral higher up, where the rocket has to
+  fly sideways to reach the pad. (Before, both were red above the touchdown limits, so about 10 s of every correct
+  descent was red.) On the result card and in the row a value over its limit is rounded up, never to the limit itself.
 - **Ghost storage**: `ghosts[missionId] = { s: score, d: [x, y, a, throttle, …] }` (10 Hz, rounded), not a bare array,
   so a better flight replaces it only when its score is higher. Ghosts are kept for the 24 missions, not for the daily.
 - **Daily**: `daily = { date, best, stars, streak, lastLanded }` (stars added). Its best is one number for the day,
@@ -319,7 +324,8 @@ přistát" section, and a setting **"Rady během letu"** (`tips`, on by default)
   applies: "Brzdi! Drž motor" (engine off and faster down than `downLimit(h)`: the engine's braking with room for a
   late reaction, `sqrt(c × brake × h) + 1` with c = 0.8, or 1.2 with limited ignitions where a burn started that early
   would empty the small tank, capped at 1 + h/4 near the ground; the "Dolů" box blinks; once the engine is held it
-  stays until the governor has the rocket on its gentle descent), "Narovnej raketu" (below 15 m, tilted over 6° to
+  stays until the governor has the rocket on its gentle descent, or within the touchdown limit; it comes back when a held
+  engine cannot follow that descent, because the braking started too late), "Narovnej raketu" (below 15 m, tilted over 6° to
   the deck), "Letíš doprava – nakloň raketu doleva" (below 30 m, sideways over 1.6 m/s), "Plošina je vpravo –
   nakloň raketu doprava" (above 50 m, the no-engine impact more than 1.5 pad half-widths off), "Drž motor až na zem,
   raketa dosedne sama" (calm: the engine held below 45 m). "Stoupáš – pusť motor" is gone with the governor (a held

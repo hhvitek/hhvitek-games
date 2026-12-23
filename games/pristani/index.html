@@ -103,14 +103,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #hIgn.flash,#hFuelBox.flash{animation:hflash .9s}
 @keyframes hflash{0%,60%{color:var(--bad);transform:scale(1.08)}100%{transform:none}}
 .hrow2{display:flex;gap:6px;align-items:stretch}
-.g{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:3px 6px 4px;border-radius:10px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--chip-line);transition:box-shadow .2s}
+.g{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:3px 4px 4px;border-radius:10px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--chip-line);transition:box-shadow .2s}
 .g small{font-size:11px;font-weight:700;letter-spacing:0;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .g b{font-size:19px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
 .g.ok b{color:var(--good)}
 .g.bad b{color:var(--bad)}
 .g.ok{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--good) 55%,transparent)}
 .g.bad{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--bad) 55%,transparent)}
-.g.fuel{flex:1.15 1 0}
 .fbar{display:block;height:9px;margin:5px 0 3px;border-radius:5px;background:var(--track);overflow:hidden}
 .fbar i{display:block;height:100%;width:100%;border-radius:5px;background:var(--good);transform-origin:left center}
 .g.fuel.low .fbar i{background:var(--warn)}
@@ -217,6 +216,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .card h3{font-size:23px;margin-bottom:4px;color:var(--pink)}
 .field{padding:14px 0;border-top:2px solid var(--pline)}
 .card h3 + .field{border-top:0}
+.card > :not(h3,.field) + .field{margin-top:14px} /* the line never touches the tiles or the note above it */
 .flabel{font-size:20px;font-weight:700;margin-bottom:6px}
 .fnote{font-size:18px;color:var(--psoft);margin-top:8px;line-height:1.35}
 .opt{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:16px;border:3px solid var(--pline);margin-top:10px;background:var(--popt);color:var(--pink)}
@@ -1261,7 +1261,7 @@ const chapterName = n => t(CHAPTER_TEXT[n].name);
 const dailyShort = m => t(DAILY_SHORT[m.desc] || DAILY_SHORT.calm);
 const dailyWhat = m => t(DAILY_WHAT[m.desc] || DAILY_WHAT.calm) + (m.ignitions ? ' ' + t('pristani.daily.ign', { n: m.ignitions }) : '');
 const missionWhat = m => m.chapter ? t(MISSION_TEXT[m.id].what) : dailyWhat(m);
-const dateStr = () => { try { return new Date().toLocaleDateString(I18N.lang === 'pseudo' ? 'cs' : I18N.lang, { day: 'numeric', month: 'numeric', year: 'numeric' }); } catch (e) { return today(); } };
+const dateStr = () => { try { return new Date().toLocaleDateString({ pseudo: 'cs', en: 'en-GB' }[I18N.lang] || I18N.lang, { day: 'numeric', month: 'numeric', year: 'numeric' }); } catch (e) { return today(); } };
 // today's daily: its best and stars count only today; the streak lives while yesterday or today was landed
 function dailyInfo() {
   const d = P.daily, t = today();
@@ -3031,7 +3031,7 @@ function newFlight() {
   rX = pX = F.x; rY = pY = F.y; rA = pA = F.a;
   ghost = M.chapter ? P.ghosts[M.id] || null : null;
   flightAid = S.aid; resultShown = false; slapped = false; ignGone = false; outcomeRes = null; acc = 0; camSnap = true;
-  tipNow = ''; tipHeld = 0; tipCheck = 0; tipDir = '';
+  tipNow = ''; tipHeld = 0; tipCheck = 0; tipDir = ''; keepUntil = 0;
   for (const p of ptrs.values()) p.ign = true; // a finger already down never burns the new flight
 }
 // the briefing of a mission: the rocket hangs at the start, a card says what is new
@@ -3052,12 +3052,12 @@ function startFlight(force) {
   if (staleDaily()) { freshDaily(); return; }
   SND.init(); SND.resume();
   if (S.ctl === 'tilt') initSensor(true);
-  for (const p of ptrs.values()) p.ign = true; // rule of the briefing: the tap that starts never burns
-  noBurnUntil = performance.now() + 350;
+  for (const p of ptrs.values()) p.from = performance.now() + HOLD; // put down on the briefing: burns only when held on
+  noBurnUntil = performance.now() + 500;
   flightAid = S.aid; // the aid may have been switched in the settings while the briefing was up
   setMode('fly');
 }
-function retry() { if (staleDaily()) { freshDaily(); return; } newFlight(); noBurnUntil = performance.now() + 350; SND.init(); SND.resume(); if (S.ctl === 'tilt') initSensor(true); setMode('fly'); }
+function retry() { if (staleDaily()) { freshDaily(); return; } newFlight(); noBurnUntil = performance.now() + 500; SND.init(); SND.resume(); if (S.ctl === 'tilt') initSensor(true); setMode('fly'); }
 function nextMission() {
   const i = MIDS.indexOf(M.id);
   if (i >= 0 && i < MIDS.length - 1 && isUnlocked(i + 1)) openMission(MIDS[i + 1]); else openMissions();
@@ -3090,10 +3090,17 @@ function showPauseCard() {
     <div class="cfoot"><button data-act="retry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>${th('pristani.retry')}</button><button class="pri" data-act="resume">${th('pristani.pause.resume')}</button></div>`;
   c.hidden = false;
 }
+// with few ignitions a burn cut by the pause goes on by itself after it until a finger burns again (at most 1 s): the
+// engine off for 0.3 s would cost an ignition, and with a single one the flight
+let keepUntil = 0;
 function resume() {
   if (!paused) return;
   paused = false; $('#pausecard').hidden = true; lastT = 0;
   for (const p of ptrs.values()) p.ign = true;
+  if (mode === 'fly' && M.ignitions) {
+    if (F.session) keepUntil = performance.now() + 1000;
+    else noBurnUntil = performance.now() + 500; // a double tap must not spend an ignition
+  }
   if (S.ctl === 'tilt' && mode === 'fly') initSensor(); // the mode may have been chosen in the settings meanwhile
   SND.resume(); showControls();
 }
@@ -3101,7 +3108,8 @@ const LANDSCAPE = matchMedia('(orientation:landscape) and (max-height:500px)'); 
 let postAt = 0;
 // taps on the result card's buttons and on the mission tiles wait 350 ms after they appear: the card may come up under
 // a finger still down (the tap that skipped the outcome), and a double tap on Mise must not pick a mission
-let resultAt = 0, missionsAt = 0;
+let resultAt = 0, missionsAt = 0, downAt = 0;
+addEventListener('pointerdown', () => { downAt = performance.now(); }, true);
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = lastT ? (now - lastT) / 1000 : 1 / 60;
@@ -3173,6 +3181,7 @@ function skipToResult() {
 function stepOnce() {
   pX = F.x; pY = F.y; pA = F.a;
   lastInp = mode === 'fly' ? inputNow() : NONE;
+  if (keepUntil) { if (lastInp.burn || mode !== 'fly' || performance.now() > keepUntil) keepUntil = 0; else lastInp = Object.assign({}, lastInp, { burn: true }); }
   E.step(F, lastInp, DT);
   if (F.phase === 'flying' && F.n % 12 === 0 && rec.length < 4 * 890) rec.push(r1(F.x), r1(F.y), r3(F.a), r1(F.throttle));
 }
@@ -3215,11 +3224,13 @@ const OUT = {
   tilt: ['pristani.out.tilt.title', 'pristani.out.tilt.detail'], edge: ['pristani.out.edge.title', 'pristani.out.edge.detail'],
   offPad: ['pristani.out.offPad.title', 'pristani.out.offPad.detail'], away: ['pristani.out.away.title', 'pristani.out.away.detail'],
 };
+// a value over its limit is rounded up, so it never reads as the limit itself ("2,0 m/s, nejvýš 2 m/s")
+const overUp = (v, lim, d = 1) => v > lim ? Math.ceil(v * 10 ** d) / 10 ** d : v;
 function outcomeText(i) {
   if (!i) return { title: '', detail: '' };
   const L = i.limits, sea = i.sea;
-  const p = { landed: { vDown: num(i.vDown), dist: num(i.dist) }, fastDown: { vDown: num(i.vDown), max: L.vDown }, fastSide: { v: num(i.vSide), max: L.vSide },
-    noLegs: { alt: i.legAlt }, tilt: { tilt: num(i.tilt), max: L.tilt }, edge: { off: num(i.footOff) }, offPad: { n: sea ? num(i.miss, 0) : num(i.dist, 0) }, away: {} }[i.reason];
+  const p = { landed: { vDown: num(i.vDown), dist: num(i.dist) }, fastDown: { vDown: num(overUp(i.vDown, L.vDown)), max: L.vDown }, fastSide: { v: num(overUp(i.vSide, L.vSide)), max: L.vSide },
+    noLegs: { alt: i.legAlt }, tilt: { tilt: num(overUp(i.tilt, L.tilt)), max: L.tilt }, edge: { off: num(overUp(i.footOff, 0)) }, offPad: { n: sea ? num(overUp(i.miss, 0, 0), 0) : num(i.dist, 0) }, away: {} }[i.reason];
   const k = OUT[i.reason];
   return { title: t(k[0], { sea }), detail: t(k[1], Object.assign({ sea }, p)) + (i.fuelOut ? ' ' + t('pristani.out.fuelOut') : '') };
 }
@@ -3281,10 +3292,16 @@ function zoneOf(p) {
   }
   return null;
 }
+// a finger that does not burn: down since before the flight, or not held long enough yet (from). The finger that starts
+// the flight or ends a pause, and one put down right after a start, burn only when held: a tap or a double tap never does
+const HOLD = 350;
+const idle = p => p.ign || performance.now() < p.from;
+// two thumbs put down one after the other light together, else the rocket would lean to the first one's side
+const burnFrom = (now, wait) => Math.max(0, ...[...ptrs.values()].filter(p => !p.ign && p.from > now).map(p => p.from)) || (wait ? now + HOLD : 0);
 function inputNow() {
   if (auto) return E.autopilot(F, auto);
   let L = false, R = false, B = false;
-  for (const p of ptrs.values()) { if (p.ign) continue; const z = p.bOnly ? 'B' : zoneOf(p); if (z === 'L') L = true; else if (z === 'R') R = true; else if (z === 'B') B = true; }
+  for (const p of ptrs.values()) { if (idle(p)) continue; const z = p.bOnly ? 'B' : zoneOf(p); if (z === 'L') L = true; else if (z === 'R') R = true; else if (z === 'B') B = true; }
   const c = ctlNow();
   if (c === 'thumbs') { const burn = L || R || B || keys.B; return { left: (L && !R) || (keys.L && !keys.R), right: (R && !L) || (keys.R && !keys.L), burn }; }
   if (c === 'buttons') return { left: L || keys.L, right: R || keys.R, burn: B || keys.B };
@@ -3297,10 +3314,20 @@ stage.addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return; // the cards' own buttons
   const p = local(e);
   const now = performance.now();
-  if (mode === 'brief') { if (now - briefAt > 400) startFlight(); ptrs.set(e.pointerId, { x: p.x, y: p.y, ign: true }); return; }
-  if (paused && mode === 'fly') { resume(); ptrs.set(e.pointerId, { x: p.x, y: p.y, ign: true }); return; }
+  if (mode === 'brief') {
+    if (now - briefAt > 400) startFlight();
+    ptrs.set(e.pointerId, { x: p.x, y: p.y, ign: false, from: burnFrom(now, true) });
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    return;
+  }
+  if (paused && mode === 'fly') {
+    resume();
+    ptrs.set(e.pointerId, { x: p.x, y: p.y, ign: false, from: burnFrom(now, true) });
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    return;
+  }
   if (mode === 'post' && now - postAt > 500 && !F.over) { skipToResult(); return; } // a tap after the outcome: straight to the card
-  ptrs.set(e.pointerId, { x: p.x, y: p.y, ign: mode !== 'fly' || now < noBurnUntil });
+  ptrs.set(e.pointerId, { x: p.x, y: p.y, ign: mode !== 'fly', from: burnFrom(now, now < noBurnUntil) });
   try { stage.setPointerCapture(e.pointerId); } catch (err) {}
   e.preventDefault();
 });
@@ -3326,7 +3353,8 @@ addEventListener('keyup', e => { keyHeld.delete(e.key); const k = KEYMAP[e.key];
 // the cards' buttons
 for (const id of ['#brief', '#result', '#pausecard']) $(id).addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
-  if (id === '#result' && performance.now() - resultAt < 350) return;
+  // (a touch that began before the card was there is not meant for it, however long it lasted; detail 0 = no touch)
+  if (id === '#result' && (performance.now() - resultAt < 350 || (e.detail && downAt < resultAt))) return;
   const a = b.dataset.act;
   if (a === 'start') startFlight();
   else if (a === 'retry') retry();
@@ -3400,11 +3428,16 @@ function downLimit(h) {
 }
 // about the speed down a held engine keeps at this height (the governor's target and its small lag)
 function govSpeed(h) { return 1.3 * (E.GOV.base + E.GOV.slope * Math.min(Math.max(0, h), E.GOV.top)); }
+// with the engine on: the gentle descent it settles into, never less than what a touchdown allows
+function heldLimit(h) { return Math.max(govSpeed(h) + .5, LIMITS.vDown); }
+// "Brzdi!" comes and the "Dolů" box is red above this
+function redDown(h) { return h <= .5 ? LIMITS.vDown : F.burning ? Math.max(heldLimit(h), downLimit(h)) : downLimit(h); }
+const LOW = 30; // m: from here down a sideways speed has to be gone (the tip and the red "Bokem" box)
 function tipFor() {
   const rel = E.relSpeed(F), h = F.alt, tilt = (F.a - F.deck.a) / E.DEG, lit = F.fuel > 0 && (F.ignLeft !== 0 || F.session);
-  if (lit && h > .5 && (F.burning ? tipNow === 'fast' && rel.down > govSpeed(h) + .5 : rel.down > downLimit(h))) return 'fast';
+  if (lit && h > .5 && rel.down > (F.burning && tipNow === 'fast' ? heldLimit(h) : redDown(h))) return 'fast';
   if (h < 15 && Math.abs(tilt) > 6) return 'tilt';
-  if (h < 30 && Math.abs(rel.side) > LIMITS.vSide * .8) return 'side';
+  if (h < LOW && Math.abs(rel.side) > LIMITS.vSide * .8) return 'side';
   if (h > 50 && tipDir && (!M.ignitions || F.session)) return 'dir'; // with few ignitions tilting (= burning) early wastes them
   if (F.burning && h < E.GOV.top) return 'hold';
   return '';
@@ -3446,16 +3479,18 @@ function updateHud() {
   const fl = F.phase === 'flying';
   const rel = E.relSpeed(F), vd = rel.down, vs = rel.side, near = F.alt < Math.max(150, M.legAlt * 1.3) || F.legsOut;
   const o = F.outcome;
-  const shownVd = fl ? vd : o ? o.vDown : 0, shownVs = fl ? Math.abs(vs) : o ? o.vSide : 0;
+  const shownVd = fl ? vd : o ? overUp(o.vDown, LIMITS.vDown) : 0, shownVs = fl ? Math.abs(vs) : o ? overUp(o.vSide, LIMITS.vSide) : 0;
   hset($('#hMission'), 'mis', `<b>${mLabel(M)}</b> ${esc(M.chapter ? missionName(M) : dailyShort(M))}`, 'innerHTML');
   hset($('#gAlt b'), 'alt', thou(fl ? F.alt : 0));
   const up = fl && shownVd < -.05;
   hset($('#gVy small'), 'vyl', t(up ? 'pristani.hud.up' : 'pristani.hud.down'));
   hset($('#gVy b'), 'vy', (up ? '↑ ' : '') + num(Math.abs(shownVd)));
   hset($('#gVx b'), 'vx', (fl && Math.abs(vs) >= .05 ? (vs < 0 ? '← ' : '') : '') + num(shownVs) + (fl && vs >= .05 ? ' →' : ''));
-  const cls = (v, lim) => !near && fl ? 'g' : v <= lim ? 'g ok' : 'g bad';
-  hset($('#gVy'), 'vyc', o ? (o.vDown <= LIMITS.vDown ? 'g ok' : 'g bad') : cls(Math.max(0, vd), LIMITS.vDown) + (tipNow === 'fast' && fl ? ' warn' : ''), 'className');
-  hset($('#gVx'), 'vxc', o ? (o.vSide <= LIMITS.vSide ? 'g ok' : 'g bad') : cls(Math.abs(vs), LIMITS.vSide), 'className');
+  // red says the same as the tips and the help: down = too fast for this height, sideways = only low above the ground
+  // (higher up the rocket has to fly sideways to reach the pad)
+  const fast = tipNow === 'fast' && fl, side = Math.abs(vs) <= LIMITS.vSide ? 'g ok' : F.alt < LOW ? 'g bad' : 'g';
+  hset($('#gVy'), 'vyc', o ? (o.vDown <= LIMITS.vDown ? 'g ok' : 'g bad') : fast ? 'g bad warn' : !near ? 'g' : vd <= redDown(F.alt) ? 'g ok' : 'g bad', 'className');
+  hset($('#gVx'), 'vxc', o ? (o.vSide <= LIMITS.vSide ? 'g ok' : 'g bad') : near ? side : 'g', 'className');
   const fr = clamp(F.fuel / F.fuel0, 0, 1);
   hset($('#hFuel').style, 'fuel', `scaleX(${fr.toFixed(3)})`, 'transform');
   hset($('#hFuelBox'), 'fuelc', 'g fuel' + (fr <= 0 ? ' empty' : fr < .25 ? ' low' : ''), 'className');
@@ -3476,7 +3511,7 @@ function updateHud() {
   // the control marks light up under the fingers
   const c = ctlNow();
   if (mode === 'fly' && !paused) {
-    const inp = lastInp, held = side => [...ptrs.values()].some(p => !p.ign && (side ? p.x >= W / 2 : p.x < W / 2));
+    const inp = lastInp, held = side => [...ptrs.values()].some(p => !idle(p) && (side ? p.x >= W / 2 : p.x < W / 2));
     const L = !!inp.left || (inp.steer < -.3), R = !!inp.right || (inp.steer > .3);
     if (c === 'thumbs') {
       // the pad behind a zone (high up it may sit low on the screen): that zone turns see-through
@@ -3663,6 +3698,15 @@ function renderHelp() {
       <p>${th('pristani.help.about.1')}</p>
       <p>${th('pristani.help.about.2')}</p>
     </section>
+    <section class="card help"><h3>${th('pristani.help.controls')}</h3>
+      <ul>
+        <li>${th('pristani.help.ctl.thumbs')}</li>
+        <li>${th('pristani.help.ctl.buttons')}</li>
+        <li>${th('pristani.help.ctl.tilt')}</li>
+        <li>${th('pristani.help.ctl.delay')}</li>
+        <li>${th('pristani.help.ctl.keys')}</li>
+      </ul>
+    </section>
     <section class="card help"><h3>${th('pristani.help.how')}</h3>
       <ul>
         <li>${th('pristani.help.how.1')}</li>
@@ -3673,15 +3717,6 @@ function renderHelp() {
       <p>${th('pristani.help.limits')}</p>
       <div class="lim"><b>${th('pristani.help.lim.speed', { n: LIMITS.vDown })}</b><span>${th('pristani.help.lim.down')}</span><b>${th('pristani.help.lim.speed', { n: LIMITS.vSide })}</b><span>${th('pristani.help.lim.side')}</span><b>${th('pristani.help.lim.tilt', { n: LIMITS.tilt })}</b><span>${th('pristani.help.lim.tiltLabel')}</span></div>
       <p style="margin-top:10px">${th('pristani.help.how.after')}</p>
-    </section>
-    <section class="card help"><h3>${th('pristani.help.controls')}</h3>
-      <ul>
-        <li>${th('pristani.help.ctl.thumbs')}</li>
-        <li>${th('pristani.help.ctl.buttons')}</li>
-        <li>${th('pristani.help.ctl.tilt')}</li>
-        <li>${th('pristani.help.ctl.delay')}</li>
-        <li>${th('pristani.help.ctl.keys')}</li>
-      </ul>
     </section>
     <section class="card help"><h3>${th('pristani.help.points')}</h3>
       <p>${th('pristani.help.points.intro')}</p>

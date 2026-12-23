@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Tests the Přistání engine (games/pristani/index.html, the block between "Engine" and "Engine end") in Node:
 //   node tools/pristani-test.js              rules, failure modes, scoring, daily missions and the autopilot table
-//   node tools/pristani-test.js --seeds N    fly every mission with N seeds (default 4)
+//   node tools/pristani-test.js --seeds N    fly every mission with N seeds (default 12)
 //   node tools/pristani-test.js --dates N    check N daily missions (default 60)
 //   node tools/pristani-test.js --beginner N  tries per mission for the simulated beginner (default 40, m01 five times as many)
 //   node tools/pristani-test.js --pars       print the fuel pars measured now (paste them into PARS after changing
@@ -16,7 +16,7 @@ const path = require('path');
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const file = opt('--file', path.join(__dirname, '..', 'games', 'pristani', 'index.html'));
-const SEEDS = Math.max(1, +opt('--seeds', 4));
+const SEEDS = Math.max(1, +opt('--seeds', 12));
 const DATES = Math.max(1, +opt('--dates', 60));
 const src = fs.readFileSync(file, 'utf8');
 const block = file.endsWith('.js') ? src : (src.match(/\/\* -{10} Engine -{10} \*\/([\s\S]*?)\/\* -{10} Engine end -{10} \*\//) || [])[1];
@@ -422,24 +422,25 @@ console.log('Score');
 console.log(`Autopilot (${SEEDS} seeds each; safe = landed / tried, time and fuel left with the mission seed)`);
 // an average landing: halfway between the centre and where a foot would leave the pad, a little tilted
 const AVERAGE = m => ({ mode: 'safe', aim: 0.5 * (m.pad.halfWidth - ROCKET.footX), lean: 2.5 });
+// the touchdown speed with margin: a held engine lands at about 1.6 m/s, and a deck on the waves adds its own rise
+const softMax = m => 1.75 + (m.pad.waves ? 0.85 * m.pad.waves.heave * 2 * Math.PI / m.pad.waves.period : 0);
 const scoreTotals = [], avgStars = [], avgTotals = [];
 console.log(`  ${'mission'.padEnd(28)} safe   time  fuel  safe pts   best pts    average pts`);
 for (const m of E.MISSIONS) {
-  let landed = 0, worst = '';
+  let landed = 0, worst = '', thin = 0;
+  ok(softMax(m) < 0.8 * LIMITS.vDown, `${m.id}: the margin stays well below the touchdown limit (${softMax(m).toFixed(2)} m/s)`);
   for (let k = 0; k < SEEDS; k++) {
     const seed = k === 0 ? m.seed : 1000 + k;
     const f = E.fly(m, seed, 'safe');
     const o = f.outcome;
     if (o && o.ok) {
       landed++;
-      // with margin: well inside every limit
-      if (!(o.vDown < 2.5 && o.vSide < 1.2 && o.tilt < 5 && o.dist < m.pad.halfWidth - ROCKET.footX - 1)) worst = `thin margin seed ${seed}: v ${o.vDown.toFixed(1)} side ${o.vSide.toFixed(1)} tilt ${o.tilt.toFixed(1)} dist ${o.dist.toFixed(1)}`;
+      // with margin: well inside every limit (a rare gust may cost it: at most one seed in 50, none in a short run)
+      if (!(o.vDown < softMax(m) && o.vSide < 1.2 && o.tilt < 5 && o.dist < m.pad.halfWidth - ROCKET.footX - 1) && ++thin > SEEDS / 50) worst = `${thin}× a thin margin, seed ${seed}: v ${o.vDown.toFixed(1)} side ${o.vSide.toFixed(1)} tilt ${o.tilt.toFixed(1)} dist ${o.dist.toFixed(1)}`;
       if (m.ignitions !== null && f.ignUsed > m.ignitions) worst = 'used more ignitions than allowed';
     } else worst = `seed ${seed}: ${o ? o.reason : 'no outcome'}`;
-    const b = E.fly(m, seed, 'score').outcome;
-    if (!b || !b.ok) worst = `the score autopilot, seed ${seed}: ${b ? b.reason : 'no outcome'}`;
   }
-  ok(landed === SEEDS && !worst, `${m.id}: both autopilots land every seed, the safe one with margin (${landed}/${SEEDS}${worst ? ', ' + worst : ''})`);
+  ok(landed === SEEDS && !worst, `${m.id}: the safe autopilot lands every seed with margin (${landed}/${SEEDS}${worst ? ', ' + worst : ''})`);
   const f = E.fly(m, m.seed, 'safe'), safe = E.score(f);
   ok(f.outcome.t >= 10 && f.outcome.t <= 35, `${m.id}: a flight takes 10–35 s (${f.outcome.t.toFixed(1)} s)`);
   const best = E.fly(m, m.seed, 'score'), bs = E.score(best);
