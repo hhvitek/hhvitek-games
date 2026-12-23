@@ -63,6 +63,7 @@ The template (`games/_template/index.html` and `texts.js`) shows all of it; `gam
 README.md               Czech overview for people: game table, how to use, images, contact (repository URL) and the web address; keep in sync with CONTACT_URL and SITE_URL in index.html
 CLAUDE.md               this file: rules for the agent
 TODO.md                 what is left to do and open questions for the user (done items are deleted)
+decisions/              Czech logs of what the agent decided by itself during a long autonomous run, most severe first
 CHANGELOG.md            Czech "Co je nového" for players: "## Nevydáno" collects lines until the next release, then "## X.Y.Z – YYYY-MM-DD" sections
 version.js              globalThis.APP_VERSION = { version, date } and APP_CHANGES (every release); written only by tools/release.js
 .github/workflows/deploy.yml  puts a release tag vX.Y.Z on GitHub Pages (checks it with tools/release.js --verify and tools/check.js)
