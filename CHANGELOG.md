@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+## 1.0.39 – 2026-12-23
+
 - **Všechny hry:** když se tlačítkem Zpět v telefonu vrátíš do dřív otevřené hry, nebo ji máš otevřenou dvakrát, nepřepíše už novější uloženou hru, rekordy ani statistiky.
 - **Všechny hry:** rychlé dvojí ťuknutí už omylem nezmáčkne tlačítko, které se právě objevilo pod prstem. Dřív třeba „Rozumím“ na konci nápovědy spustilo Poradit.
 - Kočka: ťuknutí na kočku na návštěvě nebo na Aničku otevře nabídku a nezmáčkne zároveň tlačítko pod prstem.

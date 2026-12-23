@@ -1,7 +1,38 @@
 // The app version, shown in the launcher's Nastavení and used by sw.js to name its cache.
 // Written by tools/release.js from CHANGELOG.md: never edit by hand.
-globalThis.APP_VERSION = { version: '1.0.38', date: '2026-12-22' };
+globalThis.APP_VERSION = { version: '1.0.39', date: '2026-12-23' };
 globalThis.APP_CHANGES = [
+  {
+    "version": "1.0.39",
+    "date": "2026-12-23",
+    "items": [
+      "**Všechny hry:** když se tlačítkem Zpět v telefonu vrátíš do dřív otevřené hry, nebo ji máš otevřenou dvakrát, nepřepíše už novější uloženou hru, rekordy ani statistiky.",
+      "**Všechny hry:** rychlé dvojí ťuknutí už omylem nezmáčkne tlačítko, které se právě objevilo pod prstem. Dřív třeba „Rozumím“ na konci nápovědy spustilo Poradit.",
+      "Kočka: ťuknutí na kočku na návštěvě nebo na Aničku otevře nabídku a nezmáčkne zároveň tlačítko pod prstem.",
+      "Kočka: v Obchůdku už po prodeji omylem nic nekoupíš a z alba se smaže vždy ta fotka, kterou vybereš.",
+      "Kočka: nábytek při minihrách a výcviku stojí na svém místě, Chyť myšku se hraje v kuchyni a na nízkém displeji je Koxa na okně vidět celá.",
+      "Kočka: Koxu jde zavolat ze stromu, i když tam usnula, a laser ji už nevytrhne z klína, úkrytu ani ze stromu.",
+      "Kočka: opravené hlášky a nápověda, správně i s jinými jmény než Koxa.",
+      "Sudoku: Pokus si pamatuje opravené číslo a při zahození vyškrtne to správné. Když číslo v poznámkách políčka není, zahodí se bez ptaní.",
+      "Solitér: „Dál to nejde“ i Poradit počítají i s vrácením karty z hromádky, takže hra už nevzdává partie, které jde dohrát.",
+      "Pavouk: Poradit neradí pořád dokola, vede hru dál a řekne, kdy rozdat.",
+      "Solitér, Pyramida, Pavouk a FreeCell: prohraná hra se započítá i při rychlém hraní.",
+      "Hledání min: první odkryté políčko je bezpečné, i když si předtím dáš vlajku a necháš si poradit.",
+      "Spoj tři: rekord z dohrané hry nezmizí, když po konci vrátíš tah.",
+      "Dáma: nová hra po změně soupeře se vždy počítá do statistik.",
+      "Dáma, Piškvorky, Reversi a Kostky: deska ani kostky při tahu soupeře neposkakují.",
+      "Zavři čísla a Kostky: výsledek hry se ukáže vždy, i když rychle ťukneš ještě jednou.",
+      "Prší: dvojí ťuknutí na svrška nevybere barvu, kterou nechceš.",
+      "Kulička: po návratu z jiné aplikace se poloha telefonu znovu vyrovná a kulička se nerozjede sama.",
+      "Cesta ven: i na pomalejším telefonu mají úlohy v prvních úrovních správnou obtížnost.",
+      "Přistání: motor chytne i hned po startu, pauza během hoření nestojí zážeh a červená čísla znamenají totéž co rady a nápověda.",
+      "Padající tvary: zpráva dole už nezakrývá nový tvar.",
+      "Přelévání: hra pozná víc situací, ze kterých už nevede cesta dál.",
+      "Spojování obrázků: počet dvojic dole ukazuje, kolik jich jde opravdu vzít.",
+      "Nápověda: v mnoha hrách začíná cílem hry a je srozumitelnější, opravené jsou nepravdivé údaje, překlepy i angličtina.",
+      "Výběr her: otázka před smazáním dat říká, že se smaže i tvoje kočka, a u hlášení chyb je napsané, co obsahuje."
+    ]
+  },
   {
     "version": "1.0.38",
     "date": "2026-12-22",
