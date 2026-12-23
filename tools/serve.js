@@ -20,12 +20,13 @@ const TYPES = {
 http.createServer((req, res) => {
   let rel;
   try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400).end(); return; }
+  if (rel.includes('\0')) { res.writeHead(400).end(); return; } // fs throws on a null byte
   let file = path.join(ROOT, path.normalize(rel));
   // never outside the repository (../ in the address)
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return; }
   fs.stat(file, (err, st) => {
     if (!err && st.isDirectory()) {
-      if (!rel.endsWith('/')) { res.writeHead(301, { Location: rel + '/' }).end(); return; }
+      if (!rel.endsWith('/')) { res.writeHead(301, { Location: encodeURI(rel) + '/' }).end(); return; }
       file = path.join(file, 'index.html');
       try { st = fs.statSync(file); err = null; } catch (e) { err = e; }
     }

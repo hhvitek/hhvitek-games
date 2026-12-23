@@ -1,7 +1,8 @@
 # Vítkovy hry
 
 Malá sbírka her pro mobilní telefon. Fungují i bez internetu.
-Velká tlačítka, žádné reklamy, žádné odpočítávání času, žádné účty. Všechno, co hráč vidí, je česky.
+Velká tlačítka, žádné reklamy, žádné účty a skoro nikde se nespěchá.
+Hry jsou česky a anglicky, jazyk se řídí telefonem a jde přepnout ve výběru her.
 
 <p align="center">
   <img src="docs/screenshots/launcher.png" width="250" alt="Výběr her: dnešní datum a seznam her">
@@ -89,13 +90,15 @@ Všechny změny po verzích jsou v [CHANGELOG.md](CHANGELOG.md).
 1. Na GitHubu: zelené tlačítko **Code** → **Download ZIP** a rozbal ho (nebo `git clone https://github.com/hhvitek/hhvitek-games.git`).
 2. Ve složce dvakrát klikni na `index.html`. Otevře se výběr her v prohlížeči.
 
-Nech pohromadě celou složku: hry potřebují `games/registry.js` a obrázky ze složky `images/`.
+Nech pohromadě celou složku: hry potřebují i společné soubory, hlavně texty ze složky `i18n/` a obrázky ze složky `images/`.
 Z disku se nedá použít „Přidat na plochu“ ani offline režim, k tomu je potřeba varianta 1.
 
 ### Uložená data
 
-Rozehrané hry, nastavení a rekordy se ukládají jen v prohlížeči daného zařízení, nikam se neposílají.
-Tlačítko **Smazat uložená data** ve výběru her (dole tlačítko **Nastavení**) je všechna smaže (po potvrzení). Kopie her pro offline režim zůstanou.
+Rozehrané hry, nastavení a rekordy se ukládají jen v prohlížeči daného zařízení a samy se nikam neposílají.
+Výjimkou je hlášení chyby: když ho pošleš autorovi, je v něm i uložený stav hry, ve které se chyba stala. Kočka se umí ptát na počasí ve vybraném městě
+(služba Open-Meteo), ale jen když si v jejím nastavení zapneš „Skutečné počasí“.
+Tlačítko **Smazat uložená data** ve výběru her (dole tlačítko **Nastavení**) je všechna smaže (po potvrzení), i kočku ze hry Kočka. Kopie her pro offline režim a seznam chyb zůstanou.
 
 ## Obrázky
 

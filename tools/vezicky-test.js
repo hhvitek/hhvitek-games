@@ -46,6 +46,16 @@ const mid = cellOf(2, 4); // the middle column, third cell: six neighbours
 ok(mid >= 0 && E.NB[mid].length === 6, 'an inner cell has six neighbours');
 ok(E.NB.reduce((a, n) => a + n.length, 0) / 2 === 55, 'the honeycomb has 55 neighbour pairs');
 
+/* ---------- An untouched game (isFresh of the page) ---------- */
+console.log('fresh');
+{
+  const f = src.match(/^const isFresh = .*$/m);
+  const fresh = g => new Function('G', f[0] + '\nreturn isFresh();')(g);
+  const one = empty(); one[mid] = [R, R];
+  ok(f && fresh({ score: 0, history: [], board: empty() }), 'an empty board without a move is untouched');
+  ok(f && !fresh({ score: 0, history: [], board: one }), 'a board with a tower is a game in progress even without Undo steps');
+}
+
 /* ---------- The gathering rule on hand-made boards ---------- */
 console.log('rule');
 // A, Bc, C are three neighbours of mid that do not touch each other: above, lower right, lower left

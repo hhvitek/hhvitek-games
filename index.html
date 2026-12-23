@@ -70,6 +70,7 @@ header .when{flex:1;min-width:0}
 /* with the flag there is less room: the weekday and the date shrink a little on narrow phones */
 header.with-lang h1{font-size:min(38px,9.6vw)}
 header.with-lang .date{font-size:min(22px,5.6vw)}
+header h1,header .date{white-space:nowrap} /* one line each; fitHeader() shrinks one that is still too long */
 /* Games: one column of rows (icon, name, description), two columns on wide screens */
 .list{display:grid;gap:10px}
 /* a hidden element stays hidden whatever display its class sets (the empty Koxa box of 2026-11-12) */
@@ -150,9 +151,9 @@ header.with-lang .date{font-size:min(22px,5.6vw)}
 .btn.danger{background:#e7d9c6;color:#a3261b;box-shadow:0 4px 0 #b9a68f}
 /* "Co je nového": every release, newest first; the long list scrolls inside the dialog */
 .modal.wide{padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left))}
-.mcard.wide{max-width:640px;padding:20px 14px 16px}
+.mcard.wide{max-width:640px;max-height:100%;padding:20px 14px 16px;display:flex;flex-direction:column} /* never taller than the window: the list gives way */
 /* an always visible, thick scrollbar (Android hides the thin overlay one until the list moves) */
-.changes{text-align:left;max-height:calc(100dvh - 200px);overflow-y:auto;overscroll-behavior:contain;margin-bottom:16px;padding-right:10px}
+.changes{text-align:left;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-bottom:16px;padding-right:10px}
 .changes::-webkit-scrollbar{width:10px}
 .changes::-webkit-scrollbar-track{background:#e6d8c6;border-radius:5px}
 .changes::-webkit-scrollbar-thumb{background:#7a4520;border-radius:5px}
@@ -395,10 +396,10 @@ function catNow() {
 }
 // Kočka's badge ("Rozehráno" while she wants something or is ill) follows her forecast, not only her last save
 const hasBadge = (id, cat) => id === 'kocka' && cat ? !!(cat.wants || cat.ill) : inProgress(id);
-// The launcher shown again (left open in the background): Kočka's badge moves on with her line, the rows stay in place
-function syncCatBadge() {
-  const top = grid.querySelector('.game[data-id="kocka"] .top'); if (!top) return;
-  const on = hasBadge('kocka', catNow()), el = top.querySelector('.badge');
+// A badge brought up to date in place (the launcher shown again, a game saved meanwhile): the rows never move
+function syncBadge(id) {
+  const row = [...grid.querySelectorAll('.game')].find(a => a.dataset.id === id); if (!row) return;
+  const top = row.querySelector('.top'), on = hasBadge(id, catNow()), el = top.querySelector('.badge');
   if (on && !el) top.querySelector('.name').insertAdjacentHTML('afterend', `<span class="badge">${th('launcher.inProgress')}</span>`);
   else if (!on && el) el.remove();
 }
@@ -513,7 +514,17 @@ function renderDate() {
   const d = new Date();
   document.getElementById('day').textContent = t(`launcher.day.${d.getDay()}`);
   document.getElementById('date').textContent = fmtDate(d.getDate(), d.getMonth(), d.getFullYear());
+  fitHeader();
 }
+// A long name ("Wednesday") gets just small enough for its place, whatever serif font the device has
+function fitHeader() {
+  for (const id of ['day', 'date']) {
+    const el = document.getElementById(id);
+    el.style.fontSize = '';
+    if (el.scrollWidth > el.clientWidth) el.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * 10) / 10}px`;
+  }
+}
+window.addEventListener('resize', fitHeader);
 
 /* ---------- Version of the app (Nastavení → Verze aplikace) ---------- */
 // version.js is written by tools/release.js; without it (an unreleased copy) the card says the version is unknown
@@ -541,14 +552,15 @@ function renderVersion() {
   document.getElementById('verFirst').textContent = fmtDay(install.first);
 }
 // "Co je nového": every release from CHANGELOG.md, newest first (tools/release.js copies them into version.js);
-// the history is in Czech only for now, so another language says so above it
+// the history is in Czech only for now, so another language says so above it. The lines are Markdown: **bold** is the only markup shown
+const changeHTML = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const CHANGES = (Array.isArray(globalThis.APP_CHANGES) ? globalThis.APP_CHANGES : [])
   .filter(c => c && typeof c.version === 'string' && Array.isArray(c.items));
 const btnChanges = document.getElementById('btnChanges');
 btnChanges.hidden = !CHANGES.length;
 btnChanges.addEventListener('click', () => showModal(`<h2>${th('launcher.ver.changes')}</h2>` +
   (I18N.lang !== I18N.source ? `<p>${th('launcher.lang.onlyCs')}</p>` : '') + '<div class="changes">' + CHANGES.map(c =>
-  `<h3>${th('launcher.ver.changesHead', { v: c.version, date: fmtDay(c.date) })}</h3><ul>${c.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>`).join('') + '</div>',
+  `<h3>${th('launcher.ver.changesHead', { v: c.version, date: fmtDay(c.date) })}</h3><ul>${c.items.map(it => `<li>${changeHTML(it)}</li>`).join('')}</ul>`).join('') + '</div>',
   [{ text: th('launcher.close'), cls: 'keep' }], true));
 // "Zkontrolovat aktualizace": asks for a new version at once. sw.js downloads it whole and takes over;
 // this page still shows the old one until it is loaded again ("Načíst novou verzi").
@@ -751,7 +763,14 @@ window.addEventListener('pageshow', e => { if (rereadLang()) renderTexts(); else
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (rereadLang()) { renderTexts(); return; }
-  renderDate(); renderCat(); syncCatBadge();
+  renderDate(); renderCat(); syncBadge('kocka');
+});
+// After Back the browser shows the launcher it kept in memory before the game has saved on leaving, so the pageshow above
+// still reads the older state; the game's save then comes as a storage event
+window.addEventListener('storage', e => {
+  if (e.key === 'games.kocka.mood') { renderCat(); syncBadge('kocka'); return; }
+  const m = /^games\.(.+)\.inProgress$/.exec(e.key || '');
+  if (m) syncBadge(m[1]);
 });
 
 // Hosted version: install to home screen and offline mode for all games

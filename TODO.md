@@ -25,6 +25,12 @@ The user's decisions on how things should be are in CLAUDE.md ("Decisions…" se
 - [ ] Code is English: `tools/reversi-test.js` and `tools/mlyn-test.js` print Czech headings and results (the other engine tests print English, Czech only for level names).
 - [ ] Hanojské věže: a tap on the hinted target rod (with no disc selected) should play the hint, as in Pavouk; now only a tap on the hinted disc does.
 
+## Left open by the audit of all games (2026-12-23)
+
+- [ ] Pavouk: with four suits Poradit does not win any of 150 simulated games (the older version did not either).
+- [ ] Kostky: Mistr beats Zkušený hráč only 52 : 48 in simulated games to 5 000, so the third star is hardly noticeable.
+- [ ] About 40 older English toasts take three lines at 360 px, two of them four (`freecell.toast.cannotTake`, `oko-bere-plus-minus.toast.nothingToUndo`).
+
 ## Texts and languages (the localization of 2026-11-17)
 
 - [ ] Release gate: `tools/release.js` should refuse a release when a ready language has debt (`node tools/i18n.js --strict`); not wired yet.
@@ -34,7 +40,6 @@ The user's decisions on how things should be are in CLAUDE.md ("Decisions…" se
 - [ ] `tools/kocka-dev/SPEC.md` still describes the engine's old text fields (`name`, case forms, `text`); the engine now returns ids and codes and the page builds the messages (see `games/kocka/texts.js`).
 - [ ] The `apple-mobile-web-app-title` meta and the manifest stay Czech (user's decision); revisit only if a language needs them.
 - [ ] Shared texts that several games repeat could move to `i18n/common.js`: the credits screen, "Smazat statistiku", level stepping, "Hrát dál", "Prohlédnout stůl".
-- [ ] Generál: "Nechám si pět jedničky" should be "pět jedniček" (grammar).
 - [ ] Kostky and Generál save the opponent's bubble text (`G.say`): after a language switch it stays in the old language until the next line.
 - [ ] Re-check the pseudo-language layout warnings (titles and tray buttons about 40 % longer) with real English.
 - [ ] A few Czech texts changed slightly through correct plurals (Věžičky "1 bod / 2 body", Hledání min): look at them once.

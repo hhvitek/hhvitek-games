@@ -25,7 +25,7 @@ I18N.add({
   'game.prelevani.name': { cs: 'Přelévání', en: 'Water Sort'},
   'game.prelevani.desc': { cs: 'Přelévej barvy, ať je v každé zkumavce jedna', en: 'Pour until each tube holds a single colour'},
   'game.hanojske-veze.name': { cs: 'Hanojské věže', en: 'Tower of Hanoi'},
-  'game.hanojske-veze.desc': { cs: 'Přenes věž z disků na pravou tyč', en: 'Move the tower of discs to the right-hand peg'},
+  'game.hanojske-veze.desc': { cs: 'Přenes věž z disků na pravou tyč', en: 'Move the tower of discs to the right-hand rod'},
   'game.spojovani-cisel.name': { cs: 'Spojování čísel', en: 'Number Merge'},
   'game.spojovani-cisel.desc': { cs: 'Posouvej a spojuj stejná čísla', en: 'Slide and merge matching numbers'},
   'game.cesta-ven.name': { cs: 'Cesta ven', en: 'Way Out'},
