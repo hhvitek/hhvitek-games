@@ -101,7 +101,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .need.want{box-shadow:inset 0 0 0 2px var(--low)}
 
 /* ---------- GAME: the scene (the room is laid out by layout(): room units → px) ---------- */
-#scene{flex:1;min-height:0;position:relative;isolation:isolate;margin:12px var(--gut);border-radius:18px;overflow:hidden;touch-action:none;box-shadow:0 0 0 3px var(--frame);background:#a87442}
+#lidStrip{flex:none;height:12px;touch-action:none}   /* a pull of the eyelids may start above the picture too */
+#scene{flex:1;min-height:0;position:relative;isolation:isolate;margin:0 var(--gut) 12px;border-radius:18px;overflow:hidden;touch-action:none;box-shadow:0 0 0 3px var(--frame);background:#a87442}
 #scene::before{content:"";position:absolute;inset:0;background:var(--bands,#a87442);filter:var(--bandf,none)}
 #world{position:absolute;inset:0}
 #world.slideR{animation:kk-slideR .32s ease-out}
@@ -158,6 +159,17 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .kx-wall .shadow *{animation:none!important}
 .kx-wall .shadow [fill]:not([fill="none"]){fill:#000!important}
 .kx-wall .shadow [stroke]:not([stroke="none"]){stroke:#000!important}
+/* the tit behind the window glass */
+#titBox{position:absolute;inset:0;z-index:5;pointer-events:none}   /* cut to the glass (placeTit) */
+.tit{position:absolute;left:0;top:0}
+.tit > div{width:100%;height:100%}
+.tit.flip > div{transform:scaleX(-1)}
+/* Cukr, káva, limonáda: she jumps at the player's eyes; the picture shakes as she lands */
+#catArt.kk-leap{animation:kk-leap .4s ease-in forwards;transform-origin:28% 45%}
+@keyframes kk-leap{0%{transform:none}to{transform:translate(18%,10%) scale(5)}}
+#world.close #life{visibility:hidden}   /* no butterfly before a face that fills the picture */
+#world.kk-bump{animation:kk-bump .25s ease-out}
+@keyframes kk-bump{0%,100%{transform:none}35%{transform:translateY(6px)}}
 .bird.hop{animation:kk-birdHop .5s ease-out}
 @keyframes kk-birdHop{0%,45%,100%{transform:none}22%{transform:translateY(-34%) rotate(-8deg)}68%{transform:translateY(-16%) rotate(6deg)}}
 .fly.away{animation:kk-flyOff 1.3s ease-in forwards}
@@ -167,7 +179,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 @keyframes kk-land{0%{transform:scale(var(--lsx,1),var(--ls,1))}65%{transform:scale(var(--lox,1.02),var(--lo,.96))}100%{transform:none}}
 @keyframes kk-wind{0%{transform:scale(.95,1.15)}to{transform:scale(1.06,.84)}}
 @keyframes kk-wiggle{0%,100%{transform:none}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
-@media (prefers-reduced-motion:reduce){#catArt.kk-land,#catArt.kk-wind,#catArt.kk-wiggle,#catArt.kk-dash,.bird.hop,.seed{animation:none}.seed{display:none}.fly.away{animation:none;opacity:0}}
+@media (prefers-reduced-motion:reduce){#catArt.kk-land,#catArt.kk-wind,#catArt.kk-wiggle,#catArt.kk-dash,#catArt.kk-leap,#world.kk-bump,.bird.hop,.seed{animation:none}.seed{display:none}.fly.away{animation:none;opacity:0}}
 .toy{position:absolute;left:0;top:0;z-index:10;pointer-events:none}
 #dot{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:27;pointer-events:none}
 #fx{position:absolute;inset:0;z-index:30;pointer-events:none}
@@ -175,6 +187,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #bubble{position:absolute;z-index:31;pointer-events:none;transform:translate(-50%,-100%);background:#fffaf0;color:#2b1a0e;border:2px solid #2e2118;border-radius:14px;padding:4px 10px;font-size:17px;font-weight:800;white-space:nowrap;transition:opacity .25s}
 #bubble .kx-icon{width:24px;height:24px;vertical-align:-6px}
 #bubble.hide{opacity:0}
+/* the player's own eyelids: rigid layers over the world, only their transform and opacity ever change; hidden at rest */
+#lids{position:absolute;inset:0;z-index:33;pointer-events:none;overflow:hidden}
+#lids > div{position:absolute;left:0;top:0}
+#lids svg{display:block}
+#lidDim{right:0;bottom:0;background:#1a0b06;opacity:0;will-change:opacity}
+#lidL,#lidU{will-change:transform}
+#lidIn{right:0;bottom:0;opacity:0;visibility:hidden;will-change:opacity;transition:opacity .15s,visibility .15s}
+#lidIn.on{opacity:1;visibility:visible}
+#lidBox{position:absolute}
+#lidPr i{position:absolute;transition:opacity .5s}
+#lidPr svg{width:100%;height:100%}
+.nav,.cam{transition:opacity .15s}
+#scene.lidded .nav,#scene.lidded .cam{opacity:.45}
 #ghost{position:fixed;left:0;top:0;width:70px;height:70px;margin:-56px 0 0 -35px;z-index:50;pointer-events:none;filter:drop-shadow(0 8px 6px rgba(0,0,0,.35))}
 
 /* ---------- Bottom: hint and the item tray ---------- */
@@ -483,10 +508,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
     </div>
   </header>
   <div id="needs" data-no-gesture></div>
+  <div id="lidStrip"></div>
   <main id="scene" data-t-aria="kocka.scene.room"><div id="world"><div id="roomBox"></div><div id="lampGlow" hidden></div><div id="spots"></div><div id="life"></div><div id="toys"></div>
     <div id="cat"><div id="catFlip"><div id="catArt"></div></div></div>
     <div id="furniture"></div><div id="visitors"></div><div id="game"></div><div id="dot" hidden></div><div id="fx"></div><div id="bubble" class="hide"></div><div id="kbubble" class="hide"></div></div>
-    <div id="flash" hidden></div><div id="hud" hidden><b id="hudScore"></b><span id="hudTime"><i></i></span></div><button id="btnCam" class="cam" data-no-gesture data-t-aria="kocka.camera"></button><button class="nav" id="navL" data-no-gesture hidden></button><button class="nav" id="navR" data-no-gesture hidden></button><div id="carryEdge" aria-hidden="true" hidden></div></main>
+    <div id="lids" aria-hidden="true" hidden></div><div id="flash" hidden></div><div id="hud" hidden><b id="hudScore"></b><span id="hudTime"><i></i></span></div><button id="btnCam" class="cam" data-no-gesture data-t-aria="kocka.camera"></button><button class="nav" id="navL" data-no-gesture hidden></button><button class="nav" id="navR" data-no-gesture hidden></button><div id="carryEdge" aria-hidden="true" hidden></div></main>
   <footer class="tray" id="tray">
     <div class="hintrow"><div id="hint" aria-live="polite"></div><button id="btnCtx2" class="pill alt" data-no-gesture hidden></button><button id="btnCtx" class="pill" data-no-gesture hidden></button><button id="btnVet" class="pill" data-no-gesture hidden></button></div>
     <div class="items" id="care"></div>
@@ -550,6 +576,17 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 //                              knead (loaf, lapLoaf): both front paws out, pressing in turn (kx-knead .7 s);
 //                              pawOver: [u, v] (lapLoaf, lapCurl): the near front paw lies over that point of the cat's
 //                                viewBox, within 46 units of its rest; see lapPaw.
+//                            "Zavři oči" options:
+//                              slowBlink: true: a slow, tender blink once (1.7 s: kx-sbU and kx-sbL, the upper and the lower
+//                                lid of both eyes, and a small nod kx-sbnod); smiling eyes open for it; without animation the
+//                                eyes stay shut (take the option away after 1.7 s). Ignored from behind, asleep and with
+//                                closed, squinting or crossed eyes;
+//                              chatter: true: the teeth chatter at a bird: the ears up, the whiskers fanned forward, the head
+//                                shivers (kx-chatter, .9 s of every 2.2 s); from the front also the chin up and the mouth a
+//                                little open on a row of teeth, the jaw beating in the same time (kx-jaw), and no blink. Not asleep,
+//                                yawning or meowing. Put fx('chat') beside the head.
+//                            The class kx-stone on an ancestor of a cat: she is a statue, every loop stops but the tail tip of
+//                            tip: true, kx-flick, the slow blink, nose and chatter.
 //                            The class kx-land on an ancestor of a cat: her tail swings in after a landing (kx-tailLand on
 //                            kx-tailW, the group round every tail). --kx-sync on an ancestor (minus the page time in
 //                            seconds) keeps the tail, blink, ear and breath loops going through a redraw.
@@ -557,7 +594,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 //                            sit, loaf, sleep, stretch, pounce (toys only), eat, drink, groom, sulk (back turned), belly,
 //                            carried, wriggle, window (from behind), walk and trot (legs swing by CSS; the step time is
 //                            the CSS variable --kx-step on any ancestor: walk .8s, trot .42s by default), walk1..walk4
-//                            (still frames a quarter step apart), crouch → jumpUp → jumpDown (up to and down from the
+//                            (still frames a quarter step apart), walkPaw (a walk frozen with the near front paw high), crouch → jumpUp → jumpDown (up to and down from the
 //                            sill, chair, counter, lap), climb (on the trunk), onBranch, stalk, shakePaw, and the bigger
 //                            lap poses lapLoaf, lapCurl (dozing), lapBelly. Two cats together (the other one in its own
 //                            box, flipped to face this one): sniff (standing, the head low and forward: nose to nose),
@@ -631,7 +668,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 //   item(name), itemHeld(name)  <svg class="kx-item"> viewBox 0 0 100 100, standing on y≈90; items = the names.
 //   icon(name), fx(name), face(mood), vet(), vetSpots  UI icons (24×24, currentColor), effects (40 × 40: heart, zzz,
 //                            bang, note, splash = water from the can with drops, puff = a sneeze cloud with two droplets,
-//                            sparkle, ripple = rings on the pond, fibre = a curl of sisal), the small head, the vet. item('mug') = the enamel mug (cream, blue rim and handle, a
+//                            sparkle, ripple = rings on the pond, fibre = a curl of sisal, chat = three strokes of chattering teeth), the small head, the vet. item('mug') = the enamel mug (cream, blue rim and handle, a
 //                            chip; itemSize 26), one picture: the UI turns it while it falls.
 //   Tricks and more poses: trickSit, trickPaw (dej pac), trickSpin (turns round by CSS), trickBeg (panáček), inBox, boxSleep
 //                            (asleep in the box, opts.peek: head | eyes | ears | tail | paw | back, opts.peekOut: one eye open
@@ -676,7 +713,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 //                            down-left to (8, 98) (put that just above her head); dreams = the kinds: bird, cat (opts.id
 //                            = a neighbour id or 'koxa': the head), toy (opts.id = an item name, yarn by default), walk,
 //                            food (a full bowl; opts.id 'fish' = a goldfish), mouse. The picture bobs (kx-dpic).
-//   pawPrint()               <svg class="kx-print"> viewBox 0 0 20 20: one paw print in the snow, toes up.
+//   pawPrint(col)            <svg class="kx-print"> viewBox 0 0 20 20: one paw print in the snow (or in the colour col), toes up.
+//   lids({ w, h })           the player's own eyelids for a scene w × h px: { upper, lower (two <svg>, put in the page once: their
+//                            gradient ids are fixed), top, lashTop (the layers' CSS top is minus that), geo }.
+//   lidPose(geo, c)          c 0 (open, both layers outside the scene) … LID_SHUT (.9: the edges meet at geo.yM) … 1 (overlap) →
+//                            { u, l } translateY px of the two layers, dim (the opacity of a dark layer below them), inside 0|1.
+//   lidInside({ id, phase, season, tree, lamp: { x, y } })  what is seen through shut lids: absolutely placed <i> (kx-lg glows,
+//                            kx-ls spots) in % of the room's 400 × 600 box. kx-swell on a kx-lg: it swells once (.7 s).
+//   tit({ pose })            <svg class="kx-tit"> viewBox 0 0 40 40: a great tit standing on (20, 36), facing left; sit, peck,
+//                            look (at the viewer), fly (flaps). kx-hop on the svg: one hop (.25 s). titSize = its box in room
+//                            units, titSpots.living = { sill, bar, away }: where its feet go.
 //   Room options: leafPile (garden: the autumn leaf heap at spots.leaves), pawTrail: false (garden winter without the
 //                            static trail of paw prints). Items: cricket, bird, leafPile (the heap as an item) and leafBurst
 //                            (the heap bursting, leaves flying up and falling once, kx-burst 1.3 s; same size and spot).
@@ -698,7 +744,8 @@ function KockaArt() {
   let uid = 0;
   // ids unique in the page even when several KockaArt() instances draw into one document
   const tag = 'kx' + Math.floor(Math.random() * 46656).toString(36) + '_';
-  const nid = () => tag + (++uid).toString(36);
+  // a decimal number: in base 36 an id with a letter added (`${id}c`, 7 + c) was also id number 7c, and her pupil got the window's clip
+  const nid = () => tag + (++uid);
 
   /* ---------- geometry ---------- */
   // a cubic path from a flat list [x0, y0, c1x, c1y, c2x, c2y, x1, y1, …]
@@ -1048,7 +1095,8 @@ function KockaArt() {
     return { eyes, mouth, ears, ill: o.ill, sneeze: o.ill === 'cold' && !o.asleep, blush: o.mood === 'happy' && !o.ill };
   }
   // gz = [dx, dy]: where she looks (the pupils shifted, kept inside the eye)
-  function eye(sd, kind, gz) {
+  // sb = { defs }: the slow blink's two lids over the open eye (opts.slowBlink), shut unless the CSS moves them
+  function eye(sd, kind, gz, sb) {
     const cx = sd * 15, cy = -1;
     if (kind === 'happy') return `<path d="M${cx - 8} ${cy + 2.5}Q${cx} ${cy - 7} ${cx + 8} ${cy + 2.5}" fill="none" stroke="${C.eye}" stroke-width="3.2" stroke-linecap="round"/>`;
     if (kind === 'closed') return `<path d="M${cx - 8} ${cy}Q${cx} ${cy + 5.5} ${cx + 8} ${cy}" fill="none" stroke="${C.lid}" stroke-width="2.4" stroke-linecap="round"/>`;
@@ -1083,6 +1131,14 @@ function KockaArt() {
     if (lid) s += `<path d="M${sd * 12} -12L${-sd * 11} -12L${-sd * 11} ${lid[1]}L${sd * 12} ${lid[0]}Z" fill="${C.fur}"/><path d="M${sd * 10.5} ${lid[0] + 0.3}L${-sd * 10} ${lid[1] + 0.3}" stroke="${C.edge}" stroke-width="1.2"/>`;
     // half: a soft arched lid lower at the outer corner and the lower lid a little up: calm, never the frown of 'grumpy'
     if (kind === 'half') s += `<path d="M${sd * 12} -12H${-sd * 10.6}V-2Q${-sd * 1} -8.5 ${sd * 12} 3.4Z" fill="${C.fur}"/><path d="M${-sd * 10.6} 12H${sd * 12}V6Q0 5.6 ${-sd * 10.6} 7.6Z" fill="${C.fur}"/><path d="M${-sd * 9.6} -2.6Q${-sd * 1} -8 ${sd * 11.5} 3" fill="none" stroke="${C.lid}" stroke-width="2" stroke-linecap="round"/>`;
+    if (sb) {
+      const id = nid();
+      sb.defs += `<clipPath id="${id}"><ellipse rx="10.6" ry="10.4"/></clipPath>`;
+      // the upper edge is an arch lower at the outer corner (never a frown on the way), the lower one a bowl drawn over it:
+      // half shut an almond, shut one soft line, the same as a sleeper's
+      s += `<g clip-path="url(#${id})"><g transform="rotate(${sd * 19})"><path class="kx-sbU" d="M-15 -44H15V-11Q0 -23 -15 -11Z" fill="${C.fur}" stroke="${C.lid}" stroke-width="1.6"/></g>` +
+        `<g transform="rotate(${sd * 9})"><g class="kx-sbL"><path d="M-15 34H15V8Q0 28.4 -15 8Z" fill="${C.fur}"/><path d="M-8.2 14.6Q0 21.8 8.2 14.6" fill="none" stroke="${C.lid}" stroke-width="2.4" stroke-linecap="round"/></g></g></g>`;
+    }
     return s + '</g>';
   }
   const CLOSED = ['happy', 'closed', 'squint'];
@@ -1091,18 +1147,22 @@ function KockaArt() {
   const yawnMouth = () => `<path d="M-14.5 17Q-7 12.5 0 16Q7 12.5 14.5 17C17.5 30 12.5 47.5 0 47.5C-12.5 47.5 -17.5 30 -14.5 17Z" fill="#4a1a17" stroke="${C.lid}" stroke-width="1.7" stroke-linejoin="round"/>` +
     `<path d="M-8.6 41C-9.6 31 -5.6 27 0 29.4C5.6 27 9.6 31 8.6 41Q0 49 -8.6 41Z" fill="${C.tongue}"/><path d="M-5.4 29.6Q0 34.4 5.4 29.6" fill="none" stroke="#c8605a" stroke-width="1.5" stroke-linecap="round"/><path d="M0 33V41.5" stroke="#c8605a" stroke-width="1.3" stroke-linecap="round"/>` +
     '<path d="M-11 15.6L-8.7 24L-6 15.2ZM11 15.6L8.7 24L6 15.2ZM-7.4 44.4L-6 39L-4 46ZM7.4 44.4L6 39L4 46Z" fill="#fff"/>';
+  // chattering at a bird: a small open mouth with a tiny row of upper teeth; the lower jaw (kx-jaw) beats up against them
+  const chatMouth = () => `<path d="M0 13.6V16.4" stroke="${C.lid}" stroke-width="1.7" stroke-linecap="round"/><g class="kx-jaw"><path d="M-7.6 16.6C-8 24 -5 28.4 0 28.4C5 28.4 8 24 7.6 16.6Z" fill="#4a1a17" stroke="${C.lid}" stroke-width="1.7" stroke-linejoin="round"/><path d="M-4.2 25.4Q0 20.6 4.2 25.4Q0 28.4 -4.2 25.4Z" fill="${C.tongue}"/></g>` +
+    `<path d="M-6.8 17L-5.4 21.4L-3.7 17.6L-2.5 19.5L-1.2 17.8L0 19.5L1.2 17.8L2.5 19.5L3.7 17.6L5.4 21.4L6.8 17Q3.4 15.4 0 16.8Q-3.4 15.4 -6.8 17Z" fill="#fff"/><path d="M-9.6 17.6Q-5 14.4 0 16.6Q5 14.4 9.6 17.6" fill="none" stroke="${C.lid}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
   function faceDetails(h) {
     const gz = h.gaze ? Object.assign(h.gaze.slice(), { defs: '' }) : null;
-    const open = !CLOSED.includes(h.eyes);
+    const open = !CLOSED.includes(h.eyes), sb = h.slow ? { defs: '' } : null;
     // h.eyeR: the right eye (viewer's) of another kind, one eye open (the box); h.eyeAnim: it opens now and then
     // (kx-peekO over the closed one, kx-peekC) and closes again
     const eR = !h.eyeR ? eye(1, h.eyes) : h.eyeAnim ? `<g class="kx-peekC">${eye(1, h.eyes)}</g><g class="kx-peekO">${eye(1, h.eyeR)}</g>` : eye(1, h.eyeR);
-    let s = open ? `<g class="kx-eyes" style="transform-origin:0px -1px">${eye(-1, h.eyes, gz)}${gz ? eye(1, h.eyes, gz) : eR}</g>` : eye(-1, h.eyes) + eR;
-    if (gz) s = `<defs>${gz.defs}</defs>${s}`;
+    let s = sb ? `<g>${eye(-1, h.eyes, gz, sb)}${eye(1, h.eyes, gz, sb)}</g>` : open ? `<g${h.chatter ? '' : ' class="kx-eyes"'} style="transform-origin:0px -1px">${eye(-1, h.eyes, gz)}${gz ? eye(1, h.eyes, gz) : eR}</g>` : eye(-1, h.eyes) + eR;
+    if (gz || sb) s = `<defs>${gz ? gz.defs : ''}${sb ? sb.defs : ''}</defs>${s}`;
     if (h.eyes === 'sad') s += `<path d="M-19 8q2.6 4.4 0 6.4q-2.6-2 0-6.4z" fill="#a9d8f2"/>`;
     if (h.blush) s += `<g fill="${C.blush}" opacity=".38"><ellipse cx="-26" cy="12" rx="5.5" ry="3"/><ellipse cx="26" cy="12" rx="5.5" ry="3"/></g>`;
     s += `<path d="M-4.5 9Q0 7.6 4.5 9L0.9 13.4Q0 14.2 -0.9 13.4Z" fill="${h.ill === 'cold' ? '#d8645a' : C.nose}"/>`;
     if (h.mouth === 'yawn') { /* drawn by head() under the nose */ }
+    else if (h.mouth === 'chat') s += chatMouth();
     else if (h.mouth === 'meow' || h.mouth === 'open') s += `<g transform="translate(0 16) scale(${h.mouth === 'open' ? 1.45 : 1}) translate(0 -16)"><path d="M-6.5 16Q0 29 6.5 16Q0 18.5 -6.5 16Z" fill="#4a1a17" stroke="${C.lid}" stroke-width="1.3" stroke-linejoin="round"/><path d="M-3.4 22.4Q0 26.4 3.4 22.4Q0 20.6 -3.4 22.4Z" fill="${C.tongue}"/>${h.fangs ? '<path d="M-5.2 16.3L-3.9 20.2L-2.6 16.8ZM5.2 16.3L3.9 20.2L2.6 16.8Z" fill="#fff"/>' : ''}</g>`;
     else s += `<path d="M0 13.6V16.5${MOUTH[h.mouth] || MOUTH.cat}" fill="none" stroke="${C.lid}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`;
     if (h.lick) s += '<g class="kx-lickT" style="transform-origin:0px 16.4px">';
@@ -1113,6 +1173,7 @@ function KockaArt() {
     const wk = `${COAT.whisk ? ` transform="scale(${COAT.whisk} 1)"` : ''} stroke="${C.lid}" stroke-width="1.2" stroke-linecap="round" opacity=".75"`;
     if (h.dream) s += `<g class="kx-whisk" style="transform-origin:-16px 15px"><path d="M-17 12L-50 6M-17 15L-51 15.5M-16 18L-47 25"${wk}/></g><g class="kx-whisk kx-whiskR" style="transform-origin:16px 15px"><path d="M17 12L50 6M17 15L51 15.5M16 18L47 25"${wk}/></g>`;
     else if (h.mouth === 'yawn') s += `<path d="M-19 11L-49 -5M-20 14L-53 4M-20 17L-51 13M19 11L49 -5M20 14L53 4M20 17L51 13"${wk}/>`;   // laid back
+    else if (h.chatter) s += `<path d="M-17 11L-50 -5M-18 14L-54 3M-18 17L-52 12M17 11L50 -5M18 14L54 3M18 17L52 12"${wk}/>`;   // fanned forward
     else s += `<path d="M-17 12L-50 6M-17 15L-51 15.5M-16 18L-47 25M17 12L50 6M17 15L51 15.5M16 18L47 25"${wk}/>`;
     if (h.ill === 'cold') s += '<path d="M2.6 14.6q2.8 4.6 0 6.6q-2.8-2 0-6.6z" fill="#a9d8f2"/>';
     if (h.ill === 'tummy') s += `<path d="M35 -27q4.5 6.5 0 9.4q-4.5-2.9 0-9.4z" fill="#a9d8f2" stroke="${C.ol}" stroke-width=".8"/>`;
@@ -1120,9 +1181,9 @@ function KockaArt() {
   }
   const clamp = (v, m) => Math.max(-m, Math.min(m, Number(v) || 0));
   // the options that change the face after the pose chose it: o.eyes, o.achoo (squint, mouth open), o.warn (ears
-  // turned), o.gaze, o.content, o.yawn, o.blep, o.earTurn; none of them when she faces away
+  // turned), o.gaze, o.content, o.yawn, o.blep, o.earTurn, o.slowBlink, o.chatter; of them only o.warn and o.chatter when she faces away
   function faceOpts(o, h) {
-    if (h.back) return o.warn && !o.ears ? H(h, { ears: 'turned' }) : h;
+    if (h.back) return h.chatter ? H(h, { ears: 'up' }) : o.warn && !o.ears ? H(h, { ears: 'turned' }) : h;
     const q = {}, mouthFree = !(o.meow || o.openMouth || o.achoo);
     if (!o.asleep) {
       if (o.content) { q.eyes = 'half'; if (mouthFree) q.mouth = 'cat'; }
@@ -1134,9 +1195,14 @@ function KockaArt() {
     if (o.achoo) { q.eyes = 'squint'; q.mouth = 'open'; q.blush = false; }
     if (o.eyes === 'cross' || o.eyes === 'squint') q.eyes = o.eyes;
     if (o.warn && !o.ears) q.ears = 'turned';
+    if (o.chatter && !o.asleep && mouthFree && !o.yawn) Object.assign(q, { chatter: true, mouth: 'chat', tongue: 0, blep: false, lick: false, blush: false, ears: 'up' });
     if (Array.isArray(o.gaze) && !o.asleep) {
       const k = q.eyes || h.eyes, at = k === 'happy' ? 'open' : k;   // to look somewhere she opens her smiling eyes
       if (!CLOSED.includes(at) && at !== 'cross') Object.assign(q, { eyes: at, gaze: [clamp(o.gaze[0], 4), clamp(o.gaze[1], 3)] });
+    }
+    if (o.slowBlink && !o.asleep) {   // the lids need an open eye under them, as the gaze does
+      const k = q.eyes || h.eyes, at = k === 'happy' ? 'open' : k;
+      if (!CLOSED.includes(at) && at !== 'cross') Object.assign(q, { eyes: at, slow: true });
     }
     return H(h, q);
   }
@@ -1150,7 +1216,7 @@ function KockaArt() {
     if (o.tilt && !h.back) rot = r1(rot + clamp(o.tilt, 14));
     // one class on the head group: the one-time ones first, then licking, else the cold's sneeze loop
     const nose = o.nose && !h.back;
-    const hcls = h.mouth === 'yawn' ? 'kx-yawn' : o.achoo && !h.back ? 'kx-achoo' : nose ? 'kx-nose' : o.shakeHead ? 'kx-shakeHead' : h.lick ? 'kx-lick' : h.sneeze ? 'kx-sneeze' : '';
+    const hcls = h.mouth === 'yawn' ? 'kx-yawn' : o.achoo && !h.back ? 'kx-achoo' : nose ? 'kx-nose' : o.shakeHead ? 'kx-shakeHead' : h.lick ? 'kx-lick' : h.sneeze ? 'kx-sneeze' : h.slow ? 'kx-sbnod' : h.chatter ? 'kx-chatter' : '';
     R.open(K ? `translate(${x} ${y}) scale(${r2(1 / K.sx)} ${r2(1 / K.sy)}) rotate(${rot}) scale(${hs})` : `translate(${x} ${y}) rotate(${rot}) scale(${s})`, hcls, 0, hcls === 'kx-nose' ? 11 : 30);
     const earOf = sd => { const k = (sd < 0 ? h.earL : h.earR) || h.ears; return [EAR_ROT[k] != null ? EAR_ROT[k] : 12, k === 'droop' ? 5 : k === 'back' ? 3 : 0]; };
     for (const sd of [-1, 1]) {
@@ -1167,8 +1233,8 @@ function KockaArt() {
       R.raw(yawnMouth());
       R.close();
     }
-    if (!h.back) R.raw(faceDetails(h));
-    else R.raw(`<path d="M-37 11L-51 8M-37 15L-50 18M37 11L51 8M37 15L50 18" stroke="${C.lid}" stroke-width="1.2" stroke-linecap="round" opacity=".75"/>`);
+    if (!h.back) R.raw(h.chatter ? `<g transform="translate(0 -4)">${faceDetails(h)}</g>` : faceDetails(h));   // the chin up
+    else R.raw(`<path d="${h.chatter ? 'M-37 9L-54 0M-37 13L-56 10M37 9L54 0M37 13L56 10' : 'M-37 11L-51 8M-37 15L-50 18M37 11L51 8M37 15L50 18'}" stroke="${C.lid}" stroke-width="1.2" stroke-linecap="round" opacity=".75"/>`);
     if (R.wear.hat && !h.noHat) hat(R, h.back);
     R.close();
     // regions: points of the head's own frame mapped into the cat's viewBox
@@ -1275,7 +1341,7 @@ function KockaArt() {
     window(R, o, e) {
       sitBody(R, o, true);
       tail(R, [100, 183, 130, 190, 156, 182, 160, 158, 163, 140, 172, 131, 183, 135]);
-      head(R, 100, 70, 1, -7, H(e, { back: true, ears: o.ears || 'turned' }));
+      head(R, 100, 70, 1, -7, H(e, { back: true, ears: o.ears || 'turned', chatter: !!o.chatter && !o.asleep }));
     },
     loaf(R, o, e) {
       const BODY = 'M50 186C40 160 62 121 106 119C150 117 177 142 179 172C180 182 173 186 160 186Z';
@@ -1405,6 +1471,8 @@ function KockaArt() {
     walk2(R, o, e) { gait(R, o, e, 'walk', 0.25); },
     walk3(R, o, e) { gait(R, o, e, 'walk', 0.5); },
     walk4(R, o, e) { gait(R, o, e, 'walk', 0.75); },
+    // caught in mid-step, the near front paw high: [far front, far hind, near hind, near front]
+    walkPaw(R, o, e) { gait(R, o, e, 'walk', [{ swing: -5, knee: 0 }, { swing: 12, knee: -6 }, { swing: -10, knee: 0 }, { swing: 82, knee: -90 }]); },
     trot(R, o, e) { gait(R, o, e, 'trot'); },
     crouch(R, o, e) { crouch(R, o, e); },
     jumpUp(R, o, e) { jump(R, o, e, true); },
@@ -1555,12 +1623,14 @@ function KockaArt() {
     const knee = t < k1 || t > k3 ? 0 : t < k2 ? -kn * (t - k1) / (k2 - k1) : -kn + kn * (t - k2) / (k3 - k2);
     return { swing, knee };
   }
-  // mode 'walk' / 'trot' (animated by CSS, step time = --kx-step) or a still frame t (0..1) of the walk
+  // mode 'walk' / 'trot' (animated by CSS, step time = --kx-step) or a still frame of the walk: t = 0..1, or the
+  // four legs' angles in the order they are drawn
   function gait(R, o, e, mode, t) {
     const trot = mode === 'trot', still = t != null;
     R.cls = still ? '' : trot ? 'kx-gait kx-trot' : 'kx-gait';
     R.shadow = [118, 186, 56, 5];
-    const ph = k => (still ? Object.assign({}, legAngles('walk', t + (k ? 0.5 : 0))) : { ph: k ? 'kx-phB' : 'kx-phA' });
+    let nth = 0;
+    const ph = k => (Array.isArray(t) ? Object.assign({}, t[nth++]) : still ? Object.assign({}, legAngles('walk', t + (k ? 0.5 : 0))) : { ph: k ? 'kx-phB' : 'kx-phA' });
     const sh = trot ? [92, 126] : [96, 128], hip = trot ? [148, 124] : [146, 128];
     // far legs (behind the body): front B, hind A; near legs: front A, hind B (diagonal pairs move together)
     leg(R, sh[0] + 4, sh[1] + 4, 25, 28, 12, Object.assign({ far: true, front: true }, ph(1)));
@@ -2467,6 +2537,8 @@ function KockaArt() {
     splash: () => `<path d="M3 34Q8 25 13 29Q12 17 17 11Q22 17 21 27Q25 19 29 15Q33 22 28 30Q33 27 37 34Q30 39 20 38Q10 39 3 34Z" fill="#8fcdf0"${st(2.2)}/>` +
       `<path d="M10 33Q20 29 31 33" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/><path d="M17 15Q18 21 18 25" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>` +
       [[6, 14, 1], [33, 6, 1.1], [24, 2, 0.8], [38, 20, 0.8], [2, 24, 0.7]].map(([x, y, k]) => `<path d="M${x} ${y}q${r1(2.6 * k)} ${r1(4.4 * k)} 0 ${r1(6.4 * k)}q${r1(-2.6 * k)} ${r1(-2 * k)} 0 ${r1(-6.4 * k)}z" fill="#8fcdf0"${st(1.4)}/>`).join(''),
+    // chattering teeth: three short curved strokes fanning out from the mouth (at its left edge)
+    chat: () => outlined('M9 13Q16 11 20 5M12 20Q21 21 29 17M9 27Q16 30 19 36', 2.8),
     // a sneeze: a small white cloud with two droplets
     puff: () => `<path d="M9 30A6 6 0 0 1 8 18.5A7.5 7.5 0 0 1 20 11A7 7 0 0 1 32.5 16A6.5 6.5 0 0 1 31 30Z" fill="#fff"${st(2.2)}/><path d="M13 22q3-3 6-1" stroke="#c9d7e0" stroke-width="1.8" fill="none" stroke-linecap="round"/>` +
       [[8, 33, 1], [17, 35, 0.8]].map(([x, y, k]) => `<path d="M${x} ${y}q${r1(2.2 * k)} ${r1(3.6 * k)} 0 ${r1(5.2 * k)}q${r1(-2.2 * k)} ${r1(-1.6 * k)} 0 ${r1(-5.2 * k)}z" fill="#a9d8f2"${st(1.2)}/>`).join(''),
@@ -2513,8 +2585,8 @@ function KockaArt() {
       `<g fill="#fffdf6">${BUB.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g><path d="M42 28Q48 18 60 17" stroke="#fff" stroke-width="3" fill="none" opacity=".9" stroke-linecap="round"/>` +
       `<circle cx="20" cy="84" r="6" fill="#fffdf6"${st(2.4)}/><circle cx="9" cy="95" r="3.6" fill="#fffdf6"${st(2)}/><g class="kx-dpic">${inner}</g></svg>`;
   }
-  // one cat paw print in the snow (viewBox 0 0 20 20, toes up; the UI turns and fades it)
-  const pawPrint = () => `<svg class="kx-print" viewBox="0 0 20 20" aria-hidden="true">${PAWMARK(10, 11.5, 0.78, '#a9bccb')}</svg>`;
+  // one cat paw print in the snow (viewBox 0 0 20 20, toes up; the UI turns and fades it), or in another colour
+  const pawPrint = (col = '#a9bccb') => `<svg class="kx-print" viewBox="0 0 20 20" aria-hidden="true">${PAWMARK(10, 11.5, 0.78, col)}</svg>`;
 
   /* ---------- the vet's room (viewBox 0 0 400 600, like room()) ---------- */
   const vetSpots = { table: { x: 200, y: 428 } };   // where she sits: the middle of the table top
@@ -3841,7 +3913,92 @@ function KockaArt() {
       lap: S.lap ? f(S.lap) : null, hold: S.hold ? f(S.hold) : null, ribbon: S.ribbon ? f(S.ribbon[3]) : null };
   }
 
+  /* ---------- the player's own eyelids over the scene, and what shows through them ---------- */
+  // Two rigid layers as large as the scene; the UI only moves them by translateY (lidPose), no path is ever redrawn. The
+  // upper edge is an arch, the lower one a bowl, so the opening is an almond that closes to a slit in its middle.
+  const LID_SHUT = 0.9;   // from this closure on the middles of both edges touch (at yM), then the lids overlap
+  function lids({ w: W, h: H }) {
+    const sagU = r1(H * 0.14), sagL = r1(H * 0.07), lash = r1(Math.min(W, H) * 0.11), yM = r1(H * 0.6);
+    const geo = { W, H, sagU, sagL, lash, yM, u0: r1(-(sagU + lash + 10)), l0: r1(H + sagL + lash * 0.42 + 4) };   // u0, l0: wholly outside
+    const n = Math.max(21, Math.round(W / 13)), X0 = -20, X1 = W + 20, top = r1(H + sagU + 40), bot = r1(H + sagL + 40);
+    const edge = (u, sag) => sag * (2 * u - 1) * (2 * u - 1);   // the arch at u = 0..1, 0 in the middle
+    let up = '', low = '';
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, x = X0 + u * (X1 - X0), y = edge(u, sagU) - 2, side = u * 2 - 1, q = i % 3;
+      const len = lash * [0.66, 1, 0.8][q] * (1 - 0.2 * side * side), lean = side * 0.85 - (q - 1) * 0.1, w = 1.9;
+      const tx = x + lean * len, ty = y + len * 0.8, qx = x + lean * len * 0.18, qy = y + len * 0.78;
+      up += `M${r1(x - w)} ${r1(y)}Q${r1(qx - w * 0.7)} ${r1(qy)} ${r1(tx)} ${r1(ty)}Q${r1(qx + w * 0.7)} ${r1(qy)} ${r1(x + w)} ${r1(y)}Z`;
+      if (i % 2) { const yl = 2 - edge(u, sagL), l = lash * 0.42; low += `M${r1(x)} ${r1(yl)}Q${r1(x + side * l * 0.2)} ${r1(yl - l * 0.6)} ${r1(x + side * l * 0.7)} ${r1(yl - l)}`; }
+    }
+    const svg = (y0, h, id, y1, y2, stops, inner) => `<svg width="${W}" height="${r1(h)}" viewBox="0 ${r1(y0)} ${W} ${r1(h)}" overflow="visible" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${r1(y1)}" x2="0" y2="${r1(y2)}">` +
+      stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('') + `</linearGradient></defs>${inner}</svg>`;
+    const eU = `${sagU}Q${W / 2} ${-sagU} `, eL = `${-sagL}Q${W / 2} ${sagL} `, f = sagU * 0.55;
+    const upper = svg(-top, top + sagU + lash + 4, 'kxLidU', -H, sagU, [[0, '#1a0d0a'], [0.62, '#2c1510'], [1, '#4a2418']],
+      `<path d="M${X0} ${eU}${X1} ${sagU}" fill="none" stroke="#1a0b06" stroke-opacity=".2" stroke-width="34"/><path d="M${X0} ${-top}H${X1}V${eU}${X0} ${sagU}Z" fill="url(#kxLidU)"/>` +
+      `<path d="M${r1(W * 0.08)} ${r1(sagU * 0.72 - f)}Q${W / 2} ${r1(-sagU - f * 1.5)} ${r1(W * 0.92)} ${r1(sagU * 0.72 - f)}" fill="none" stroke="#6b3524" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/><path d="${up}" fill="#0c0504"/>`);
+    const lower = svg(-sagL - lash, bot + sagL + lash, 'kxLidL', -sagL, H * 0.5, [[0, '#3f1f15'], [0.5, '#26120d'], [1, '#1a0d0a']],
+      `<path d="M${X0} ${eL}${X1} ${-sagL}" fill="none" stroke="#1a0b06" stroke-opacity=".16" stroke-width="26"/><path d="M${X0} ${bot}H${X1}V${eL}${X0} ${-sagL}Z" fill="url(#kxLidL)"/>` +
+      `<path d="${low}" fill="none" stroke="#0c0504" stroke-width="2.4" stroke-linecap="round"/>`);
+    return { upper, lower, top, lashTop: r1(sagL + lash), geo };
+  }
+  function lidPose(g, c) {
+    const k = c / LID_SHUT;
+    return { u: r1(g.u0 + (g.yM - g.u0) * k), l: r1(g.l0 + (g.yM - g.l0) * k), dim: r2(0.42 * Math.min(1, c)), inside: c >= LID_SHUT ? 1 : 0 };
+  }
+  // The light through shut lids, in % of the room box. A glow lies lower and is taller than its source: on a short
+  // screen the top third of the room is cut off, and the warmth must still be seen.
+  const LID_WIN = { living: [130, 215], kitchen: [116, 215], hall: [180, 235] }, LID_LAMP = { living: [232, 225], kitchen: [300, 225], hall: [186, 225] };
+  const LID_COL = { morning: ['255,178,104', '#ffc98a', '#ff9f7a', '#ffe0a8'], day: ['255,190,100', '#ffd98a', '#ffb066', '#fff0c0'],
+    evening: ['255,150,62', '#ffc45c', '#ff9a4a', '#ffdc92'], night: ['120,146,226', '#a9bdf6', '#8ea2e0', '#c6d2ff'] };
+  function lidInside(o) {
+    const id = PLACES[o.id] ? o.id : 'living', ph = LID_COL[o.phase] ? o.phase : 'day', out = id === 'garden';
+    const [glow, ...cols] = LID_COL[ph], late = ph === 'evening' || ph === 'night', lamp = !out && late && o.lamp && Number.isFinite(o.lamp.x) && Number.isFinite(o.lamp.y) ? o.lamp : null;
+    const I = (cls, x, y, rx, ry, bg, more = '') => `<i class="${cls}" style="left:${r1((x - rx) / 4)}%;top:${r1((y - ry) / 6)}%;width:${r1(rx / 2)}%;height:${r1(ry / 3)}%;background:${bg}${more}"></i>`;
+    const G = (x, y, rx, ry, c, a) => I('kx-lg', x, y, rx, ry, `radial-gradient(closest-side,rgba(${c},${a}),rgba(${c},${r2(a * 0.42)}) 48%,rgba(${c},0))`);
+    let s;
+    if (out) s = G(200, 230, 330, 330, ph === 'day' && o.season === 'winter' ? '255,206,150' : glow, ph === 'night' ? 0.44 : 0.62);
+    else {
+      const [x, y] = ph === 'evening' ? LID_LAMP[id] : LID_WIN[id];
+      s = ph === 'evening' && lamp ? '' : G(x, y, 215, 260, glow, ph === 'night' ? 0.44 : 0.58);
+      if (lamp) s += G(lamp.x, Math.max(230, lamp.y), 200, 240, LID_COL.evening[0], 0.56);
+    }
+    // the lights of the Christmas tree where they hang, else motes in the glow's colours
+    const pts = o.tree && id === 'living' ? [1, 3, 4, 7, 9, 11].map((i, k) => [TREE.x + (TREE_LIGHTS[i][0] - 41) * TREE.k, TREE.y + (TREE_LIGHTS[i][1] - 402) * TREE.k, [17, 14, 16][k % 3], ['#ffd98a', '#ff8a6a', '#9fe08a', '#8ab8ff'][k % 4]])
+      : [[92, 330, 17], [306, 368, 13], [148, 428, 11], [262, 296, 10], [334, 470, 15]].map((q, k) => q.concat(cols[k % 3]));
+    pts.forEach(([x, y, r, c], k) => { s += I('kx-ls', x, y, r, r, `radial-gradient(closest-side,${c},${c}66 40%,${c}00)`, `;animation-delay:-${r1(k * 0.9)}s`); });
+    return s;
+  }
+
+  /* ---------- a great tit at the window (viewBox 0 0 40 40, standing on (20, 36), facing left) ---------- */
+  const TIT = (() => {
+    const L = ` stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"`, BLACK = '#1b191c';
+    const legs = `<path d="M18.4 31V35.6M22.6 31V35.6M15.8 35.8H19.6M20 35.8H23.8" fill="none" stroke="#4a4f5c" stroke-width="1.7" stroke-linecap="round"/>`;
+    const tail = `<path d="M28 23L39.4 25.2L38.6 29L27 28.4Z" fill="#51677a"${L}/>`;
+    const body = `<path d="M10 17C9 25 12.5 32.4 20.4 32.4C28 32.4 32 27.6 31 22.4C30 17 25 11.6 18 10Z" fill="#f6cf2f"${L}/>`;
+    const stripe = `<path d="M10.4 16.6Q10.6 26 16.4 32.2L19.6 32.4Q14.8 25.6 15.4 17Z" fill="${BLACK}"/>`;
+    const back = `<path d="M16 9.6C25 11.4 31 17 31.6 23.4Q25.6 19.6 19.4 18.6Z" fill="#7f9a45"${L}/>`;
+    const wing = `<path d="M19 18.4C26 17.6 31.6 21 35 27C28.6 28.8 21 27.4 19 18.4Z" fill="#7592a8"${L}/><path d="M21.2 23.2Q25 23.4 27.4 20.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`;
+    const beak = `<path d="M6.4 10.4L1.6 12.8L6.6 14Z" fill="#4a4f5c"${L}/>`;
+    const head = `<circle cx="13" cy="11.4" r="7.6" fill="${BLACK}"${L}/><path d="M8.2 13.4C9.4 10.8 15.8 10.2 18.4 12.4C18.8 16 14.4 17.6 11 16.6Q8.6 15.6 8.2 13.4Z" fill="#fff"/><circle cx="9.6" cy="8.8" r="1.3" fill="#fff"/>`;
+    const face = `<circle cx="14.4" cy="11.4" r="8" fill="${BLACK}"${L}/><path d="M7.6 11.6C9.2 10.4 11.4 11.2 12 13.4C12.2 15.8 11 17.2 10 17.2Q7.6 15.4 7.6 11.6ZM21.2 11.6C19.6 10.4 17.4 11.2 16.8 13.4C16.6 15.8 17.8 17.2 18.8 17.2Q21.2 15.4 21.2 11.6Z" fill="#fff"/>` +
+      `<circle cx="11" cy="8.6" r="1.3" fill="#fff"/><circle cx="17.8" cy="8.6" r="1.3" fill="#fff"/><path d="M12.8 11.2H16L14.4 15Z" fill="#7d8696" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>`;
+    const trunk = tail + body + stripe + back + wing;
+    return {
+      sit: () => legs + trunk + beak + head,
+      look: () => legs + trunk + face,
+      peck: () => legs + `<g transform="rotate(-52 21 28)">${trunk}${beak}${head}</g>`,
+      fly: () => `<g transform="rotate(-6 20 22)">${tail}${body}${stripe}${back}${beak}${head}<g class="kx-titA"><path d="M18 19C17 9 23 2 33 0C34 8 31 16 26.4 20.6Z" fill="#7592a8"${L}/><path d="M22 14Q26 13.6 29.6 9.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g>` +
+        `<g class="kx-titB"><path d="M18 19C18 28 24 36 33 38C35 31 32 23 26.4 18.6Z" fill="#7592a8"${L}/><path d="M22.4 25Q27 25 30.4 29.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g></g>`,
+    };
+  })();
+  const tit = o => `<svg class="kx-tit" viewBox="0 0 40 40" aria-hidden="true">${TIT[o && has(TIT, o.pose) ? o.pose : 'sit']()}</svg>`;
+  // its size and places in room units: the sill (the foot of the glass), the window's crossbar, away (out of sight)
+  const titSize = 32, titSpots = { living: { sill: { x: 165, y: 262 }, bar: { x: 170, y: 172 }, away: { x: 262, y: 30 } } };
+
   /* ---------- motion ---------- */
+  // chattering teeth: ten quick shivers (.09 s each), then still for the rest of the 2.2 s round
+  const JAWS = Array.from({ length: 10 }, (_, i) => `${r2(i * 4.09 + 2.04)}%{transform:translateY(-4.4px)}${r2(i * 4.09 + 3.9)}%{transform:none}`).join('');
+  const SHIVER = Array.from({ length: 10 }, (_, i) => `${r2(i * 4.09 + 1.02)}%{transform:translateY(-.7px)}${r2(i * 4.09 + 3.07)}%{transform:translateY(.7px)}`).join('');
   const css = `
 .koxa{display:block;width:100%;height:100%;overflow:visible}
 .kx-room,.kx-item{display:block;width:100%;height:100%}
@@ -3950,6 +4107,41 @@ function KockaArt() {
 .kx-fx .kx-ring{animation:kx-ring .9s ease-out 1 both}
 .kx-fx .kx-ringB{animation-delay:.16s}
 .kx-flick .koxa .kx-earR,.koxa.kx-flick .kx-earR{animation:kx-earflick .4s ease-out 1}
+.koxa .kx-sbU{transform:translateY(27px);animation:kx-sblink 1.7s ease-in-out 1 both}
+.koxa .kx-sbL{transform:translateY(-13px);animation:kx-sblinkL 1.7s ease-in-out 1 both}
+.koxa .kx-sbnod{animation:kx-sbnod 1.7s ease-in-out 1}
+.koxa .kx-chatter{animation:kx-chatter 2.2s linear infinite}
+.koxa .kx-jaw{animation:kx-jaw 2.2s linear infinite}
+.kx-stone .koxa,.kx-stone .koxa *{animation:none!important}
+@media (prefers-reduced-motion:no-preference){
+.kx-stone .koxa .kx-warn.kx-tip{animation:kx-tip .6s ease-in-out infinite!important}
+.kx-stone .koxa .kx-sbU{animation:kx-sblink 1.7s ease-in-out 1 both!important}
+.kx-stone .koxa .kx-sbL{animation:kx-sblinkL 1.7s ease-in-out 1 both!important}
+.kx-stone .koxa .kx-sbnod{animation:kx-sbnod 1.7s ease-in-out 1!important}
+.kx-stone .koxa .kx-nose{animation:kx-nose .5s ease-in-out 1!important}
+.kx-stone .koxa .kx-chatter{animation:kx-chatter 2.2s linear infinite!important}
+.kx-stone .koxa .kx-jaw{animation:kx-jaw 2.2s linear infinite!important}
+.kx-stone .kx-flick .koxa .kx-earR,.kx-stone.kx-flick .koxa .kx-earR,.kx-stone .koxa.kx-flick .kx-earR{animation:kx-earflick .4s ease-out 1!important}
+}
+.kx-lg,.kx-ls{position:absolute;display:block;border-radius:50%}
+.kx-lg{animation:kx-lidglow 2.8s ease-in-out infinite}
+.kx-ls{opacity:.6;animation:kx-lidspot 3.4s ease-in-out infinite}
+.kx-lg.kx-swell{animation:kx-lidswell .7s ease-out 1}
+.kx-tit{display:block;width:100%;height:100%;overflow:visible}
+.kx-tit.kx-hop{animation:kx-tithop .25s ease-out 1}
+.kx-tit .kx-titB{opacity:0}
+.kx-tit .kx-titA{animation:kx-titflap .1s steps(1) infinite}
+.kx-tit .kx-titB{animation:kx-titflap .1s steps(1) -.05s infinite}
+@keyframes kx-sblink{0%,12%{transform:translateY(0)}41%,73%{transform:translateY(27px)}100%{transform:translateY(0)}}
+@keyframes kx-sblinkL{0%,12%{transform:translateY(0)}41%,73%{transform:translateY(-13px)}100%{transform:translateY(0)}}
+@keyframes kx-sbnod{0%,12%,100%{transform:none}45%,73%{transform:translateY(1.6px) rotate(-1.6deg)}}
+@keyframes kx-jaw{0%{transform:none}${JAWS}41%,100%{transform:none}}
+@keyframes kx-chatter{0%{transform:none}${SHIVER}41%,100%{transform:none}}
+@keyframes kx-lidglow{0%,100%{opacity:.8}50%{opacity:1}}
+@keyframes kx-lidspot{0%,100%{opacity:.25;transform:translate(0,0)}50%{opacity:.8;transform:translate(6px,-9px)}}
+@keyframes kx-lidswell{0%{opacity:.8;transform:scale(1)}35%{opacity:1;transform:scale(1.12)}100%{opacity:.8;transform:scale(1)}}
+@keyframes kx-tithop{0%,100%{transform:none}50%{transform:translateY(-10%)}}
+@keyframes kx-titflap{0%{opacity:1}50%,100%{opacity:0}}
 @keyframes kx-blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
 @keyframes kx-twitch{0%,86%,100%{transform:rotate(0)}89%{transform:rotate(16deg)}92%{transform:rotate(-4deg)}95%{transform:rotate(8deg)}}
 @keyframes kx-sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
@@ -4044,14 +4236,14 @@ function KockaArt() {
 @keyframes kx-gwave{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(14deg)}}
 @keyframes kx-gsweep{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
 @keyframes kx-gfl{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
-@media (prefers-reduced-motion:reduce){.koxa,.koxa *,.kx-girl *,.kx-item *,.kx-room *,.kx-bubble *,.kx-fx *,.kx-fx-float{animation:none!important}.kx-room *{transition:none!important}.koxa .kx-z{opacity:.9}}
+@media (prefers-reduced-motion:reduce){.koxa,.koxa *,.kx-girl *,.kx-item *,.kx-room *,.kx-bubble *,.kx-fx *,.kx-fx-float,.kx-lg,.kx-ls,.kx-tit,.kx-tit *{animation:none!important}.kx-room *{transition:none!important}.koxa .kx-z{opacity:.9}}
 `;
 
   return { css, cat, poses: Object.keys(POSES), regions, kitScale, kitAnchor, room, bedSpots, spots: spotsAt, item, items: Object.keys(ITEMS), face,
     mouth, headPoint, lapPaw, posePoints: POSE_POINTS, itemHeld, sunPatch, rooms, lap, lapSpot, crop, crops: CROPS, cropSlot, anchors: ANCHORS, itemSize, itemPoints, mouseHole, mousePeek, treeUp, treeAt: TREE, fish, fishes: Object.keys(FISH), marker,
     shop, shopSpots, postcardFrame, postcardHole, photoFrame, photoHole, neighbour, neighbours, girl, girlPoses: GIRL_POSES.slice(), girlBox: GIRL_BOX,
     girlPoints, girlStride: GIRL_STRIDE, girlLapCat: GIRL_LAP_CAT, icon, icons: Object.keys(ICONS), fx, fxs: Object.keys(FX), vet, vetSpots,
-    hides: HIDES, outfit, dream, dreams: DREAMS, pawPrint };
+    hides: HIDES, outfit, dream, dreams: DREAMS, pawPrint, lids, lidPose, LID_SHUT, lidInside, tit, titSize, titSpots };
 }
 /* ---------- Cat art end ---------- */
 </script>
@@ -4073,6 +4265,11 @@ function KockaArt() {
 //   opts.hitCat(x,y)      → bool (default: hitRegion is not null)
 //   opts.hitItem(x,y)     → draggable item id or null (checked before Koxa)
 //   opts.hitTarget(x,y,item) → drop target id or null; item is 'cat' while carrying Koxa
+//   opts.lidZone(x,y,el)  → bool (default: never): may a pull of the player's eyelids start at this point ('care' only);
+//                         el: the button of opts.lidOver under it, else undefined
+//   opts.lidOver          selector of ignored buttons on which a pull may start too (when lidZone allows it). Until it is
+//                         one the finger is the button's: nothing is emitted, the pointer is not captured. From lidStart
+//                         on it is, and the caller must drop a click of the button that may still come
 //   opts.canFlick(item)   → bool (default true): may this item be flicked
 //   opts.catWidth         number or getter: Koxa's drawn width in px; the stroke step is then
 //                         clamp(STROKE_STEP_REL × width, STROKE_STEP_MIN, STROKE_STEP) (without it STROKE_STEP)
@@ -4127,8 +4324,16 @@ function KockaArt() {
 //                                                  'short' | 'notStraight' | 'notRound' | 'tooSmall' (dx, dy = net move)
 //   In 'train' a swipe may take up to TRAIN_SWIPE_MS (elsewhere SWIPE_MS).
 //     pdown / pmove / pup { id, x, y, t }           'minigame' only (pup has cancel: true when the browser took it)
-//     cancel     { what: 'drag'|'carry'|'hold', item }   the browser took the pointer, or setMode/cancel/detach
-//                                                  mid-gesture ('hold' has no item)
+//     lidStart   { id, x, y } (button: true on opts.lidOver)   'care' only: a finger that went down where lidZone() is true, not on a
+//                                                  cat or an item, passed SLOP px (on a button LID_BUTTON) mostly downwards (dy ≥ LID_RATIO ×
+//                                                  |dx|) before it was held LONG_MS or rubbed; x, y = where it went down,
+//                                                  id = its pointerId. Decided once: a stroke never turns into a pull, nor a
+//                                                  pull into a stroke. That finger gives no stroke, swipe, tap or long
+//                                                  press, and another finger is ignored meanwhile. Then:
+//     lid        { id, x, y, dy }                  … at once and on every move; dy = y − the down point (may be negative)
+//     lidEnd     { id, x, y, dy }                  … lifted; or cancel { what: 'lid', id }; exactly one of the two
+//     cancel     { what: 'drag'|'carry'|'hold'|'lid', item }   the browser took the pointer, or setMode/cancel/detach
+//                                                  mid-gesture ('hold' and 'lid' have an id, no item)
 //
 // Tilt:   I.tilt.start(onTilt, onState), stop(), level(), askPermission() → Promise(state), state()
 //   onTilt({ ax, ay }) on every sensor reading: −1…1 in screen axes (x right, y down; the sine of the tilt from the
@@ -4152,8 +4357,10 @@ function KockaArt() {
 //   other.meow(mood or kind, { pitch }) → kind, other.say(kind, { pitch }) → kind|null, other.purr(on, intensity),
 //   other.purring(), other.render(kind, rate?, o); its purr runs beside Koxa's. fx(name, o): one effect, FX = sneeze,
 //   splash, shake, clink (nodes, SPEC §13.1) and the computed scratch (o.n strokes, 4: claws on sisal), thump (o.n paw
-//   beats of a gallop, 6; o.far 0…1: from another room), swish (a curtain), knock (wood), yawn, sniff, tweet;
-//   randomized a little every time; they are not meow kinds (never in KINDS); null when the name is unknown or the
+//   beats of a gallop, 6; o.far 0…1: from another room), swish (a curtain), knock (wood), yawn, sniff, tweet, pad (one
+//   soft paw step; o.near 0…1: louder and brighter), chatter (o.n clicks of her teeth at a bird, 9), tit (the great
+//   tit's two notes; o.far 0…1: behind glass); randomized a little every time; they are not meow kinds (never in
+//   KINDS); null when the name is unknown or the
 //   sound is silent (the same gates as say). The AudioContext is created on the first user gesture (attach() calls
 //   unlock() on taps; call it from your own buttons too). Silent when disabled, before any gesture and while the page
 //   is hidden.
@@ -4186,9 +4393,11 @@ function KockaInput() {
     TOY_FRICTION: 1.2, TOY_BOUNCE: 0.6,
     TILT_DEAD: 0.025, TILT_WAIT_MS: 1000, TILT_LEVEL_MS: 300, TILT_SMOOTH: 0.4,
     MIC_CALL_LEVEL: 0.6, MIC_CALL_MS: 250, MIC_COOLDOWN_MS: 1500, MIC_POLL_MS: 50, MIC_FLOOR_DB: -60,
+    LID_RATIO: 1.2, LID_BUTTON: 20,
     PAT_GAP: 900, PAT_NEAR: 24, PAT_WINDOW: 6, PESTER_GAP: 250,
   };
-  const BUZZ = { tap: 10, purr: [6, 60, 6, 60, 6, 60, 6], bite: 70, call: [20, 80, 20], knead: [8, 340, 8, 340, 8] };
+  const BUZZ = { tap: 10, purr: [6, 60, 6, 60, 6, 60, 6], bite: 70, call: [20, 80, 20], knead: [8, 340, 8, 340, 8],
+    step: 8, boop: [14, 50, 22], pounce: 40 };
   const IGNORE = 'button,a,input,select,textarea,label,[data-no-gesture]';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -4428,7 +4637,7 @@ function KockaInput() {
       while (P.samples.length > 2 && t - P.samples[0].t > T.SAMPLE_KEEP) P.samples.shift();
     };
     // a finger that does nothing yet (or any more): another finger may start a gesture next to it
-    const passive = P => P.kind === 'idle' || P.kind === 'held' || (P.kind === 'pending' && !P.moved);
+    const passive = P => P.kind === 'idle' || P.kind === 'held' || P.kind === 'button' || (P.kind === 'pending' && !P.moved);
     const rest = P => { clearTimeout(P.timer); P.timer = 0; P.kind = 'idle'; };
     const wantsScratch = (A, x, y) => mode === 'care' && !A.item && (A.kind === 'pending' || A.kind === 'stroke') &&
       onCat(A.x, A.y) && onCat(x, y);
@@ -4436,13 +4645,14 @@ function KockaInput() {
     function begin(P, x, y, t, again) {
       Object.assign(P, { kind: 'pending', x0: x, y0: y, t0: t, x, y, t, samples: [{ x, y, t }], hold: [{ x, y, t }],
         item: null, cat: false, moved: false, rubbed: false, noTap: !!again, timer: 0, path: 0, seg: null, strokes: 0, pts: [],
-        rub: [{ x, y, t }], rs: null, trail: [{ x, y, t }] });
+        rub: [{ x, y, t }], rs: null, trail: [{ x, y, t }], lidOk: false });
       if (again) { P.cat = mode === 'care' && onCat(x, y); return; }                                    // a finger left over from a scratch: no tap, no long press
       if (mode === 'laser') { P.kind = 'laser'; emit('laser', { x, y, on: true }); return; }
       if (mode === 'train') return;                         // training: taps, swipes and circles only
       P.item = itemAt(x, y);
       if (!P.item) {
         P.cat = mode === 'care' && onCat(x, y);
+        P.lidOk = mode === 'care' && !P.cat && !!opts.lidZone && !!opts.lidZone(x, y);
         P.timer = setTimeout(() => longPress(P), T.LONG_MS);
       }
     }
@@ -4451,8 +4661,9 @@ function KockaInput() {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (ignore && e.target && e.target.closest) {
         const hit = e.target.closest(ignore);
-        if (hit && hit !== el && el.contains(hit)) return;
+        if (hit && hit !== el && el.contains(hit)) { buttonDown(e, hit); return; }
       }
+      for (const o of ptrs.values()) if (o.kind === 'button') o.kind = 'idle';
       sound.unlock();
       if (ptrs.size >= 5) return;
       const { x, y } = pos(e), t = time(e);
@@ -4481,6 +4692,19 @@ function KockaInput() {
       for (const o of fresh) rest(o);
       begin(P, x, y, t, false);
     }
+    // a finger on a button that may still become a pull of the eyelids, and nothing else
+    function buttonDown(e, over) {
+      if (!opts.lidOver || mode !== 'care' || !over.matches(opts.lidOver) || [...ptrs.values()].some(o => o.kind !== 'idle')) return;
+      const { x, y } = pos(e), t = time(e);
+      if (opts.lidZone && opts.lidZone(x, y, over)) ptrs.set(e.pointerId, { id: e.pointerId, kind: 'button', over, x0: x, y0: y, t0: t, x, y, t, samples: [], trail: [] });
+    }
+    function buttonMove(P, e) {
+      const far = Math.hypot(P.x - P.x0, P.y - P.y0), held = P.t - P.t0 >= T.LONG_MS;
+      if (!held && far < T.SLOP) return;
+      if (held || P.y - P.y0 < T.LID_RATIO * Math.abs(P.x - P.x0)) { P.kind = 'idle'; return; }
+      if (far < T.LID_BUTTON) return;   // a mouse slips more than SLOP in an ordinary click
+      run = null; capture(e); lidBegin(P);
+    }
     function startScratch(A, B, t) {
       for (const p of [A, B]) {
         endRub(p);
@@ -4500,19 +4724,29 @@ function KockaInput() {
       P.kind = 'idle';
       emit('longpressEnd', { id: P.id, x: P.x, y: P.y, moved: Math.hypot(P.x - P.x0, P.y - P.y0) > T.HOLD_DRIFT });
     }
+    // the finger pulls the player's eyelids down: its first step and the pull so far (the handler may cancel at lidStart)
+    function lidBegin(P) {
+      P.kind = 'lid';
+      emit('lidStart', Object.assign({ id: P.id, x: P.x0, y: P.y0 }, P.over ? { button: true } : null));
+      if (P.kind === 'lid') lidMove(P, 'lid');
+    }
+    function lidMove(P, type) { emit(type, { id: P.id, x: P.x, y: P.y, dy: P.y - P.y0 }); }
     function move(e) {
       const P = ptrs.get(e.pointerId);
       if (!P) return;
       const { x, y } = pos(e), t = time(e), step = Math.hypot(x - P.x, y - P.y);
       P.x = x; P.y = y; P.t = t;
       if (P.kind === 'raw') { emit('pmove', { id: P.id, x, y, t }); return; }
+      if (P.kind === 'button') { buttonMove(P, e); return; }
       keep(P, x, y, t);
       P.trail.push({ x, y, t });
       if (mode === 'train') { if (P.trail.length > 1000) P.trail.shift(); }
       else while (P.trail.length > 2 && t - P.trail[0].t > T.CIRCLE_MS) P.trail.shift();
       if (P.kind === 'laser') { emit('laser', { x, y, on: true }); return; }
       if ((P.kind === 'pending' || P.kind === 'stroke') && P.cat && mode === 'care') rubStep(P, x, y, t, step);
+      if (P.kind === 'lid') { lidMove(P, 'lid'); return; }
       if (P.kind === 'pending') {
+        const rubbed = P.rubbed;                              // before this move: one long first move is no rubbing
         if (P.timer) {
           if (P.hold.length < 400) P.hold.push({ x, y, t });
           if (holdMoved(P.hold)) { clearTimeout(P.timer); P.timer = 0; P.rubbed = true; } // rubbing is not holding
@@ -4520,6 +4754,7 @@ function KockaInput() {
         if (Math.hypot(x - P.x0, y - P.y0) < T.SLOP) return;
         clearTimeout(P.timer); P.timer = 0; P.moved = true;
         if (P.item) { P.kind = 'drag'; emit('dragStart', { item: P.item, x: P.x0, y: P.y0 }); }
+        else if (P.lidOk && !rubbed && y - P.y0 >= T.LID_RATIO * Math.abs(x - P.x0)) { lidBegin(P); return; }
         else {
           P.kind = 'stroke'; P.path = Math.hypot(x - P.x0, y - P.y0);
           P.seg = { x: P.x0, y: P.y0, t: P.t0, path: P.path, regs: mode === 'care' ? [region(P.x0, P.y0)] : [] };
@@ -4632,7 +4867,7 @@ function KockaInput() {
       // any press that did not move, did not rub and was not a long press is a tap; every other release ends a pat run
       // (a finger that was only ignored does not)
       const isTap = P.kind === 'pending' && !P.moved && !P.rubbed && !P.noTap && t - P.t0 < T.LONG_MS;
-      if (!isTap && P.kind !== 'idle') run = null;
+      if (!isTap && P.kind !== 'idle' && P.kind !== 'button') run = null;
       if (P.kind === 'laser') emit('laser', { x, y, on: false });
       else if (P.kind === 'pending') {
         if (isTap) tapped(P, x, y, t);
@@ -4656,6 +4891,7 @@ function KockaInput() {
         else emit('dragEnd', { item: P.item, x, y, target: tg });
       } else if (P.kind === 'carry') emit('drop', { x, y, target: target(x, y, 'cat') });
       else if (P.kind === 'held') holdEnd(P);
+      else if (P.kind === 'lid') { P.kind = 'idle'; lidMove(P, 'lidEnd'); }
       else if (P.kind === 'scratch') endScratch(t);
     }
     function tapped(P, x, y, t) {
@@ -4692,17 +4928,19 @@ function KockaInput() {
     // the browser took the pointer (a system gesture, a scroll) or the mode changed: nothing is applied
     function drop(P) {
       ptrs.delete(P.id);
-      if (P.kind !== 'idle') run = null;                      // taken without a tap: the pat run ends
+      if (P.kind !== 'idle' && P.kind !== 'button') run = null;   // taken without a tap: the pat run ends
       if (P.kind === 'raw') { emit('pup', { id: P.id, x: P.x, y: P.y, t: P.t, cancel: true }); return; }
       clearTimeout(P.timer);
       endRub(P);
       if (P.kind === 'drag') emit('cancel', { what: 'drag', item: P.item });
       else if (P.kind === 'carry') emit('cancel', { what: 'carry', item: 'cat' });
       else if (P.kind === 'held') { P.kind = 'idle'; emit('cancel', { what: 'hold', id: P.id }); }
+      else if (P.kind === 'lid') { P.kind = 'idle'; emit('cancel', { what: 'lid', id: P.id }); }
       else if (P.kind === 'laser') emit('laser', { x: P.x, y: P.y, on: false });
       else if (P.kind === 'scratch') endScratch(P.t);
     }
-    function cancelEv(e) { const P = ptrs.get(e.pointerId); if (P) drop(P); }
+    // a button loses its finger to el when a pull starts on it: that one goes on
+    function cancelEv(e) { const P = ptrs.get(e.pointerId); if (P && !(e.type === 'lostpointercapture' && P.over && P.over.contains(e.target))) drop(P); }
     function cancelAll() { for (const P of [...ptrs.values()]) drop(P); ptrs.clear(); scr = null; run = null; }
     const noMenu = e => e.preventDefault();                  // Android shows a menu after a long press
     el.addEventListener('pointerdown', down);
@@ -5326,14 +5564,66 @@ function KockaInput() {
       });
       return x;
     },
+    // one step of a soft paw: the brush of the pad (all that a phone's speaker plays of it) on a low, short body;
+    // o.near 0…1: closer, so brighter
+    pad(R, r, noi, o) {
+      const near = clamp(Number(o.near) || 0, 0, 1), x = new Float32Array(Math.ceil(0.125 * R)), brush = new Float32Array(x.length);
+      const d = r(0.019, 0.025), f = (800 + 550 * near) * r(0.93, 1.07), p = r(0.94, 1.06);
+      let ph = 0;
+      for (let i = 0; i < x.length; i++) {
+        const t = i / R;
+        ph += TAU * p * (120 + 70 * Math.exp(-t / 0.02)) / R;
+        x[i] = 0.32 * Math.sin(ph) * ease(Math.min(1, t / 0.006)) * Math.exp(-t / 0.03) * ease(clamp((0.12 - t) / 0.05, 0, 1));
+        if (t < d) brush[i] = noi() * ease(t < 0.25 * d ? t / (0.25 * d) : (d - t) / (0.75 * d));
+      }
+      filt(filt(brush, biquad('bandpass', f, 0.9, R), 2.2), biquad('lowpass', 1500 + 900 * near, 0.7, R), 1, x);
+      return soft(x, 1.6);
+    },
+    // her teeth chattering at a bird: dry clicks 85–100 ms apart, each with a scrap of a thin voice ("e-e-e")
+    chatter(R, r, noi, o) {
+      const n = count(o.n, 9), x = new Float32Array(Math.ceil((n * 0.1 + 0.05) * R)), click = new Float32Array(x.length), buzz = new Float32Array(x.length);
+      const f0 = r(620, 760);
+      let t0 = 0;
+      for (let k = 0; k < n; k++) {
+        const a = r(0.75, 1), f = f0 * r(0.95, 1.05), i0 = Math.round(t0 * R), i1 = i0 + Math.round(0.004 * R);
+        for (let i = 0; i < 0.006 * R; i++) click[i0 + i] = a * noi() * ease(Math.min(1, i / R / 0.0005)) * Math.exp(-i / R / 0.0013);
+        for (let i = 0; i < 0.025 * R; i++) {
+          const u = i / (0.025 * R), ph = TAU * f * (i / R) * (1.06 - 0.1 * u);
+          let v = 0;
+          for (let h = 1; h <= 6; h++) v += Math.sin(h * ph) / h;   // a throat's buzz; the mouth shapes it below
+          buzz[i1 + i] = a * v * ease(u < 0.2 ? u / 0.2 : (1 - u) / 0.8);
+        }
+        t0 += r(0.085, 0.1);
+      }
+      filt(buzz, biquad('bandpass', 2000 * r(0.94, 1.06), 3, R), 0.55, x);
+      return soft(filt(click, biquad('bandpass', 3000, 0.8, R), 1.6, x), 1.8);
+    },
+    // the great tit's song: two pure notes in turn, high and low, three times; o.far 0…1: outside, behind the glass
+    tit(R, r, noi, o) {
+      const far = clamp(Number(o.far) || 0, 0, 1), x = new Float32Array(Math.ceil(0.9 * R)), s = r(0.96, 1.04), tempo = r(0.95, 1.05);
+      let t0 = 0;
+      for (let k = 0; k < 6; k++) {
+        const low = k % 2, d = (low ? 0.13 : 0.11) * tempo, f = s * (low ? 3500 : 4400) * r(0.995, 1.005), a = (low ? 1 : 0.85) * r(0.92, 1), i0 = Math.round(t0 * R);
+        let ph = 0;
+        for (let i = 0; i < d * R && i0 + i < x.length; i++) {
+          const t = i / R;
+          ph += TAU * f * (1 + 0.02 * Math.exp(-t / 0.012)) / R;
+          x[i0 + i] = a * Math.sin(ph) * ease(Math.min(1, t / 0.012)) * ease(clamp((d - t) / 0.035, 0, 1)) * (1 - 0.25 * t / d);
+        }
+        t0 += d + 0.025 * tempo;
+      }
+      return far ? filt(x, biquad('lowpass', Math.min(0.45 * R, 9000 * Math.pow(0.33, far)), 0.7, R)) : x;
+    },
   };
-  const FX_PEAK = { scratch: 0.115, thump: 0.125, swish: 0.075, knock: 0.12, yawn: 0.065, sniff: 0.07, tweet: 0.04 };
+  const FX_PEAK = { scratch: 0.115, thump: 0.125, swish: 0.075, knock: 0.12, yawn: 0.065, sniff: 0.07, tweet: 0.04, pad: 0.09, chatter: 0.07, tit: 0.04 };
   // synthFx(name, rate, rnd, o) → Float32Array: one computed effect, a little different every time; null for an unknown name
   function synthFx(name, R = 22050, rnd = Math.random, o = {}) {
     if (!Object.prototype.hasOwnProperty.call(FX_SYNTH, name)) return null;
     const r = (a, b) => a + (b - a) * rnd(), x = FX_SYNTH[name](R, r, () => rnd() * 2 - 1, o || {});
-    const far = name === 'thump' ? clamp(Number(o && o.far) || 0, 0, 1) : 0;
-    return normalize(x, FX_PEAK[name] * r(0.85, 1) * Math.pow(10, -12 * far / 20));   // far away: also 12 dB quieter
+    const part = k => clamp(Number(o && o[k]) || 0, 0, 1);
+    // far away: also quieter (dB); a pad's peak goes from 0.05 to 0.09 as she comes near
+    const db = name === 'thump' ? -12 * part('far') : name === 'tit' ? -8 * part('far') : 0;
+    return normalize(x, FX_PEAK[name] * r(0.85, 1) * Math.pow(10, db / 20) * (name === 'pad' ? (5 + 4 * part('near')) / 9 : 1));
   }
 
   const sound = (() => {
@@ -5372,15 +5662,16 @@ function KockaInput() {
     function warm(c) {
       if (warmed) return;
       warmed = true;
-      const R = rateOf(c), list = ['meow', 'chirp', 'trill', 'mew', 'purr', 'question', 'demand', 'plaintive', 'lap', 'hiss', 'yowl'];
-      (function next(i) {
+      const R = rateOf(c), list = ['purr', 'trill', 'meow', 'chirp', 'mew', 'question', 'demand', 'plaintive', 'lap', 'hiss', 'yowl'];
+      // not in one go: each takes a phone a few frames, and the finger that made the first sound possible is still moving
+      setTimeout(function next(i) {
         if (i >= list.length) return;
         idle(() => {
           if (list[i] === 'purr') { if (!purrCache) purrCache = Object.assign(synthPurr(purrRate(c)), { rate: purrRate(c) }); }
           else if (!pre[list[i]]) pre[list[i]] = make(list[i], R);
-          next(i + 1);
+          setTimeout(next, 200, i + 1);
         });
-      })(0);
+      }, 500, 0);
     }
     // Koxa: one call (or her hiss)
     function callAt(c, kind, t, dest = master) {
@@ -10395,7 +10686,7 @@ function layout() {
   rb.left = V.ox + 'px'; rb.top = V.oy + 'px'; rb.width = 400 * s + 'px'; rb.height = 600 * s + 'px'; rb.clipPath = roomClip();
   sceneEl.style.setProperty('--bands', bands(G.view));
   catEl.style.width = catEl.style.height = CAT * s + 'px';
-  placeItems(); placeLife(); placePrints(); CT.key = ''; placeCatch();
+  placeItems(); placeLife(); placePrints(); CT.key = ''; placeCatch(); placeTit(); lidLayout();
   for (const id of TOY_IDS) placeToy(id);
   // the toast sits at the top of the room, just below the needs row (it never covers Koxa on the floor or the row)
   root.style.setProperty('--toast-t', (sceneEl.getBoundingClientRect().top + 64) + 'px');   // below the arrows
@@ -10642,7 +10933,7 @@ peekEl.id = 'peek'; peekEl.hidden = true; peekEl.innerHTML = '<div class="peekRo
 sceneEl.insertBefore(peekEl, worldEl);
 const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 function panAllowed(e) {
-  if (!G || PAN.busy || (MODE.game && MODE.game.id !== 'hide') || MODE.train || MODE.arrange || laser.on || K.lapView || K.carry) return false;
+  if (!G || PAN.busy || LID.on || (MODE.game && MODE.game.id !== 'hide') || MODE.train || MODE.arrange || laser.on || K.lapView || K.carry) return false;
   if (e.pointerType === 'mouse' && e.button !== 0) return false;
   if (e.target && e.target.closest && e.target.closest('button, a, input, select, textarea, label, [data-no-gesture], .topbar, .screen, [id^="screen"], #modal')) return false;
   const s = sceneEl.getBoundingClientRect(), x = e.clientX, y = e.clientY;
@@ -10719,7 +11010,7 @@ const K = { bx: 105, by: 340, sc: 1, pose: '', key: '', flip: false, walking: fa
   // Škádlení (SPEC §13.4): taps ignored until teaseLock; a nose boop plays until boopUntil; squint / open mouth / warning
   // until; face = { o, until } a few cat options for a moment (cross eyes, achoo, shakeHead, grab); sulkPlace = { p, until }
   // where she sulks (p null: the player put her somewhere); welcomeAt = when the page opened or came back
-  teaseLock: 0, boopUntil: 0, squintUntil: 0, openUntil: 0, warnUntil: 0, face: null, sulkPlace: null, welcomeAt: 0, patN: 0,
+  teaseLock: 0, boopUntil: 0, squintUntil: 0, openUntil: 0, warnUntil: 0, face: null, sulkPlace: null, sulkBlinks: 0, welcomeAt: 0, patN: 0,
   lapPaw: null,   // in the lap: where her paw lies over the finger, [u, v] of her drawing
   micro: null, sleepLook: null,   // a micro-act's options { o, until, pose }; how she lies in this sleep (sleepAs)
   boxPeekUntil: 0 };   // asleep in her box: a tap makes her peek out (one eye open, ears up) until then
@@ -10727,7 +11018,7 @@ const HEAD = { sit: [100, 64], loaf: [72, 126], sleep: [64, 146], eat: [66, 146]
   window: [100, 64], belly: [54, 150], stretch: [50, 134], pounce: [56, 80], walk: [66, 106], trot: [62, 104], carried: [100, 52], wriggle: [100, 52],
   lapLoaf: [55, 110], lapCurl: [54, 131], lapBelly: [48, 131], stalk: [50, 140], onBranch: [72, 120], climb: [100, 60],
   sniff: [42, 140], arch: [56, 106], lickOther: [48, 76], sideLie: [50, 148], swipe: [84, 72], run: [54, 102], rub: [49, 142], tumble: [70, 156], tailCatch: [104, 66],
-  rearUp: [60, 140], shake: [64, 104], crouch: [66, 126], scratch: [100, 58] };
+  rearUp: [60, 140], shake: [64, 104], crouch: [66, 126], scratch: [100, 58], walkPaw: [66, 106], trickSit: [100, 60] };
 // a kitten's head in its play poses, box units: [at kit 0, at kit 1] (tools/kocka-dev/art.html, Koťata)
 const KIT_HEAD = { tumble: [[70, 156], [84, 173]], tailCatch: [[104, 66], [108, 140]] };
 const RAISED_Y = 400;                                      // feet above this line: the sill, the counter, the chair, a branch
@@ -10795,7 +11086,7 @@ function decide() {
     if (K.sulkPlace && K.sulkPlace.fled && K.sulkPlace.room === here) K.sulkPlace.fled = false;   // she got to the room she fled to
     if (!K.sulkPlace || (K.sulkPlace.room && K.sulkPlace.room !== here && !K.sulkPlace.fled)) K.sulkPlace = sulkSpot(true);
     if (K.sulkPlace.p) return K.sulkPlace.p;
-  } else if (!h.sulk && !h.cross) K.sulkPlace = null;
+  } else if (!h.sulk && !h.cross) { K.sulkPlace = null; K.sulkBlinks = 0; }
   if (K.place && K.place.until > t) return K.place.p;
   const w = E.wants(st), n = E.needs(st), urgent = (w === 'food' && n.food < 15) || (w === 'water' && n.water < 15);
   if (h.offended) return here === 'garden' && rainy() ? Object.assign(rainShelter('tree'), { pose: 'sulk' }) : { room: here, pose: 'sulk', fx: 200, fy: 545 };
@@ -10976,6 +11267,7 @@ function boxOf(d) {
 }
 function setBox(bx, by, sc, dur, ease) {
   K.bx = bx; K.by = by; K.sc = sc;
+  worldEl.classList.toggle('close', sc > 1.1 || (OCI.on && OCI.near));
   const p = toPx(bx, by);
   catEl.style.transition = dur ? `transform ${dur}s ${ease || 'linear'}` : 'none';
   catEl.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${sc.toFixed(3)})`;
@@ -11014,10 +11306,10 @@ const syncLoops = el => el.style.setProperty('--kx-sync', (-perf() / 1000).toFix
 // Her weight. A new still pose lands: it starts as tall as the old one was, goes a little past and settles; the tail
 // comes after it (kx-land). A scale on #catArt round her feet, so the walking code (#cat) never sees it.
 const LAND = new Set(['sit', 'loaf', 'groom', 'belly', 'stretch', 'sulk', 'window', 'sleep', 'sideLie', 'stalk', 'crouch', 'sniff', 'scratch', 'trickSit', 'trickPaw', 'trickBeg', 'shakePaw']);
-const BODY_FX = ['kk-land', 'kk-wind', 'kk-wiggle', 'kk-dash', 'kx-land'];
+const BODY_FX = ['kk-leap', 'kk-land', 'kk-wind', 'kk-wiggle', 'kk-dash', 'kx-land'];
 function landPose(was, h0) {
   clearTimeout(K.landT); artEl.classList.remove(...BODY_FX);
-  if (!was || !LAND.has(K.pose) || K.gone || K.lapView || K.carry || MODE.game || perf() - (K.petAt || -1e9) < 600 || reducedMotion()) return;
+  if (!was || !LAND.has(K.pose) || OCI.on || OCI.cut || K.gone || K.lapView || K.carry || MODE.game || perf() - (K.petAt || -1e9) < 600 || reducedMotion()) return;
   const h1 = headAt(), jump = /^(jump|pounce)/.test(was), gait = /^(walk|trot|run)/.test(was);
   const stage = was === K.pose;   // the next stage of the washing: the same, softer and without the tail
   const s = stage ? clamp((186 - h0.y) / (186 - h1.y), 0.96, 1.1) : jump ? 0.86 : was === 'run' ? 0.84 : gait || !h0 || !h1 ? 1.08 : clamp((186 - h0.y) / (186 - h1.y), 0.8, 1.25);
@@ -11200,6 +11492,7 @@ function popAt(p, name, dx = 0) {
   el.style.left = p.x + dx + 'px'; el.style.top = p.y + 'px';
   $('#fx').appendChild(el);
   setTimeout(() => el.remove(), 1700);
+  return el;
 }
 let bubbleT = 0;
 function bubble(html, ms = 1500) {
@@ -11245,6 +11538,7 @@ function atEase() {
 }
 
 // Micro-acts: every 5–10 s one of those of her pose: [weight, [options, ms] …, sound]
+const BLINK_MS = 1700;   // the art's slow blink from open to open
 const MI = { next: perf() + 4000, flick: 0, wash: null, stage: 'lick', chainT: 0, blepUntil: 0, wokeAt: -1e9, last: '', yawnAt: -1e9, yawns: 0 };
 const MA = {
   ear: () => [[{ earTurn: fxRnd() < 0.5 ? 'L' : 'R' }, 600]],
@@ -11254,10 +11548,11 @@ const MA = {
   tip: () => [[{ tip: true }, 1200]],   // two whole flicks
   prick: () => [[{ ears: 'up' }, 900]],   // from behind: the ears turned aside go up
   yawn: () => [[{ yawn: true }, 1700]],
+  slow: () => [[{ slowBlink: true, gaze: [0, 0] }, BLINK_MS]],   // the slow blink of a cat who feels safe; the player can say it too (Zavři oči)
 };
-const LYING = [['ear', 3], ['blink', 2], ['tip', 2], ['yawn', 1]];
+const LYING = [['ear', 3], ['blink', 2], ['tip', 2], ['yawn', 1], ['slow', 1.5]];
 const MICRO = {
-  sit: [['ear', 3], ['look', 3], ['tilt', 1.5], ['blink', 2], ['tip', 2], ['yawn', 1]],
+  sit: [['ear', 3], ['look', 3], ['tilt', 1.5], ['blink', 2], ['tip', 2], ['yawn', 1], ['slow', 1.5]],
   loaf: LYING, onBranch: LYING, inBox: LYING.filter(a => a[0] !== 'tip'),
   window: [['prick', 3], ['tip', 2]], belly: [['tip', 2], ['blink', 2]],
 };
@@ -11283,7 +11578,7 @@ function microTick() {
 function microPlay(seq) {
   const [o, ms] = seq[0], m = K.micro = { o, until: perf() + ms, pose: K.pose };
   redraw();
-  setTimeout(() => { if (K.micro !== m) return; if (seq.length > 1 && lifeFree()) microPlay(seq.slice(1)); else { K.micro = null; redraw(); } }, ms);
+  setTimeout(() => { if (K.micro !== m) return; if (seq.length > 1 && (K.lapView ? !upset() && nothingOpen() : lifeFree())) microPlay(seq.slice(1)); else { K.micro = null; redraw(); } }, ms);
 }
 // asleep only an ear flicks now and then
 function sleepFlick(t) {
@@ -11369,7 +11664,7 @@ function skitDone(why) {
   SK.steps = null; SK.id = ''; SK.gen++; SK.end = null;
   if (K.act && K.act.kind === 'skit') K.act = null;
   if (why !== 'end') I.sound.fxStop();
-  if (e) e(why);
+  if (e && e(why) === true) { update(); return; }   // it has put her somewhere itself
   if (why === 'touch') {   // she stays under the hand: no older place takes her away, no walk goes on
     const k = air ? { x: air.fx, y: air.fy } : kPos();
     clearTimeout(walkT); K.walking = false; K.goal = null; K.place = null;
@@ -11383,8 +11678,9 @@ function skitStill() {
   return !(h.asleep || h.out || h.held || h.lap || h.tree || h.scared || h.sulk || h.cross || h.offended || h.hiding || h.eating || h.coming || h.drinking) &&
     !K.carry && !K.lapView && !busyMode() && !CT.p && nothingOpen() && !document.hidden && (!SK.watch || G.view === SK.room) && !!h.garden === (K.act.p.room === 'garden');
 }
-// the player's hand on her ends what she was doing by herself; false: the touch is not for now (a hard skit)
+// the player's hand on her ends what she was doing by herself; false: the touch is not for now (a hard skit) or the game took it
 function handOn(ev) {
+  if (ociTouch(ev)) return false;
   if (SK.steps) { if (SK.soft) skitDone('touch'); else if (ev.type !== 'pickup') return false; }
   if (MI.wash && ev.type !== 'tap') MI.wash.cut = true;
   const blep = MI.blepUntil > perf() && ev.type === 'tap';
@@ -11505,7 +11801,7 @@ function drawGlow() {
 const SH = { key: '', el: null }, SH_K = 1.9, WALL_Y = 406;
 function shadowOn() {
   const L = lampAt();
-  return !!L && lampLit() && LAMP.auto && G.view !== 'garden' && !K.gone && !K.lapView && !K.carry && !K.cover && !!K.pose && K.by + 186 * KC * K.sc >= RAISED_Y && Math.abs(K.bx + 100 * KC * K.sc - L.x) < 170;
+  return !!L && lampLit() && LAMP.auto && G.view !== 'garden' && !K.gone && !K.lapView && !K.carry && !K.cover && !!K.pose && K.sc <= 1.1 && K.by + 186 * KC * K.sc >= RAISED_Y && Math.abs(K.bx + 100 * KC * K.sc - L.x) < 170;
 }
 function drawShadow() {
   const wall = roomEl.querySelector('.kx-wall');
@@ -11843,6 +12139,517 @@ function pawStop() {
   LAPK.offT = setTimeout(() => { if (!LAPK.hold) { K.lapPaw = null; redraw(); } }, 600);
 }
 
+/* ---------- Zavři oči: the player's eyelids, the slow blink ---------- */
+// A pull from the top of the picture downwards closes the player's own eyes; let go, they open by themselves. Input tells
+// a pull from a stroke (lidStart / lid / lidEnd), the art gives the lids as two rigid layers, and here is only how far they
+// are shut: c = 0 open … 1 shut. Below LID_SHUT nothing else happens, so a pull by mistake costs nothing.
+const LID_BAND = 0.30, LID_STRIP = 12, LID_RUN = 0.36, LID_RAY = 72, LID_SHUT = 0.985, LID_OPEN = 0.72, LID_TAU = 40, LID_BACK = 250;
+const BLINK_MIN = 600;   // shut for longer = a slow blink; shorter = the player only blinked
+const LID = { c: 0, on: false, id: null, base: 0, run: 1, target: 0, from: 0, t0: 0, shut: false, shutAt: 0, script: null, key: '', inKey: '', geo: null, calm: false, wasIn: false, lidded: false, pulled: false, upAt: -1e9, ansAt: -1e9, tiltAt: -1e9 };
+const lidsEl = $('#lids'), lidLayer = id => { const d = document.createElement('div'); d.id = id; lidsEl.appendChild(d); return d; };
+const lidDim = lidLayer('lidDim'), lidL = lidLayer('lidL'), lidU = lidLayer('lidU'), lidIn = lidLayer('lidIn');   // kept here: never looked up again
+const lidBox = document.createElement('div'), lidPr = document.createElement('div'); lidBox.id = 'lidBox'; lidPr.id = 'lidPr'; lidIn.appendChild(lidBox); lidIn.appendChild(lidPr);
+// may a pull start here (Input asks, #app px): the top of the picture or the strip above it, and no cat under the finger or
+// just below it, whose stroke it would be. In the game only under the finger: there a near still leaves little room above
+// her. On a place's button (over) no stroke can start.
+function lidZone(x, y, over) {
+  if (!G || (LID.script && !LID.dip) || K.carry || PAN.on || PAN.busy || HOLD.on || laser.on || busyMode()) return false;
+  const w = where(x, y);
+  if (w.p.x < 0 || w.p.x > V.W || w.p.y < -LID_STRIP || w.p.y > Math.max(96, LID_BAND * V.H) || !nothingOpen()) return false;
+  if (over) return true;
+  if (kidAt(w.cx, w.cy)) return false;
+  for (let k = 0, ray = OCI.on ? 0 : LID_RAY; k <= ray; k += 12) if (catHit(w.cx, w.cy + k)) return false;
+  return true;
+}
+// a pull that began on a place's button must not press it when the finger lifts (a mouse, or a finger that came back);
+// the next press is a new one, also when it comes at once
+appEl.addEventListener('pointerdown', () => { if (!LID.on) LID.pulled = false; }, true);
+appEl.addEventListener('click', e => {
+  if (LID.pulled && (LID.on || perf() - LID.upAt < 400) && e.target && e.target.closest && e.target.closest('.nav')) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+// the layers for the scene as big as it is now, and the light behind them for the room as it is now
+function lidBuild() {
+  const key = V.W + 'x' + V.H;
+  if (LID.key !== key) {
+    const q = A.lids({ w: V.W, h: V.H });
+    LID.key = key; LID.geo = q.geo;
+    lidU.innerHTML = q.upper; lidU.style.top = -q.top + 'px'; lidL.innerHTML = q.lower; lidL.style.top = -q.lashTop + 'px';
+    Object.assign(lidBox.style, { left: V.ox + 'px', top: V.oy + 'px', width: 400 * V.s + 'px', height: 600 * V.s + 'px' });
+  }
+  const L = lampAt(), o = { id: G.view, phase: E.dayPhase(now()), season: E.season(now()), tree: treeHere(), lamp: L && lampLit() ? { x: L.x, y: L.y - 119 } : null }, k = JSON.stringify(o);
+  if (LID.inKey !== k) { LID.inKey = k; lidBox.innerHTML = A.lidInside(o); }
+}
+function lidLayout() { if (lidsEl.hidden) return; lidBuild(); lidPut(LID.c, true); }   // another size or room under the lids
+// the only thing done in a frame: two transforms and an opacity
+function lidPut(c, again) {
+  if (c === LID.c && !again) return;
+  LID.c = c;
+  if (!c) { lidsEl.hidden = true; LID.wasIn = LID.lidded = false; lidIn.classList.remove('on'); sceneEl.classList.remove('lidded'); return; }
+  if (lidsEl.hidden) { lidBuild(); lidsEl.hidden = false; }
+  const q = A.lidPose(LID.geo, LID.calm ? 0 : c), dark = c >= 0.5, inside = c >= A.LID_SHUT;
+  lidU.style.transform = `translateY(${q.u}px)`; lidL.style.transform = `translateY(${q.l}px)`;
+  lidDim.style.opacity = LID.calm ? Math.min(1, c / A.LID_SHUT) : inside ? 1 : q.dim;   // reduced motion: no lids move, the picture only goes dark; behind shut lids quite dark: the scene's rounded clip lets a hairline of the room through
+  if (inside !== LID.wasIn) { LID.wasIn = inside; lidIn.classList.toggle('on', inside); }
+  if (dark !== LID.lidded) { LID.lidded = dark; sceneEl.classList.toggle('lidded', dark); }
+}
+function lidEvent(ev) {
+  if (ev.type === 'lidStart') { if (!LID.script || LID.dip) { PAN.id = null; lidHold(ev); } return; }   // this finger drags no room
+  if (!LID.on || ev.id !== LID.id) return;
+  if (ev.type !== 'lid') { lidLet(); return; }
+  const v = (ev.dy - 10) / LID.run, b = LID.base;
+  LID.target = v > 0.9 ? 1 : Math.max(0, v > 0 ? b + (1 - b) * v : b + v);   // from where the lids are: no jump when they are still opening
+}
+function lidHold(ev) {
+  const y0 = ev ? where(ev.x, ev.y).p.y : 0;
+  OCI.slit = false; OCI.slitAt = 0;
+  Object.assign(LID, { script: null, dip: false, on: true, pulled: !!(ev && ev.button), id: ev ? ev.id : null, base: LID.c, target: LID.c, calm: reducedMotion(), run: Math.max(60, Math.min(clamp(LID_RUN * V.H, 120, 220), V.H - y0 - 24)) });
+}
+function lidLet() { LID.on = false; LID.id = null; LID.from = LID.c; LID.t0 = LID.upAt = perf(); }
+// the page is left: open at once, nothing of it goes on
+function lidDrop() {
+  const was = LID.shut;
+  LID.on = LID.shut = false; LID.upAt = perf(); LID.id = null; LID.script = null; LID.target = 0; clearTimeout(LID.ansT); lidPut(0);
+  if (OCI.on) skitDone('state'); else if (was) ociOpened();   // nor the game: its ending waits for a script of the lids that is gone now
+}
+// opening: a soft start, quick, and slowly out of the picture
+const lidEase = k => (1 - k) * (1 - k) * (1 + 1.2 * k);
+function stepLids(dt) {
+  if (OCI.on || OCI.ask) ociWatch();
+  if (!LID.on && !LID.script && !LID.c) return;
+  if (LID.script) { lidPlay(); return; }
+  if (LID.on) {
+    const c = LID.c + (LID.target - LID.c) * (1 - Math.exp(-dt * 1000 / LID_TAU));
+    lidPut(Math.abs(LID.target - c) < 0.002 ? LID.target : c);
+  } else { const k = (perf() - LID.t0) / LID_BACK; lidPut(k < 1 ? LID.from * lidEase(k) : 0); }
+  if (!LID.shut && LID.c >= LID_SHUT) lidShut(); else if (LID.shut && LID.c < LID_OPEN) lidOpened();
+}
+// The game moves the lids itself: legs of [ms, k => c, done]. The player's finger does nothing meanwhile.
+function lidScript(legs, dip = false) { Object.assign(LID, { dip, on: false, id: null, shut: false, script: legs, t0: perf(), calm: reducedMotion() }); }
+function lidPlay() {
+  while (LID.script && perf() - LID.t0 >= LID.script[0][0]) {
+    const [ms, f, done] = LID.script.shift(); LID.t0 += ms;
+    lidPut(f(1)); if (!LID.script.length) LID.script = null;
+    if (done) done();
+  }
+  if (LID.script) lidPut(LID.script[0][1](clamp((perf() - LID.t0) / LID.script[0][0], 0, 1)));
+}
+const lidSmooth = k => k * k * (3 - 2 * k);
+// a cut hidden in a blink too quick to see its closing
+function lidCut(fn) { lidScript([[90, () => 1], [220, lidEase]]); lidPut(1); fn(); }
+// the player's own slow blink, fn under the shut lids
+function lidAuto(fn) { const c = LID.c; lidScript([[450, k => c + (1 - c) * lidSmooth(k), fn], [300, () => 1], [450, k => 1 - lidSmooth(k)]]); }
+// the lids dip a little by themselves: "try it"; a finger may take them over in the middle
+function lidNudge() { if (LID.on || LID.script || LID.c || reducedMotion()) return; lidScript([[1100, k => (k < 1 ? 0.3 * Math.sin(Math.PI * k) : 0)]], true); }
+
+function lidShut() { LID.shut = true; LID.shutAt = perf(); ociDark(); }
+function lidOpened() {
+  LID.shut = false;
+  const t = perf();
+  if (ociOpened() || !G || !LIFE.on) return;
+  if (t - LID.shutAt < BLINK_MIN) {   // only a blink: now and then she tilts her head at it
+    if (t - LID.tiltAt > 5000 && lifeFree(true) && !K.micro && facing() && fxRnd() < 0.4) { LID.tiltAt = t; MI.next = Math.max(MI.next, t + 4000); microPlay(MA.tilt()); }
+    return;
+  }
+  if (t - LID.ansAt < 6000) return;
+  LID.ansAt = t;
+  clearTimeout(LID.ansT); LID.ansT = setTimeout(blinkBack, 800);
+  for (const m of visMovers()) {
+    if (!blinkSeen(m)) continue;
+    if (VIS(m.id).trait === 'shy' && !K.lapView) holdVisitor(m, 8000);   // the shy one trusts who blinks at her: she stays, and always answers
+    setTimeout(() => blinkVisitor(m), 1000 + fxRnd() * 500);
+  }
+}
+const facing = () => { const h = headAt(); return !!h && !h.back && !K.walking; };
+// The slow blink is a cat's "I feel safe with you". Whoever saw the player's answers it as it is now with them. Only drawn: no
+// engine act, no bond, nothing saved.
+function blinkBack() {
+  if (!G || !LIFE.on || document.hidden || !nothingOpen() || !caughtUp() || busyMode() || laser.on) return;
+  const h = E.health(G.st);
+  if (K.gone || K.carry || h.asleep || h.lapDoze || hideNow() || TUN.in || (!K.lapView && G.her !== G.view)) return;   // did not see it, or it would give her hiding place away
+  if (h.sulk && !h.cross && !K.act && !K.walking && !K.lapView) {   // the third one in one sulk turns her round; what makes it up stays with the player
+    if (++K.sulkBlinks !== 3) { flickEar(); return; }
+    const k = kPos(), room = G.her;
+    K.sulkPlace = { p: { room, pose: 'sit', fx: k.x, fy: k.y, o: { ears: 'turned', eyes: 'half' } }, room, until: perf() + Math.max(0, h.teaseUntil - now()) };
+    update();
+    LID.ansT = setTimeout(() => { if (K.sulkPlace && K.pose === 'sit' && !K.walking && !K.act && !K.gone && !document.hidden) microPlay([[{ slowBlink: true, gaze: [0, 0] }, BLINK_MS]]); }, 600);
+    return;
+  }
+  if (K.walking || !(K.lapView ? h.lap && !upset() : lifeFree(true))) { flickEar(); return; }
+  MI.next = Math.max(MI.next, perf() + BLINK_MS + 6000);
+  if (K.pose === 'groom' && !K.lapView) {   // she washes with her eyes shut: she stops and sits up, else nobody would see the blink
+    const k = kPos(); K.place = { p: { room: G.her, pose: 'sit', fx: k.x, fy: k.y, flip: K.flip }, until: perf() + 6000 }; update();
+  }
+  if (!facing()) { microPlay(MA.prick()); return; }   // her back is turned: she only heard that something is going on
+  microPlay([[{ slowBlink: true, gaze: [0, 0], mood: 'happy' }, BLINK_MS], [SMILE, 1300]]);
+  LID.ansT = setTimeout(() => { if (K.micro && K.micro.o === SMILE) purr(1200, 0.4); }, BLINK_MS + 20);
+}
+const SMILE = { mood: 'happy' };   // after a slow blink: half-shut eyes (content) would look bored
+const BLINK_P = { shy: 1, sleepy: 1, curious: 0.8, playful: 0.8, old: 0.8, greedy: 0.6, bold: 0.4, grumpy: 0.3 };
+const blinkSeen = m => visMovers().includes(m) && !m.walking && !(m.opts && m.opts.asleep);
+function blinkVisitor(m) {
+  if (!LIFE.on || document.hidden || !nothingOpen() || busyMode() || K.lapView || !blinkSeen(m)) return;
+  if (m.kit > 0.5) { vFace(m, { tilt: 10 }, 900); return; }
+  const yes = fxRnd() < (BLINK_P[VIS(m.id).trait] || 0.6);
+  vFace(m, yes ? { slowBlink: true } : { earTurn: 'L' }, yes ? BLINK_MS : 700);
+}
+
+/* ---------- Cukr, káva, limonáda ---------- */
+// She plays statues with the player: while the player's eyes are shut she comes a step closer (paw steps, prints in the dark),
+// when they open she stands frozen in the next still. The rule everything here keeps: with open eyes she never changes her
+// place, size or pose; only the tail tip, an ear, a blink or a peek out of a hiding place move. The ending is the one
+// exception. Only drawn: a soft skit with its own K.act, so everything that ends her scenes ends the game too, and
+// ociEnd() then puts her where she really is.
+const OCI_FIRST = 1600, OCI_GO = 800, PAD_GAP = 270, OCI_PAT = 2400, OCI_WAIT = 40000, OCI_PEEK = 2400, OCI_REST = 8000, ASK_MS = 14000;
+const OCI = { on: false, ask: false, ready: false, i: -1, id: '', plan: null, near: false, ending: false, done: false, moved: false, cut: false, restUntil: 0,
+  last: { ids: [], end: '' }, trail: [], pats: 0, purrs: false, T: [], watchAt: 0, petAt: -1e9, slit: false, slitAt: 0 };
+const ociLater = (fn, ms) => { OCI.T.push(setTimeout(fn, ms)); };
+const ociClear = () => { OCI.T.forEach(t => clearTimeout(t)); OCI.T = []; };
+// she would play now
+function ociCan() {
+  if (!G || !LIFE.on || !nothingOpen() || document.hidden || !caughtUp() || busyMode() || laser.on || drag) return false;
+  if (K.carry || K.lapView || K.gone || K.chase || CT.p || TUN.in || (PB.q && PB.q.playing) || G.her !== G.view || (SK.steps ? !/^oci/.test(SK.id) : K.act)) return false;
+  const h = E.health(G.st);
+  return atEase() && !h.ill && !h.wet && !E.wants(G.st) && /^(happy|calm)$/.test(E.mood(G.st)) && !VZ.m && !GZ.m && !KZ.m && !badOut();
+}
+
+// The stills. far, mid: places and sizes she can really have; crouch, up, peek, tail: closer to the glass than the floor
+// reaches, cut by the picture's bottom edge. side: +1 = she came from the right.
+const ociFront = (room = G.her) => ({ room, pose: 'sit', fx: 200, fy: room === 'garden' ? 524 : 586 });   // in the garden before the beds
+function ociPlace(room, id, side) {
+  const garden = room === 'garden', vl = toRoom(0, 0).x, vr = toRoom(V.W, 0).x, flip = side < 0;
+  const at = (pose, fx, fy, o, more) => Object.assign({ room, pose, fx, fy, o }, more);
+  if (id === 'step' || id === 'back' || id === 'ask') {
+    const x = garden ? 135 + 40 * side : freeX(clamp(200 + 96 * side, vl + 62, vr - 62), 470), y = 470, f = garden ? flip : x < 200;   // on the lawn left of the pond
+    return id === 'back' ? at('window', x, y, { ears: 'turned', tip: true }) : id === 'ask' ? at('crouch', x, y, { eyes: 'huge', tip: true, ears: 'up' }, { flip: f }) : at('walkPaw', x, y, { gaze: [3.6, 0], tip: true, ears: 'up' }, { flip: f });
+  }
+  switch (id) {
+    case 'stalk': return at('stalk', garden ? 140 + 14 * side : 200 + 34 * side, garden ? 512 : 560, { eyes: 'huge', tip: true }, { flip });
+    case 'curtain': case 'wardrobe': return Object.assign(hidePlace({ spot: id, room }), { fast: undefined, raised: id === 'curtain' });
+    case 'box': return boxPose('hideBox', { tailOnly: true });
+    case 'counter': { const c = spot(room, 'counter'); return at('sit', c.x, c.y, { gaze: [-3.5, 0], eyes: 'half' }, { raised: true }); }
+    case 'branch': { const b = spot(room, 'branch'); return at('onBranch', b.x, b.y, { eyes: 'huge' }, { raised: true }); }
+    case 'crouch': return at('crouch', 200 + 4 * side, 598, { eyes: 'huge', tip: true }, { sc: 1.75, flip });
+    case 'up': return at('sit', 200, 668, { gaze: [2, -3], tilt: 6 }, { sc: 1.7 });
+    case 'peek': return at('trickSit', 200, 972, { eyes: 'huge' }, { sc: 3.2 });
+    case 'tail': return at('walk1', 200 - 248 * side, 600 + 82 * KC * 3, { tailUp: true }, { sc: 3, flip });
+    case 'nose': return at('sit', 200, 630 - 0.5 * V.H / V.s + 121 * KC * 5.3, { eyes: 'huge', mood: 'happy' }, { sc: 5.3 });
+    case 'rub': return at('rub', 200 + 160 * side, 620, {}, { sc: 3.4, flip });
+    case 'pounce': return at('pounce', 200 + 14 * side, garden ? 490 : 500, { eyes: 'huge' }, { sc: 1.1, flip });
+  }
+  return null;
+}
+const OCI_NEAR = ['crouch', 'up', 'peek', 'tail', 'nose', 'rub', 'pounce'];
+const OCI_W = { step: 2, curtain: 2, wardrobe: 2, counter: 2, box: 2, branch: 2, peek: 2 };
+const OCI_SEE = { curtain: [147, 227], wardrobe: [145, 316] };   // where her eyes look out of the hiding places
+// is this still there in the room, and her head seen: not cut off on a low screen nor behind an arrow
+function ociFits(room, id) {
+  if (OCI_NEAR.includes(id) || id === 'step' || id === 'back') return true;
+  const f = G.st.furniture && G.st.furniture.box;
+  if (id === 'box' ? !(f && f.room === room && G.st.owned && G.st.owned.box && hasPose('hideBox')) : id !== 'stalk' && !(spot(room, id) && (id !== 'curtain' && id !== 'wardrobe' || hasPose(HIDE_POSE[id])))) return false;
+  const d = ociPlace(room, id, 1), hp = A.headPoint(d.pose, d.o), b = boxOf(d);
+  const [x, y] = OCI_SEE[id] || !hp && [d.fx, d.fy - 80] || [b.bx + (d.flip ? 200 - hp.x : hp.x) * KC * b.sc, b.by + (hp.y - 40) * KC * b.sc], p = toPx(x, y);
+  if (p.y < (OCI_SEE[id] ? 40 : 6)) return false;
+  return !['#navL', '#navR'].some(s => { const e = $(s), r = e.getBoundingClientRect(), c = sceneEl.getBoundingClientRect(); return !e.hidden && r.width < c.width / 2 && p.x > r.left - c.left - 12 && p.x < r.right - c.left + 12 && p.y < r.bottom - c.top; });
+}
+const ociEnv = room => ({ room, side: kPos().x < 200 ? -1 : 1, fits: id => ociFits(room, id), temper: G.st.traits.temper, last: OCI.last });
+// 3 or 4 stills from far to near and an ending, mostly by her temper; what came last time is less likely
+function ociPlan(rnd, e) {
+  const pick = L => weighted(L.filter(e.fits), id => (OCI_W[id] || 1) * (e.last.ids.includes(id) ? 0.25 : 1), rnd);
+  const far = pick(['step', 'back']), mid = pick(['stalk', 'curtain', 'wardrobe', 'counter', 'box', 'branch']);
+  const ids = rnd() < 0.5 ? [far, mid] : [rnd() < 0.5 ? far : mid];
+  ids.push(pick(['crouch', 'up']), pick(['peek', 'tail']));
+  const W = { playful: { pounce: 6, nose: 3, rub: 1 }, huffy: { nose: 6, pounce: 2, rub: 2 }, touchy: { rub: 6, nose: 3, pounce: 1 } }[e.temper] || { pounce: 1, nose: 1, rub: 1 };
+  return { ids, end: weighted(['pounce', 'nose', 'rub'], id => W[id] * (id === e.last.end ? 0.4 : 1), rnd), side: e.side };
+}
+
+// In the dark. The lids have just shut: nothing for a while (a slow blink is only a blink), then she comes.
+function ociDark() {
+  OCI.moved = false; OCI.pats = 0;
+  if (OCI.ending) return;
+  if (OCI.on) OCI.trail.forEach((n, i) => ociPrint(n, i, 0.2)); else OCI.trail = [];
+  ociLater(ociCut, OCI.on || OCI.ask || OCI.ready ? OCI_GO : OCI_FIRST);
+}
+function ociCut() {
+  if (!LID.shut || !LID.on) return;
+  if (LID.c < LID_SHUT) { ociLater(ociCut, 60); return; }   // the finger let in a slit: not now
+  if (!OCI.on && !OCI.ask && !OCI.ready && perf() < OCI.restUntil) return;
+  if (!ociNext()) return;
+  OCI.moved = true;
+  for (let j = 0; j < 4; j++) ociLater(() => ociPad((OCI.i + j / 4) / (OCI.plan.ids.length + 1)), j * PAD_GAP);
+  ociLater(ociPat, 3 * PAD_GAP + OCI_PAT);
+}
+// one step: heard, felt and seen, each closer than the last
+function ociPad(near) {
+  OCI.trail.push(near); const el = ociPrint(near, OCI.trail.length - 1, 0.95);
+  I.sound.fx('pad', { near }); buzz(8 + Math.round(6 * near)); ociSwell();
+  ociLater(() => { el.style.opacity = 0.5; }, 160);
+}
+function ociPrint(near, i, op) {
+  const el = document.createElement('i'), w = (15 + 45 * near) * Math.min(V.W / 360, V.H / 430), side = i % 2 ? 1 : -1;
+  Object.assign(el.style, { width: w + 'px', height: w + 'px', left: V.W / 2 + side * 0.62 * w - w / 2 + 'px', top: V.H * (0.16 + 0.64 * Math.pow(near, 1.5)) - w / 2 + 'px', opacity: op, transform: `rotate(${180 - side * 8}deg)` });
+  el.innerHTML = A.pawPrint('#f0a860'); lidPr.appendChild(el); return el;
+}
+function ociSwell() { for (const g of lidBox.querySelectorAll('.kx-lg')) { g.classList.remove('kx-swell'); void g.offsetWidth; g.classList.add('kx-swell'); } }
+// she waits right there: a pat on the spot and a purr in turn, so the dark is never silent for long
+function ociPat() {
+  if (OCI.pats++ % 2) { I.sound.purr(true, 0.4); OCI.purrs = true; buzz('purr'); ociSwell(); ociLater(ociHush, 900); }
+  else {
+    const el = lidPr.lastElementChild;
+    if (el) { el.style.opacity = 0.95; ociLater(() => { el.style.opacity = 0.5; }, 160); }
+    I.sound.fx('pad', { near: OCI.trail[OCI.trail.length - 1] }); buzz('step'); ociSwell();
+  }
+  ociLater(ociPat, OCI_PAT);
+}
+function ociHush() { if (OCI.purrs) { OCI.purrs = false; if (K.purrUntil < perf()) I.sound.purr(false); } }   // not purr(): that one draws her anew when it ends
+// the eyes are open again; true: this closing belonged to the game
+function ociOpened() {
+  lidPr.innerHTML = '';
+  if (OCI.ending) return true;
+  const moved = OCI.moved; OCI.moved = false; ociClear();
+  if (moved) { ociHush(); I.sound.fxStop(); if (OCI.on) ociSeen(); return true; }
+  if (!OCI.on && !OCI.ask) return false;
+  if (OCI.on) ociPeek();
+  flickEar(); return true;   // too short: she has not moved, only an ear
+}
+function ociStart() {
+  if (SK.steps) skitDone('new');
+  OCI.plan = OCI.force ? Object.assign(ociEnv(G.view), OCI.force) : ociPlan(fxRnd, ociEnv(G.view)); OCI.force = null;
+  Object.assign(SK, { id: 'oci', steps: [0], i: 0, soft: true, watch: true, room: G.her, end: ociEnd }); SK.gen++;
+  Object.assign(OCI, { on: true, ready: false, i: -1, done: false, ending: false, trail: [] });
+  LIFE.lastSkit = perf(); K.micro = K.place = null; MI.blepUntil = 0; drawHint();
+}
+// the next still, under shut lids: she is there at once, never on her way
+function ociNext() {
+  if (!ociCan()) { if (OCI.on || OCI.ask) skitDone('state'); return false; }
+  if (!OCI.on) ociStart();
+  ociShow(OCI.plan.ids[++OCI.i] || OCI.plan.end); return true;
+}
+// there at once, only ever under shut lids
+function ociShow(id) {
+  const p = ociPlace(G.her, id, OCI.plan.side);
+  OCI.id = id; OCI.near = OCI_NEAR.includes(id);
+  if (OCI.i === OCI.plan.ids.length) drawHint();   // the ending: nothing more to do
+  artEl.classList.toggle('kx-stone', id !== 'nose' && id !== 'rub');   // in these two endings she is alive when seen
+  K.act = { kind: 'skit', id: 'oci', p, ms: OCI_WAIT, until: 0, started: perf(), end: () => skitDone('end') };
+  update(true);
+}
+// A hand on a face that has come so close is the best thing that can happen to her: from a near still she goes over to
+// rubbing against it, an ending with her nose or cheek at the glass goes on. true: the touch was hers.
+function ociTouch(ev) {
+  if (!OCI.on || !OCI.near || OCI.id === 'pounce' || ev.type === 'pickup' || LID.shut) return false;
+  if (!/^(nose|rub)$/.test(OCI.id)) {
+    ociClear(); ociHush(); OCI.ending = true; OCI.plan.end = 'rub'; OCI.i = OCI.plan.ids.length;
+    lidCut(() => { ociShow('rub'); ociFinale(); });
+  } else if (ev.type !== 'tap' && perf() - OCI.petAt < 500) return true;
+  else purr(Math.max(1200, K.purrUntil - perf()), 0.7, OCI.id === 'rub' ? { pulse: 0.7 } : null);
+  OCI.petAt = perf(); buzz('tap');
+  popAt(ev.x == null ? { x: V.W / 2, y: V.H / 2 } : where(ev.x, ev.y).p, 'heart');
+  return true;
+}
+// the same place with other options (an eye, an ear, the head round the curtain)
+function ociLook(o) { if (!OCI.on || !K.act) return; K.act.p.o = o; update(); }
+function ociSeen() {
+  if (!K.act) return;
+  K.act.until = perf() + OCI_WAIT;
+  if (OCI.i >= OCI.plan.ids.length) ociFinale(); else ociPeek();
+}
+function ociPeek() {
+  if (/^(curtain|wardrobe|box)$/.test(OCI.id)) ociLater(() => { if (!LID.shut) ociLook(Object.assign({}, K.act.p.o, { tailOnly: undefined, peek: true })); }, OCI_PEEK);
+}
+function ociFinale() {
+  OCI.ending = true;
+  if (OCI.id === 'pounce') {
+    const land = () => {
+      const g = G; ociOut({ pose: 'belly', fx: 200, fy: G.her === 'garden' ? 520 : 566, ax: 118, o: { mood: 'happy' } });
+      I.sound.fx('thump', { n: 1 }); buzz('pounce');
+      worldEl.classList.add('kk-bump'); setTimeout(() => worldEl.classList.remove('kk-bump'), 300);
+      setTimeout(() => { if (G === g && K.pose === 'belly' && !K.act && !K.gone && !document.hidden) purr(1500, 0.7); }, 300);
+    };
+    ociLater(() => {   // frozen in the air till the eyes are quite open and a moment more
+      if (reducedMotion()) { lidCut(land); return; }
+      say('chirp'); artEl.classList.add('kk-leap'); ociLater(() => lidCut(land), 360);
+    }, 480);
+    return;
+  }
+  const home = () => ociOut(Object.assign(ociFront(), { o: SMILE }));
+  if (OCI.id === 'rub') {
+    purr(2600, 0.8, { pulse: 0.7 }); ociLater(() => popFx('heart', 26), 900); ociLater(() => lidAuto(home), 2600);
+    return;
+  }
+  ociLater(() => {
+    ociLook({ eyes: 'huge', nose: true, mood: 'happy' }); say('trill'); buzz('boop');
+  }, 350);
+  ociLater(() => { if (K.act) K.act.p.o = { slowBlink: true, gaze: [0, 0], mood: 'happy' }; purr(1900, 0.6); }, 1150);
+  ociLater(() => ociLook(SMILE), 1150 + BLINK_MS);
+  ociLater(() => lidAuto(home), 3100);   // the player's own lids answer her
+}
+// the game is over at p, under shut lids
+function ociOut(p) {
+  if (!OCI.on) return;
+  OCI.done = true; K.place = { p: Object.assign({ room: G.her }, p), until: perf() + 8000 };
+  skitDone('end'); update(true);
+}
+// Every way out comes here (skitDone). Where the still was a real place she goes on from it. A close-up is put in front
+// before anything reads her place, hidden in a blink when it can be seen. true: her place is set, the hand included.
+function ociEnd(why) {
+  const id = OCI.id, near = OCI.near, done = OCI.done, room = G.her, t = perf(), touch = why === 'touch';
+  ociClear(); ociHush();
+  if (done) OCI.last = { ids: OCI.plan.ids, end: OCI.plan.end };
+  Object.assign(OCI, { on: false, near: false, ending: false, done: false, trail: [], restUntil: t + OCI_REST });
+  artEl.classList.remove('kx-stone', 'kk-leap'); worldEl.classList.remove('kk-bump'); lidPr.innerHTML = ''; drawHint();
+  if (done) return;
+  const k = kPos(), out = HIDE_OUT[id];
+  const p = near ? ociFront(room) : id === 'box' ? boxPose('inBox') : out ? { room, pose: 'sit', fx: out[0], fy: out[1], fast: true }   // found, or tired of it: she comes out
+    : why !== 'end' && !touch ? null : id === 'branch' ? ociPlace(room, id) : { room, pose: 'sit', fx: k.x, fy: k.y, flip: K.flip, raised: k.y < RAISED_Y };
+  if (!p) return;
+  if (touch) { K.place = null; K.idle = { p, until: t + 12000, pet: true }; }
+  else if (!K.place) K.place = { p, until: t + (near ? 8000 : 6000) };   // unless whoever ended it gave her a place already
+  if (near) { if (document.hidden || LID.shut || K.gone || room !== G.view) ociPut(p); else lidCut(() => ociPut(p)); }
+  return touch;
+}
+// at p now, whatever she is to do next
+function ociPut(p) {
+  if (K.lapView || K.carry) return;
+  clearTimeout(walkT); K.walking = false; K.goal = null;
+  const b = boxOf(p); setBox(b.bx, b.by, b.sc, 0);
+  OCI.cut = true; drawCat(p.pose, baseOpts(p.o), p.flip); OCI.cut = false;
+}
+// every frame of the game: what the skit runner sees only every 3 s, and the slit
+function ociWatch() {
+  const t = perf();
+  if (t - OCI.watchAt > 200) { OCI.watchAt = t; if (!nothingOpen() || document.hidden || busyMode() || G.view !== SK.room) { skitDone('state'); return; } }
+  if (!LID.on || OCI.slit || OCI.ending) return;
+  if (LID.c < 0.45 || LID.c > 0.88) { OCI.slitAt = 0; return; }
+  if (!OCI.slitAt) OCI.slitAt = t; else if (t - OCI.slitAt > 250) { OCI.slit = true; flickEar(); }   // peeking through the lashes: she knows
+}
+
+// Her invitation, once a day: she crouches far off and stares, the player's own lids dip twice, the hint line says it.
+SKITS.ociAsk = () => {
+  const side = kPos().x < 200 ? -1 : 1, calm = reducedMotion(), k = kPos(), at = calm ? { room: G.her, pose: 'crouch', fx: k.x, fy: k.y, flip: K.flip, raised: k.y < RAISED_Y, o: { eyes: 'huge', tip: true, ears: 'up' } } : ociPlace(G.her, 'ask', side);
+  const over = () => { if (OCI.ask) { OCI.ask = false; drawHint(); } };
+  return [[
+    { pose: K.pose === 'loaf' ? 'loaf' : 'sit', o: { ears: 'up', gaze: [0, 1] }, ms: 500 },
+    { p: () => Object.assign({ fast: true, goO: { ears: 'up' } }, at), ms: ASK_MS, on: () => {
+      const g = SK.gen, dip = () => { if (g === SK.gen && OCI.ask) lidNudge(); };
+      OCI.ask = true; drawHint(); setTimeout(dip, 700); setTimeout(dip, 5500);
+    } },
+    { go: over, pose: 'stretch', ms: 1100 },
+    { pose: 'groom', ms: 2000 },   // an embarrassment is licked off
+  ], { watch: true, end: over }];
+};
+// from lifeTick
+function ociAskTick() {
+  const t = perf();
+  if (!/^(morning|day|evening)$/.test(E.dayPhase(now())) || G.seen['fx:oci'] === dayNum(now()) || t - LIFE.lastSkit < 20000 || t - K.welcomeAt < 90000 || K.walking) return;
+  if (!ociCan() || !lifeFree() || E.mood(G.st) !== 'happy' || !watched(G.view) || LID.c || fxRnd() > 0.06) return;
+  if (runSkit('ociAsk')) markSeen('fx:oci', 'day');
+}
+
+/* ---------- The tit at the window ---------- */
+// A great tit comes to the obývák's window now and then by day: only a picture behind the glass, no engine state, nothing
+// saved. It is no part of the room's drawing (a change there would draw the whole room again).
+const TIT = { on: false, at: '', x: 0, y: 0, box: null, el: null, art: null, T: [], next: 0, until: 0, met: false };
+const titLater = (fn, ms) => { TIT.T.push(setTimeout(fn, ms)); };
+const titCan = () => !!G && LIFE.on && G.view === 'living' && !K.lapView && nothingOpen() && !document.hidden && !busyMode() && !K.cover && !OCI.on && caughtUp() &&
+  /^(morning|day)$/.test(E.dayPhase(now())) && !/^(rain|storm)$/.test(skyNow().w);
+function titTick() {
+  if (!TIT.next) TIT.next = perf() + 60000 + fxRnd() * 120000;   // the first one a while after the opening
+  if (!TIT.on && perf() > TIT.next && titCan()) titCome();
+}
+function placeTit(ms = 0, ease = 'linear') {   // its feet at (TIT.x, TIT.y); ms: it gets there
+  if (!TIT.on) return;
+  const k = A.titSize * V.s, p = toPx(TIT.x, TIT.y), st = TIT.el.style, g = toPx(78, 84), h = toPx(185, 270);
+  TIT.box.style.clipPath = `inset(${g.y.toFixed(1)}px ${(V.W - h.x).toFixed(1)}px ${(V.H - h.y).toFixed(1)}px ${g.x.toFixed(1)}px)`;   // it comes and goes behind the curtain
+  st.width = st.height = k + 'px'; st.transition = ms ? `transform ${ms}ms ${ease}` : 'none';
+  st.transform = `translate(${(p.x - k / 2).toFixed(1)}px,${(p.y - 0.9 * k).toFixed(1)}px)`;
+}
+function titPose(pose, hop) { TIT.art.innerHTML = A.tit({ pose }); if (hop && TIT.art.firstElementChild) TIT.art.firstElementChild.classList.add('kx-hop'); }
+function titGo(x, y, ms, ease) { if (x !== TIT.x) TIT.el.classList.toggle('flip', x > TIT.x); TIT.x = x; TIT.y = y; placeTit(ms, ease); }   // drawn facing left
+function titOff() { TIT.T.forEach(t => clearTimeout(t)); TIT.T = []; if (TIT.on) { TIT.on = false; TIT.at = ''; TIT.el.hidden = true; TIT.next = perf() + 600000 + fxRnd() * 600000; } }
+function titCome() {
+  if (!TIT.el) {
+    TIT.el = document.createElement('div'); TIT.el.className = 'tit'; TIT.art = document.createElement('div'); TIT.el.appendChild(TIT.art);
+    TIT.box = document.createElement('div'); TIT.box.id = 'titBox'; TIT.box.appendChild(TIT.el);
+    worldEl.insertBefore(TIT.box, $('#spots'));
+  }
+  const Q = A.titSpots.living, calm = reducedMotion(), at = K.pose === 'window' && !K.gone && kPos().y < RAISED_Y ? 'bar' : 'sill';   // she sits on the sill already: above her tail
+  Object.assign(TIT, { on: true, at, x: Q.away.x, y: Q.away.y, met: false, until: perf() + 25000 + fxRnd() * 15000 });
+  TIT.el.hidden = false; titPose(calm ? 'sit' : 'fly'); placeTit(); void TIT.el.offsetWidth;
+  titGo(at === 'sill' ? titSpan().reduce((a, b) => (a + b) / 2) : Q[at].x, Q[at].y, calm ? 0 : 550, 'ease-out');
+  titLater(() => { titPose('sit'); I.sound.fx('tit', { far: 0.7 }); titNext(); titLater(titMeet, 1500 + fxRnd() * 1500); }, calm ? 20 : 560);
+  return true;
+}
+// how far along the sill it may stand and hop: the glass that is seen, right of the arrow on a low screen, up to the curtain
+function titSpan() {
+  const Q = A.titSpots.living.sill, r = $('#navL').getBoundingClientRect(), s = sceneEl.getBoundingClientRect(), half = A.titSize / 2;
+  const e = toRoom(r.right - s.left, r.bottom - s.top), under = !$('#navL').hidden && r.width < s.width / 2 && e.y > Q.y - 0.9 * A.titSize;
+  return [Math.min(under ? e.x + half + 3 : Q.x - 16, Q.x - 6), Q.x];
+}
+// what it does there: a hop along, a peck, a look into the room; when its time is over and nobody hunts it, it goes
+function titNext() {
+  titLater(() => {
+    if (!TIT.on) return;
+    if ((perf() > TIT.until || K.cover) && SK.id !== 'tit') { titAway(); return; }
+    if (!titMeet()) { const r = fxRnd(); if (r < 0.45 && !reducedMotion()) titHop(); else titPose(r < 0.75 ? 'peck' : 'look'); titLater(() => titPose('sit'), 900); }
+    titNext();
+  }, 2500 + fxRnd() * 1500);
+}
+function titHop() {
+  if (TIT.at === 'bar') { TIT.el.classList.toggle('flip'); titPose('sit', true); return; }   // beside her head there is no room to go anywhere
+  const [a, b] = titSpan(), x = TIT.x >= b - 0.5 ? a : Math.min(b, TIT.x + 8);
+  titGo(x, TIT.y, 250, 'ease-in-out'); titPose('sit', true);
+}
+function titAway() {
+  TIT.T.forEach(t => clearTimeout(t)); TIT.T = []; TIT.at = 'away';
+  const q = A.titSpots.living.away;
+  if (reducedMotion()) { titOff(); return; }
+  titPose('fly'); titGo(q.x, q.y, 550, 'ease-in'); titLater(titOff, 570);
+}
+// she sees it: once for every visit; true when she goes for it
+function titMeet() {
+  if (!TIT.on || TIT.met || TIT.at === 'away' || G.her !== 'living' || perf() + 12000 > TIT.until + 3000) return false;
+  if (reducedMotion()) { if (!lifeFree()) return false; TIT.met = true; lookAt(TIT.x, TIT.y, 1500); return false; }
+  if (!ownSkit() || K.walking || E.wants(G.st) || !runSkit('tit')) return false;
+  return (TIT.met = true);
+}
+SKITS.tit = () => {
+  if (!TIT.on) return null;
+  // on the sill when all of her head is seen there below the arrows (a tall screen), her back to us; else from the floor
+  // where she is, her face to us: she looks up at it
+  const win = spot('living', 'window'), sc = raisedSc({ pose: 'window', fy: win.y }, 186), high = toPx(0, win.y - 180 * KC * sc).y >= 62;
+  const k = kPos(), fy = k.y < RAISED_Y ? 500 : clamp(k.y, 440, 590), fx = [0, -40, 40, -80, 80].map(d => clamp(k.x + d, 60, 340)).find(x => freeX(x, fy) === x) || k.x;
+  const look = (o, more) => { const d = clamp((TIT.x - (high ? win.x - 16 : fx)) / 25, -4, 4); return Object.assign({ ears: 'up' }, high ? null : { eyes: 'huge', gaze: [d, -3], tilt: clamp(4 - d * 3, -5, 14) }, o, more); };
+  const at = o => (high ? { room: 'living', pose: 'window', fx: win.x - 16, fy: win.y, raised: true, fast: true, o: look(o) } : { room: 'living', pose: 'sit', fx, fy, fast: true, o: look(o) });
+  const here = () => TIT.on && TIT.at !== 'away', far = K.pose !== 'window', dir = clamp((TIT.x - k.x) / 25, -4, 4);
+  const steps = [
+    { if: () => far, pose: K.pose === 'loaf' ? 'loaf' : 'sit', o: { ears: 'up', gaze: [K.flip ? -dir : dir, -3] }, ms: 500 },
+    { p: () => at(), ms: 500, on: () => { if (high && here() && TIT.at !== 'bar') { const b = A.titSpots.living.bar; TIT.at = 'bar'; titGo(b.x, b.y, 250, 'ease-out'); titPose('sit', true); } } },
+  ];
+  for (let i = 0; i < 3; i++) steps.push(
+    { if: here, p: () => at({ chatter: true, tip: true }), ms: 1100, on: () => { I.sound.fx('chatter'); titMark(); } },
+    { if: here, p: () => at({ tip: true }), ms: 1300, on: () => { if (i < 2) titHop(); } });
+  steps.push({ go: () => { if (here()) titAway(); }, p: () => at({ ears: 'turned' }), ms: 1100 });
+  if (!high) steps.push({ pose: 'groom', ms: 2000 });   // never mind
+  return [steps, { watch: true, end: why => { if (why === 'end') K.place = { p: high ? { room: 'living', pose: 'window', fx: win.x - 16, fy: win.y, raised: true, fast: true } : { room: 'living', pose: 'sit', fx: kPos().x, fy: kPos().y, flip: K.flip }, until: perf() + 8000 }; } }];
+};
+// the strokes of her chattering: beside her head, always on the bird's side
+function titMark() {
+  const h = headAt(); if (!h) return;
+  const c = catPx(h.x, h.y), right = toPx(TIT.x, 0).x > c.x, side = right !== K.flip ? 1 : -1;
+  const el = popAt(catPx(h.x + side * 44, h.y - (h.back ? 26 : 8)), 'chat'); if (el && !right) el.style.scale = '-1 1';
+}
+// a tap sends it off; she blames the player for it a moment
+function titTap(w) {
+  if (!TIT.on || TIT.at === 'away' || !onEl(TIT.el, w, Math.max(0, 22 - A.titSize * V.s / 2))) return false;
+  I.sound.fx('swish'); titAway();
+  if (SK.id === 'tit') {
+    const p = K.act && K.act.p, there = p && /^(window|sit)$/.test(p.pose) && !K.walking; skitDone('new');
+    if (there) K.place = { p: Object.assign({}, p, { onArrive: null, o: { ears: 'back' } }), until: perf() + 2500 };
+    update();
+  }
+  return true;
+}
+
 /* ---------- The lap (SPEC §12d): the křeslo in the obývák, the bench in the garden ---------- */
 const LAP_CAT = 330;
 function lapSpotNow() { const s = A.lapSpot || {}; return { x: s.x || 200, y: s.y || 540, size: s.size || LAP_CAT }; }
@@ -12124,7 +12931,7 @@ function startTilt() {
 let lastF = perf();
 function frame(t) {
   const dt = Math.min(0.05, (t - lastF) / 1000); lastF = t;
-  if (G) { stepToys(dt); stepLaser(dt); stepGame(dt); zVisitors(); stepShy(); }
+  if (G) { stepToys(dt); stepLaser(dt); stepGame(dt); zVisitors(); stepShy(); stepLids(dt); if (TIT.on && (G.view !== 'living' || K.lapView)) titOff(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -13242,6 +14049,8 @@ function hintText() {
   if (h.gardenAlone) return I18N.t(G.view === 'hall' ? 'kocka.hint.aloneHall' : 'kocka.hint.alone', { name: n });
   if (h.out) return I18N.t(h.walk ? 'kocka.hint.walk' : 'kocka.hint.out', { name: n });
   if (K.carry) return I18N.t(G.view === 'living' ? 'kocka.hint.carryPlaces' : G.view === 'garden' ? 'kocka.hint.carryGarden' : 'kocka.hint.carry');
+  if (OCI.on && OCI.i < OCI.plan.ids.length) return I18N.t('kocka.hint.ociOn', { name: n });
+  if (OCI.ask) return I18N.t('kocka.hint.oci', { name: n });
   if (laser.on) return I18N.t('kocka.hint.laser', { name: n });
   if (h.lap) return I18N.t(h.lapDoze ? 'kocka.hint.lapDoze' : 'kocka.hint.lap', { name: n });
   if (h.tree) return I18N.t('kocka.hint.tree', { name: n });
@@ -13323,6 +14132,7 @@ function onGesture(ev) {
   if (!G) return;
   if (window.Kocka && Array.isArray(window.Kocka.trace)) window.Kocka.trace.push({ type: ev.type, region: ev.region && ev.region.id, along: ev.along, speed: ev.speed, item: ev.item, target: ev.target });
   if (ev.type === 'longpressEnd' || (ev.type === 'cancel' && ev.what === 'hold')) { holdStop(ev.id); return; }   // in every mode: the finger may lift in a game it began before
+  if (/^lid/.test(ev.type) || (ev.type === 'cancel' && ev.what === 'lid')) { lidEvent(ev); return; }
   if (MODE.game && MODE.game.id === 'hide') { hideGameInput(ev); return; }
   if (MODE.game) { gameInput(ev); return; }
   if (MODE.train) { trainInput(ev); return; }
@@ -13585,7 +14395,7 @@ function onTap(ev) {
   }
   if (!w.inScene || K.lapView) return;
   if (K.pose === 'boxSleep' && h.asleep && G.her === G.view && !K.gone && !K.carry && onBoxAt(w.r)) { boxPeekOut(); return; }   // a tap on the box she sleeps in
-  if (flyTap(w) || shadeTap(w)) return;
+  if (titTap(w) || flyTap(w) || shadeTap(w)) return;
   const v = G.view;
   if (v === 'garden' && (inRect(w.p, spotRect('backDoor')) || inRect(w.p, spotRect('door')))) { go('hall', -1); return; }
   if (inRect(w.p, spotRect('door'))) {
@@ -13776,10 +14586,10 @@ function hitTarget(x, y, item) {
 }
 gest = I.attach(appEl, {
   mode: 'care',
-  ignore: '.topbar, #needs, a, input, select, textarea, label, [data-no-gesture]',
+  ignore: '.topbar, #needs, a, input, select, textarea, label, [data-no-gesture]', lidOver: '.nav',
   hitRegion: (x, y) => { if (K.carry) return null; const w = where(x, y); return w.inScene ? hitRegionAt(w.cx, w.cy) : null; },
   hitItem: (x, y) => { const w = where(x, y); return furnAt(w.cx, w.cy) || (MODE.arrange ? null : toyAt(w.cx, w.cy)) || trayItemAt(w.cx, w.cy); },
-  hitTarget,
+  hitTarget, lidZone,
   canFlick: item => !!(ITEMS[item] && ITEMS[item].toy),
   catWidth: () => CAT * V.s * K.sc,
   on: onGesture,
@@ -13860,7 +14670,7 @@ function tick() {
 function lifeTick() {
   if (!saveCurrent()) return;   // another window has saved since: an act from here would reload this one, then that one, and so on
   paybackCheck();
-  if (G) { dreamTick(); prunePrints(); zoomTick(); }
+  if (G) { dreamTick(); prunePrints(); zoomTick(); ociAskTick(); titTick(); }
   if (typeof busyMode === 'function' && busyMode()) { if (!K.lapView && !K.walking && !K.carry) update(); return; }   // never to the lap mid-game
   if (!G || document.hidden || K.walking || K.carry) return;
   const h = E.health(G.st);
@@ -14561,7 +15371,7 @@ const unit = fy => KC * depth(fy);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const anchorOf = c => ({ x: c.bx + 100 * KC * c.sc, y: c.by + 186 * KC * c.sc });   // the feet (a kitten's too: it is drawn round them)
-const kPos = () => anchorOf(curBox());
+const kPos = () => (OCI.near ? { x: ociFront().fx, y: ociFront().fy } : anchorOf(curBox()));   // drawn close to the glass (Zavři oči) she stands nowhere on the floor: her place is in front
 const vPos = () => anchorOf(mvCur(VZ.m));
 function crossesPond(a, b) {
   for (let i = 1; i < 10; i++) { const x = a.x + (b.x - a.x) * i / 10, y = a.y + (b.y - a.y) * i / 10; if (x > POND.l && x < POND.r && y > POND.t && y < POND.b) return true; }
@@ -16023,6 +16833,7 @@ $('#btnCam').innerHTML = icon('camera') || '<svg viewBox="0 0 24 24" fill="none"
 $('#btnCam').addEventListener('click', () => {
   I.sound.unlock();
   if (TUN.in) { tunOut(); return; }   // no picture of a tunnel: she comes out first
+  if (OCI.on || OCI.ask) skitDone('new');   // nor of the game: where she really is
   const h = E.health(G.st);
   // who is in the picture: Koxa when she is here, and the visitor in the garden or the guest in the obývák
   if (!K.lapView && KZ.m && !KZ.leaving && kidShown(kidInfo())) { kidPhoto(); return; }   // Anička in the picture (with Koxa when she is here)
@@ -16589,6 +17400,7 @@ function renderHelp() {
       ${hrow(cat('rearUp', 'happy', 'loaf') + ov(tap(150, 150)), I18N.th('kocka.help.cuddle.pat.title'), I18N.th('kocka.help.cuddle.pat'))}
       ${hrow(A.cat('sit', { mood: 'grumpy', warn: true }), I18N.th('kocka.help.cuddle.warn.title'), I18N.th('kocka.help.cuddle.warn', P))}
       ${hrow(A.cat('sit', { mood: 'calm', eyes: 'cross' }), I18N.th('kocka.help.cuddle.boop.title'), I18N.th('kocka.help.cuddle.boop'))}
+      ${hrow(A.cat('sit', { mood: 'happy', eyes: 'closed' }), I18N.th('kocka.help.cuddle.blink.title'), I18N.th('kocka.help.cuddle.blink', P))}
       ${hrow(cat('rub', 'happy'), I18N.th('kocka.help.cuddle.reconcile.title'), I18N.th('kocka.help.cuddle.reconcile'))}
       ${hrow(A.cat('carried', 'happy'), I18N.th('kocka.help.cuddle.carry.title'), I18N.th('kocka.help.cuddle.carry'))}
       ${hrow(A.face('happy'), I18N.th('kocka.help.cuddle.call.title'), I18N.th('kocka.help.cuddle.call') + ' ' + I18N.th('kocka.help.cuddle.finger'))}
@@ -16600,6 +17412,7 @@ function renderHelp() {
       ${hrow(A.item('laserDot'), I18N.th('kocka.help.play.laser.title'), I18N.th('kocka.help.play.laser', P))}
       ${hrow(icon('tilt'), I18N.th('kocka.help.play.tilt.title'), I18N.th('kocka.help.play.tilt'))}
       ${hasPose('hideBox') ? hrow(A.cat('hideBox', { mood: 'happy', peek: true }), I18N.th('kocka.help.play.hide.title'), I18N.th('kocka.help.play.hide', P)) : ''}
+      ${hrow(cat('walkPaw', { mood: 'calm', gaze: [3.6, 0] }, 'walk2'), I18N.th('kocka.help.play.oci.title'), I18N.th('kocka.help.play.oci', P))}
       ${hrow(A.item('mouse'), I18N.th('kocka.help.play.games.title'), I18N.th('kocka.help.play.games'))}
       <p class="fnote">${I18N.th('kocka.help.play.note')}</p>
     </section>
@@ -16883,10 +17696,12 @@ for (const type of ['pointerdown', 'click', 'input', 'change', 'keydown']) docum
 document.addEventListener('visibilitychange', () => {
   syncGamePause();
   if (!document.hidden) { if (!pageBack()) return; const long = hiddenAt > 0 && now() - hiddenAt > HELLO_GAP; if (long) { openedNow(); viewHer(); helloSoon(); } else if (hiddenAt && now() - hiddenAt > 60000 && !K.gone && !E.health(G.st).asleep) { say('trill'); bubble(esc(I18N.t('kocka.trill'))); } }
-  else { hiddenAt = now(); screenGap = false; if (SK.steps) skitDone('state'); parkToast(); saveKept(); I.sound.hush(); }
+  else { hiddenAt = now(); screenGap = false; if (SK.steps) skitDone('state'); lidDrop(); parkToast(); saveKept(); I.sound.hush(); }
 });
 addEventListener('pageshow', e => { if (!pageBack()) return; if (e.persisted) { openedNow(); if (hiddenAt > 0 && now() - hiddenAt > HELLO_GAP) { viewHer(); helloSoon(); } } });
 addEventListener('pagehide', () => { if (!document.hidden) hiddenAt = now(); screenGap = false; parkToast(); saveKept(); });
+
+addEventListener('blur', () => { if (LID.c || LID.on || LID.script) lidDrop(); });   // with open eyes a glance at another window ends nothing
 
 window.addEventListener('resize', layout);
 if (window.visualViewport) visualViewport.addEventListener('resize', layout);
@@ -17013,6 +17828,17 @@ window.Kocka = {
   skit(id, steps, q) { if (!lifeFree()) return false; return steps ? startSkit(id, steps, q) : runSkit(id); },
   hello() { helloAt = -1e15; helloSoon(); }, fly: at => lifeFree() && runSkit('fly', { at }), pick(item, x, y) { startDrag({ item, x, y }); endDrag(); }, litter: litterVisit, get hold() { return Object.assign({}, HOLD); }, get lap() { return { knead: LAPK.until > perf(), paw: K.lapPaw }; },
   get props() { return Object.assign({ tunnel: TUN.in, lamp: lampLit() }, PROP); },
+  // the player's eyelids; eyes(c) holds them at c as a finger would, 0 lets go
+  get lids() { return { c: LID.c, on: LID.on, shut: LID.shut, shown: !lidsEl.hidden, moving: !!LID.script }; },
+  // Cukr, káva, limonáda: how it stands; a plan from a seed; the next closing of the eyes starts it; her invitation now
+  oci: {
+    get state() { return { on: OCI.on, ask: OCI.ask, i: OCI.i, ids: OCI.plan ? OCI.plan.ids.slice() : [], end: OCI.plan ? OCI.plan.end : '', real: !OCI.near, id: OCI.id, ending: OCI.ending, prints: OCI.trail.length }; },
+    plan(seed, room = G.view) { let r = seed * 7919 % 2147483646 + 1; return ociPlan(() => (r = r * 16807 % 2147483647) / 2147483647, ociEnv(room)); },
+    start(seed) { fxSeed = seed * 7919 % 2147483646 + 1; OCI.ready = ociCan(); return OCI.ready; }, ask: () => ociCan() && !K.act && runSkit('ociAsk'),
+    fits: id => ociFits(G.view, id), last: q => { OCI.force = q; },
+  },
+  eyes(c) { if (c > 0) { if (!LID.on) lidHold(null); LID.target = Math.min(1, c); } else if (LID.on) lidLet(); }, lidCut, lidAuto, lidNudge,
+  get tit() { return { on: TIT.on, at: TIT.at, x: TIT.x }; }, titNow: () => titCan() && !TIT.on && titCome(),
   get skitNow() { return SK.id; }, microNow: name => { if (!MA[name] || !lifeFree()) return false; MI.next = perf() + 6000; microPlay(MA[name]()); return true; },
   forcePayback(kind) { handle([{ type: 'payback', kind }]); if (!PB.q) return false; PB.q.force = true; paybackCheck(); return true; },
   // play (SPEC §14): her hide now, a hide / catch forced into the engine state (as the engine makes them), a dream now,

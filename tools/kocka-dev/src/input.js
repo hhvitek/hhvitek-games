@@ -14,6 +14,11 @@
 //   opts.hitCat(x,y)      → bool (default: hitRegion is not null)
 //   opts.hitItem(x,y)     → draggable item id or null (checked before Koxa)
 //   opts.hitTarget(x,y,item) → drop target id or null; item is 'cat' while carrying Koxa
+//   opts.lidZone(x,y,el)  → bool (default: never): may a pull of the player's eyelids start at this point ('care' only);
+//                         el: the button of opts.lidOver under it, else undefined
+//   opts.lidOver          selector of ignored buttons on which a pull may start too (when lidZone allows it). Until it is
+//                         one the finger is the button's: nothing is emitted, the pointer is not captured. From lidStart
+//                         on it is, and the caller must drop a click of the button that may still come
 //   opts.canFlick(item)   → bool (default true): may this item be flicked
 //   opts.catWidth         number or getter: Koxa's drawn width in px; the stroke step is then
 //                         clamp(STROKE_STEP_REL × width, STROKE_STEP_MIN, STROKE_STEP) (without it STROKE_STEP)
@@ -68,8 +73,16 @@
 //                                                  'short' | 'notStraight' | 'notRound' | 'tooSmall' (dx, dy = net move)
 //   In 'train' a swipe may take up to TRAIN_SWIPE_MS (elsewhere SWIPE_MS).
 //     pdown / pmove / pup { id, x, y, t }           'minigame' only (pup has cancel: true when the browser took it)
-//     cancel     { what: 'drag'|'carry'|'hold', item }   the browser took the pointer, or setMode/cancel/detach
-//                                                  mid-gesture ('hold' has no item)
+//     lidStart   { id, x, y } (button: true on opts.lidOver)   'care' only: a finger that went down where lidZone() is true, not on a
+//                                                  cat or an item, passed SLOP px (on a button LID_BUTTON) mostly downwards (dy ≥ LID_RATIO ×
+//                                                  |dx|) before it was held LONG_MS or rubbed; x, y = where it went down,
+//                                                  id = its pointerId. Decided once: a stroke never turns into a pull, nor a
+//                                                  pull into a stroke. That finger gives no stroke, swipe, tap or long
+//                                                  press, and another finger is ignored meanwhile. Then:
+//     lid        { id, x, y, dy }                  … at once and on every move; dy = y − the down point (may be negative)
+//     lidEnd     { id, x, y, dy }                  … lifted; or cancel { what: 'lid', id }; exactly one of the two
+//     cancel     { what: 'drag'|'carry'|'hold'|'lid', item }   the browser took the pointer, or setMode/cancel/detach
+//                                                  mid-gesture ('hold' and 'lid' have an id, no item)
 //
 // Tilt:   I.tilt.start(onTilt, onState), stop(), level(), askPermission() → Promise(state), state()
 //   onTilt({ ax, ay }) on every sensor reading: −1…1 in screen axes (x right, y down; the sine of the tilt from the
@@ -93,8 +106,10 @@
 //   other.meow(mood or kind, { pitch }) → kind, other.say(kind, { pitch }) → kind|null, other.purr(on, intensity),
 //   other.purring(), other.render(kind, rate?, o); its purr runs beside Koxa's. fx(name, o): one effect, FX = sneeze,
 //   splash, shake, clink (nodes, SPEC §13.1) and the computed scratch (o.n strokes, 4: claws on sisal), thump (o.n paw
-//   beats of a gallop, 6; o.far 0…1: from another room), swish (a curtain), knock (wood), yawn, sniff, tweet;
-//   randomized a little every time; they are not meow kinds (never in KINDS); null when the name is unknown or the
+//   beats of a gallop, 6; o.far 0…1: from another room), swish (a curtain), knock (wood), yawn, sniff, tweet, pad (one
+//   soft paw step; o.near 0…1: louder and brighter), chatter (o.n clicks of her teeth at a bird, 9), tit (the great
+//   tit's two notes; o.far 0…1: behind glass); randomized a little every time; they are not meow kinds (never in
+//   KINDS); null when the name is unknown or the
 //   sound is silent (the same gates as say). The AudioContext is created on the first user gesture (attach() calls
 //   unlock() on taps; call it from your own buttons too). Silent when disabled, before any gesture and while the page
 //   is hidden.
@@ -127,9 +142,11 @@ function KockaInput() {
     TOY_FRICTION: 1.2, TOY_BOUNCE: 0.6,
     TILT_DEAD: 0.025, TILT_WAIT_MS: 1000, TILT_LEVEL_MS: 300, TILT_SMOOTH: 0.4,
     MIC_CALL_LEVEL: 0.6, MIC_CALL_MS: 250, MIC_COOLDOWN_MS: 1500, MIC_POLL_MS: 50, MIC_FLOOR_DB: -60,
+    LID_RATIO: 1.2, LID_BUTTON: 20,
     PAT_GAP: 900, PAT_NEAR: 24, PAT_WINDOW: 6, PESTER_GAP: 250,
   };
-  const BUZZ = { tap: 10, purr: [6, 60, 6, 60, 6, 60, 6], bite: 70, call: [20, 80, 20], knead: [8, 340, 8, 340, 8] };
+  const BUZZ = { tap: 10, purr: [6, 60, 6, 60, 6, 60, 6], bite: 70, call: [20, 80, 20], knead: [8, 340, 8, 340, 8],
+    step: 8, boop: [14, 50, 22], pounce: 40 };
   const IGNORE = 'button,a,input,select,textarea,label,[data-no-gesture]';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -369,7 +386,7 @@ function KockaInput() {
       while (P.samples.length > 2 && t - P.samples[0].t > T.SAMPLE_KEEP) P.samples.shift();
     };
     // a finger that does nothing yet (or any more): another finger may start a gesture next to it
-    const passive = P => P.kind === 'idle' || P.kind === 'held' || (P.kind === 'pending' && !P.moved);
+    const passive = P => P.kind === 'idle' || P.kind === 'held' || P.kind === 'button' || (P.kind === 'pending' && !P.moved);
     const rest = P => { clearTimeout(P.timer); P.timer = 0; P.kind = 'idle'; };
     const wantsScratch = (A, x, y) => mode === 'care' && !A.item && (A.kind === 'pending' || A.kind === 'stroke') &&
       onCat(A.x, A.y) && onCat(x, y);
@@ -377,13 +394,14 @@ function KockaInput() {
     function begin(P, x, y, t, again) {
       Object.assign(P, { kind: 'pending', x0: x, y0: y, t0: t, x, y, t, samples: [{ x, y, t }], hold: [{ x, y, t }],
         item: null, cat: false, moved: false, rubbed: false, noTap: !!again, timer: 0, path: 0, seg: null, strokes: 0, pts: [],
-        rub: [{ x, y, t }], rs: null, trail: [{ x, y, t }] });
+        rub: [{ x, y, t }], rs: null, trail: [{ x, y, t }], lidOk: false });
       if (again) { P.cat = mode === 'care' && onCat(x, y); return; }                                    // a finger left over from a scratch: no tap, no long press
       if (mode === 'laser') { P.kind = 'laser'; emit('laser', { x, y, on: true }); return; }
       if (mode === 'train') return;                         // training: taps, swipes and circles only
       P.item = itemAt(x, y);
       if (!P.item) {
         P.cat = mode === 'care' && onCat(x, y);
+        P.lidOk = mode === 'care' && !P.cat && !!opts.lidZone && !!opts.lidZone(x, y);
         P.timer = setTimeout(() => longPress(P), T.LONG_MS);
       }
     }
@@ -392,8 +410,9 @@ function KockaInput() {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (ignore && e.target && e.target.closest) {
         const hit = e.target.closest(ignore);
-        if (hit && hit !== el && el.contains(hit)) return;
+        if (hit && hit !== el && el.contains(hit)) { buttonDown(e, hit); return; }
       }
+      for (const o of ptrs.values()) if (o.kind === 'button') o.kind = 'idle';
       sound.unlock();
       if (ptrs.size >= 5) return;
       const { x, y } = pos(e), t = time(e);
@@ -422,6 +441,19 @@ function KockaInput() {
       for (const o of fresh) rest(o);
       begin(P, x, y, t, false);
     }
+    // a finger on a button that may still become a pull of the eyelids, and nothing else
+    function buttonDown(e, over) {
+      if (!opts.lidOver || mode !== 'care' || !over.matches(opts.lidOver) || [...ptrs.values()].some(o => o.kind !== 'idle')) return;
+      const { x, y } = pos(e), t = time(e);
+      if (opts.lidZone && opts.lidZone(x, y, over)) ptrs.set(e.pointerId, { id: e.pointerId, kind: 'button', over, x0: x, y0: y, t0: t, x, y, t, samples: [], trail: [] });
+    }
+    function buttonMove(P, e) {
+      const far = Math.hypot(P.x - P.x0, P.y - P.y0), held = P.t - P.t0 >= T.LONG_MS;
+      if (!held && far < T.SLOP) return;
+      if (held || P.y - P.y0 < T.LID_RATIO * Math.abs(P.x - P.x0)) { P.kind = 'idle'; return; }
+      if (far < T.LID_BUTTON) return;   // a mouse slips more than SLOP in an ordinary click
+      run = null; capture(e); lidBegin(P);
+    }
     function startScratch(A, B, t) {
       for (const p of [A, B]) {
         endRub(p);
@@ -441,19 +473,29 @@ function KockaInput() {
       P.kind = 'idle';
       emit('longpressEnd', { id: P.id, x: P.x, y: P.y, moved: Math.hypot(P.x - P.x0, P.y - P.y0) > T.HOLD_DRIFT });
     }
+    // the finger pulls the player's eyelids down: its first step and the pull so far (the handler may cancel at lidStart)
+    function lidBegin(P) {
+      P.kind = 'lid';
+      emit('lidStart', Object.assign({ id: P.id, x: P.x0, y: P.y0 }, P.over ? { button: true } : null));
+      if (P.kind === 'lid') lidMove(P, 'lid');
+    }
+    function lidMove(P, type) { emit(type, { id: P.id, x: P.x, y: P.y, dy: P.y - P.y0 }); }
     function move(e) {
       const P = ptrs.get(e.pointerId);
       if (!P) return;
       const { x, y } = pos(e), t = time(e), step = Math.hypot(x - P.x, y - P.y);
       P.x = x; P.y = y; P.t = t;
       if (P.kind === 'raw') { emit('pmove', { id: P.id, x, y, t }); return; }
+      if (P.kind === 'button') { buttonMove(P, e); return; }
       keep(P, x, y, t);
       P.trail.push({ x, y, t });
       if (mode === 'train') { if (P.trail.length > 1000) P.trail.shift(); }
       else while (P.trail.length > 2 && t - P.trail[0].t > T.CIRCLE_MS) P.trail.shift();
       if (P.kind === 'laser') { emit('laser', { x, y, on: true }); return; }
       if ((P.kind === 'pending' || P.kind === 'stroke') && P.cat && mode === 'care') rubStep(P, x, y, t, step);
+      if (P.kind === 'lid') { lidMove(P, 'lid'); return; }
       if (P.kind === 'pending') {
+        const rubbed = P.rubbed;                              // before this move: one long first move is no rubbing
         if (P.timer) {
           if (P.hold.length < 400) P.hold.push({ x, y, t });
           if (holdMoved(P.hold)) { clearTimeout(P.timer); P.timer = 0; P.rubbed = true; } // rubbing is not holding
@@ -461,6 +503,7 @@ function KockaInput() {
         if (Math.hypot(x - P.x0, y - P.y0) < T.SLOP) return;
         clearTimeout(P.timer); P.timer = 0; P.moved = true;
         if (P.item) { P.kind = 'drag'; emit('dragStart', { item: P.item, x: P.x0, y: P.y0 }); }
+        else if (P.lidOk && !rubbed && y - P.y0 >= T.LID_RATIO * Math.abs(x - P.x0)) { lidBegin(P); return; }
         else {
           P.kind = 'stroke'; P.path = Math.hypot(x - P.x0, y - P.y0);
           P.seg = { x: P.x0, y: P.y0, t: P.t0, path: P.path, regs: mode === 'care' ? [region(P.x0, P.y0)] : [] };
@@ -573,7 +616,7 @@ function KockaInput() {
       // any press that did not move, did not rub and was not a long press is a tap; every other release ends a pat run
       // (a finger that was only ignored does not)
       const isTap = P.kind === 'pending' && !P.moved && !P.rubbed && !P.noTap && t - P.t0 < T.LONG_MS;
-      if (!isTap && P.kind !== 'idle') run = null;
+      if (!isTap && P.kind !== 'idle' && P.kind !== 'button') run = null;
       if (P.kind === 'laser') emit('laser', { x, y, on: false });
       else if (P.kind === 'pending') {
         if (isTap) tapped(P, x, y, t);
@@ -597,6 +640,7 @@ function KockaInput() {
         else emit('dragEnd', { item: P.item, x, y, target: tg });
       } else if (P.kind === 'carry') emit('drop', { x, y, target: target(x, y, 'cat') });
       else if (P.kind === 'held') holdEnd(P);
+      else if (P.kind === 'lid') { P.kind = 'idle'; lidMove(P, 'lidEnd'); }
       else if (P.kind === 'scratch') endScratch(t);
     }
     function tapped(P, x, y, t) {
@@ -633,17 +677,19 @@ function KockaInput() {
     // the browser took the pointer (a system gesture, a scroll) or the mode changed: nothing is applied
     function drop(P) {
       ptrs.delete(P.id);
-      if (P.kind !== 'idle') run = null;                      // taken without a tap: the pat run ends
+      if (P.kind !== 'idle' && P.kind !== 'button') run = null;   // taken without a tap: the pat run ends
       if (P.kind === 'raw') { emit('pup', { id: P.id, x: P.x, y: P.y, t: P.t, cancel: true }); return; }
       clearTimeout(P.timer);
       endRub(P);
       if (P.kind === 'drag') emit('cancel', { what: 'drag', item: P.item });
       else if (P.kind === 'carry') emit('cancel', { what: 'carry', item: 'cat' });
       else if (P.kind === 'held') { P.kind = 'idle'; emit('cancel', { what: 'hold', id: P.id }); }
+      else if (P.kind === 'lid') { P.kind = 'idle'; emit('cancel', { what: 'lid', id: P.id }); }
       else if (P.kind === 'laser') emit('laser', { x: P.x, y: P.y, on: false });
       else if (P.kind === 'scratch') endScratch(P.t);
     }
-    function cancelEv(e) { const P = ptrs.get(e.pointerId); if (P) drop(P); }
+    // a button loses its finger to el when a pull starts on it: that one goes on
+    function cancelEv(e) { const P = ptrs.get(e.pointerId); if (P && !(e.type === 'lostpointercapture' && P.over && P.over.contains(e.target))) drop(P); }
     function cancelAll() { for (const P of [...ptrs.values()]) drop(P); ptrs.clear(); scr = null; run = null; }
     const noMenu = e => e.preventDefault();                  // Android shows a menu after a long press
     el.addEventListener('pointerdown', down);
@@ -1267,14 +1313,66 @@ function KockaInput() {
       });
       return x;
     },
+    // one step of a soft paw: the brush of the pad (all that a phone's speaker plays of it) on a low, short body;
+    // o.near 0…1: closer, so brighter
+    pad(R, r, noi, o) {
+      const near = clamp(Number(o.near) || 0, 0, 1), x = new Float32Array(Math.ceil(0.125 * R)), brush = new Float32Array(x.length);
+      const d = r(0.019, 0.025), f = (800 + 550 * near) * r(0.93, 1.07), p = r(0.94, 1.06);
+      let ph = 0;
+      for (let i = 0; i < x.length; i++) {
+        const t = i / R;
+        ph += TAU * p * (120 + 70 * Math.exp(-t / 0.02)) / R;
+        x[i] = 0.32 * Math.sin(ph) * ease(Math.min(1, t / 0.006)) * Math.exp(-t / 0.03) * ease(clamp((0.12 - t) / 0.05, 0, 1));
+        if (t < d) brush[i] = noi() * ease(t < 0.25 * d ? t / (0.25 * d) : (d - t) / (0.75 * d));
+      }
+      filt(filt(brush, biquad('bandpass', f, 0.9, R), 2.2), biquad('lowpass', 1500 + 900 * near, 0.7, R), 1, x);
+      return soft(x, 1.6);
+    },
+    // her teeth chattering at a bird: dry clicks 85–100 ms apart, each with a scrap of a thin voice ("e-e-e")
+    chatter(R, r, noi, o) {
+      const n = count(o.n, 9), x = new Float32Array(Math.ceil((n * 0.1 + 0.05) * R)), click = new Float32Array(x.length), buzz = new Float32Array(x.length);
+      const f0 = r(620, 760);
+      let t0 = 0;
+      for (let k = 0; k < n; k++) {
+        const a = r(0.75, 1), f = f0 * r(0.95, 1.05), i0 = Math.round(t0 * R), i1 = i0 + Math.round(0.004 * R);
+        for (let i = 0; i < 0.006 * R; i++) click[i0 + i] = a * noi() * ease(Math.min(1, i / R / 0.0005)) * Math.exp(-i / R / 0.0013);
+        for (let i = 0; i < 0.025 * R; i++) {
+          const u = i / (0.025 * R), ph = TAU * f * (i / R) * (1.06 - 0.1 * u);
+          let v = 0;
+          for (let h = 1; h <= 6; h++) v += Math.sin(h * ph) / h;   // a throat's buzz; the mouth shapes it below
+          buzz[i1 + i] = a * v * ease(u < 0.2 ? u / 0.2 : (1 - u) / 0.8);
+        }
+        t0 += r(0.085, 0.1);
+      }
+      filt(buzz, biquad('bandpass', 2000 * r(0.94, 1.06), 3, R), 0.55, x);
+      return soft(filt(click, biquad('bandpass', 3000, 0.8, R), 1.6, x), 1.8);
+    },
+    // the great tit's song: two pure notes in turn, high and low, three times; o.far 0…1: outside, behind the glass
+    tit(R, r, noi, o) {
+      const far = clamp(Number(o.far) || 0, 0, 1), x = new Float32Array(Math.ceil(0.9 * R)), s = r(0.96, 1.04), tempo = r(0.95, 1.05);
+      let t0 = 0;
+      for (let k = 0; k < 6; k++) {
+        const low = k % 2, d = (low ? 0.13 : 0.11) * tempo, f = s * (low ? 3500 : 4400) * r(0.995, 1.005), a = (low ? 1 : 0.85) * r(0.92, 1), i0 = Math.round(t0 * R);
+        let ph = 0;
+        for (let i = 0; i < d * R && i0 + i < x.length; i++) {
+          const t = i / R;
+          ph += TAU * f * (1 + 0.02 * Math.exp(-t / 0.012)) / R;
+          x[i0 + i] = a * Math.sin(ph) * ease(Math.min(1, t / 0.012)) * ease(clamp((d - t) / 0.035, 0, 1)) * (1 - 0.25 * t / d);
+        }
+        t0 += d + 0.025 * tempo;
+      }
+      return far ? filt(x, biquad('lowpass', Math.min(0.45 * R, 9000 * Math.pow(0.33, far)), 0.7, R)) : x;
+    },
   };
-  const FX_PEAK = { scratch: 0.115, thump: 0.125, swish: 0.075, knock: 0.12, yawn: 0.065, sniff: 0.07, tweet: 0.04 };
+  const FX_PEAK = { scratch: 0.115, thump: 0.125, swish: 0.075, knock: 0.12, yawn: 0.065, sniff: 0.07, tweet: 0.04, pad: 0.09, chatter: 0.07, tit: 0.04 };
   // synthFx(name, rate, rnd, o) → Float32Array: one computed effect, a little different every time; null for an unknown name
   function synthFx(name, R = 22050, rnd = Math.random, o = {}) {
     if (!Object.prototype.hasOwnProperty.call(FX_SYNTH, name)) return null;
     const r = (a, b) => a + (b - a) * rnd(), x = FX_SYNTH[name](R, r, () => rnd() * 2 - 1, o || {});
-    const far = name === 'thump' ? clamp(Number(o && o.far) || 0, 0, 1) : 0;
-    return normalize(x, FX_PEAK[name] * r(0.85, 1) * Math.pow(10, -12 * far / 20));   // far away: also 12 dB quieter
+    const part = k => clamp(Number(o && o[k]) || 0, 0, 1);
+    // far away: also quieter (dB); a pad's peak goes from 0.05 to 0.09 as she comes near
+    const db = name === 'thump' ? -12 * part('far') : name === 'tit' ? -8 * part('far') : 0;
+    return normalize(x, FX_PEAK[name] * r(0.85, 1) * Math.pow(10, db / 20) * (name === 'pad' ? (5 + 4 * part('near')) / 9 : 1));
   }
 
   const sound = (() => {
@@ -1313,15 +1411,16 @@ function KockaInput() {
     function warm(c) {
       if (warmed) return;
       warmed = true;
-      const R = rateOf(c), list = ['meow', 'chirp', 'trill', 'mew', 'purr', 'question', 'demand', 'plaintive', 'lap', 'hiss', 'yowl'];
-      (function next(i) {
+      const R = rateOf(c), list = ['purr', 'trill', 'meow', 'chirp', 'mew', 'question', 'demand', 'plaintive', 'lap', 'hiss', 'yowl'];
+      // not in one go: each takes a phone a few frames, and the finger that made the first sound possible is still moving
+      setTimeout(function next(i) {
         if (i >= list.length) return;
         idle(() => {
           if (list[i] === 'purr') { if (!purrCache) purrCache = Object.assign(synthPurr(purrRate(c)), { rate: purrRate(c) }); }
           else if (!pre[list[i]]) pre[list[i]] = make(list[i], R);
-          next(i + 1);
+          setTimeout(next, 200, i + 1);
         });
-      })(0);
+      }, 500, 0);
     }
     // Koxa: one call (or her hiss)
     function callAt(c, kind, t, dest = master) {

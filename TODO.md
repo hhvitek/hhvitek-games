@@ -81,12 +81,11 @@ The user's decisions on how things should be are in CLAUDE.md ("Decisions…" se
 ## Ideas
 
 - [ ] Kočka, the next releases (accepted 2026-12-23, see CLAUDE.md), in this order:
-  1. **Zavři oči:** pull an eyelid down over the scene from its top edge; a slow blink is answered by hers; "Cukr, káva, limonáda": she comes closer while the eyes are closed, frozen when they open (4–5 stops, 10–12 poses). No score, no treats; must work without sound. Later her dream under the closed lids. Plus a tit on the window sill and chattering teeth.
-  2. **Má svou hlavu and her hoard:** the mug pushed over the edge, the door she will not go through, the warm chair, "watch me eat"; things carried in her mouth (`A.mouth`), a hoard under the armchair, never anything bought. At the top friendship a sheet "Co umíš ty".
-  3. **Kde byla:** a lit house on the hill (paní Nováková, Anička), a round view of where she is right now while on a walk (route = a pure function of the walk, no names, never a promise of when she returns), traces in her fur to comb out.
-  4. **Kartonový domek:** a new shop thing: cut holes with a finger, an eye, a paw or her head appears by the size, the feather along the wall. Limits on points and holes, checked in `repair()`.
-  5. **Tenkrát a teď:** 6–12 old photos of Koxa as a kitten to take again; needs the place in the photo record and pairs outside the limit of 200 photos.
-  Later, when she does enough by herself: Klikr (catch what she does with a click and teach it). For next December: she knocks down the lower ornaments, so the tree has them only up high.
+  1. **Má svou hlavu and her hoard:** the mug pushed over the edge, the door she will not go through, the warm chair, "watch me eat"; things carried in her mouth (`A.mouth`), a hoard under the armchair, never anything bought. At the top friendship a sheet "Co umíš ty".
+  2. **Kde byla:** a lit house on the hill (paní Nováková, Anička), a round view of where she is right now while on a walk (route = a pure function of the walk, no names, never a promise of when she returns), traces in her fur to comb out.
+  3. **Kartonový domek:** a new shop thing: cut holes with a finger, an eye, a paw or her head appears by the size, the feather along the wall. Limits on points and holes, checked in `repair()`.
+  4. **Tenkrát a teď:** 6–12 old photos of Koxa as a kitten to take again; needs the place in the photo record and pairs outside the limit of 200 photos.
+  Later: her dream under the closed lids (close your eyes beside her while she sleeps). When she does enough by herself: Klikr (catch what she does with a click and teach it). For next December: she knocks down the lower ornaments, so the tree has them only up high.
 
 - [ ] `tools/check.js`: also require the `# vX.Y.Z` version comment after each pinned GitHub Action (now only the 40-character SHA is checked; the comment is written by hand).
 - [ ] `tools/dama-test.js --deep`: add the 1.2 M vs 0.1 M nodes pairing, so the number in CLAUDE.md (now "a one-off run outside the tool") can be repeated; the same for Piškvorky's "Běžný hráč without its mistakes".

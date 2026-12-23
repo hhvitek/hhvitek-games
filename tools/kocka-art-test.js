@@ -1,5 +1,5 @@
 // Tests the Cat art block of Kočka in Node: every pose draws with every option (thin, wet, a kitten, dressed), the regions
-// and points stay valid, options of the face leave a back view alone, the "Koxa ožívá" things and CSS are there.
+// and points stay valid, options of the face leave a back view alone, the "Koxa ožívá" and "Zavři oči" things and CSS are there.
 // node tools/kocka-art-test.js [--file X]   (X = an .html with the "Cat art" block or a .js; default tools/kocka-dev/src/art.js)
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -29,7 +29,7 @@ const wellFormed = svg => {
 
 const dress = { body: { slot: 'body', color: '#2f7d4f', accent: '#fff2db', motif: 'snow', shape: 'sweater' }, hat: { slot: 'hat', color: '#da2440', accent: '#fff2db', motif: 'heart', shape: 'santa' }, mittens: { slot: 'mittens', color: '#da2440', accent: '#fff2db', motif: 'heart', shape: 'mittens' } };
 const BASE = { plain: {}, thin: { thin: true }, chubby: { chubby: true }, wet: { wet: true }, kitten: { kit: 1 }, dressed: { clothes: dress } };
-const FACE = [{ gaze: [-4, 0] }, { gaze: [3, 2] }, { gaze: [99, -99] }, { tilt: 9 }, { tilt: -90 }, { eyes: 'huge' }, { eyes: 'half' }, { eyes: 'closed' }, { content: true }, { earTurn: 'L' }, { earTurn: 'R' }, { yawn: true }, { blep: true }, { nose: true }];
+const FACE = [{ gaze: [-4, 0] }, { gaze: [3, 2] }, { gaze: [99, -99] }, { tilt: 9 }, { tilt: -90 }, { eyes: 'huge' }, { eyes: 'half' }, { eyes: 'closed' }, { content: true }, { earTurn: 'L' }, { earTurn: 'R' }, { yawn: true }, { blep: true }, { nose: true }, { slowBlink: true }];
 const BODY = [{ tip: true }, { quiver: true }, { tailUp: true }, { groom: 'lick' }, { groom: 'wipe' }, { groom: 'chest' }, { groom: 'freeze' }, { tailNose: true }, { knead: true }, { pawOver: [60, 160] }, { pawOver: ['x'] }];
 const IDS = ['nose', 'chin', 'tail', 'paws', 'head', 'ears', 'tailBase', 'belly', 'back', 'lump'];
 const name = (p, b, o) => `${p} ${b} ${JSON.stringify(o)}`;
@@ -97,13 +97,74 @@ for (const phase of ['day', 'night']) for (const hide of [undefined, 'curtain', 
 }
 ok(count(A.room({ id: 'hall', phase: 'day', season: 'spring' }), 'kx-shoe') === 1, 'the boot in the hall');
 
+// "Zavři oči": the player's lids
+for (const [w, h] of [[369, 553], [369, 440], [336, 332]]) {
+  const L = A.lids({ w, h }), g = L.geo, at = `lids ${w} × ${h}`, P = c => A.lidPose(g, c);
+  ok(wellFormed(L.upper) && wellFormed(L.lower) && /^<svg/.test(L.upper) && /^<svg/.test(L.lower), at + ': two whole SVGs');
+  ok([L.top, L.lashTop, g.u0, g.l0, g.sagU, g.sagL, g.lash, g.yM].every(Number.isFinite), at + ': numbers');
+  // the lowest point of the upper layer is a corner's lashes, the highest of the lower one a corner's short lashes
+  ok(P(0).u + g.sagU + g.lash < 0 && P(0).l - g.sagL - g.lash * 0.42 > h && P(0).dim === 0 && !P(0).inside, at + ': open, both are outside');
+  ok(Math.abs(P(A.LID_SHUT).u - g.yM) <= 1 && Math.abs(P(A.LID_SHUT).l - g.yM) <= 1 && P(A.LID_SHUT).inside === 1, at + ': the edges meet at yM');
+  ok(P(1).u > P(1).l && P(0.89).u < P(0.89).l && !P(0.89).inside, at + ': shut, they overlap');
+  ok(P(1).u - L.top <= 0 && P(1).l - L.lashTop + Number(L.lower.match(/height="([\d.]+)"/)[1]) >= h, at + ': shut, they cover the scene');
+  for (let c = 0.02; c <= 1.001; c += 0.02) ok(P(c).u > P(c - 0.02).u && P(c).l < P(c - 0.02).l && P(c).dim >= P(c - 0.02).dim, `${at}: monotonic at ${c.toFixed(2)}`);
+}
+for (const id of ['living', 'kitchen', 'hall', 'garden']) for (const phase of ['morning', 'day', 'evening', 'night']) for (const more of [{}, { tree: true }, { lamp: { x: 70, y: 420 } }]) {
+  const s = A.lidInside(Object.assign({ id, phase, season: 'winter' }, more)), n = c => s.split(`class="${c}"`).length - 1, at = `lidInside ${id} ${phase} ${Object.keys(more)}`;
+  ok(wellFormed(s) && n('kx-lg') >= 1 && n('kx-lg') <= 2 && n('kx-ls') >= 3 && n('kx-ls') <= 6, at + ': its glows and spots');
+  ok(Number(s.match(/rgba\([\d,]+,([\d.]+)\)/)[1]) * 0.8 >= 0.25, at + ': never dark');
+}
+ok(wellFormed(A.lidInside({})), 'lidInside without anything');
+
+// the slow blink, the statue, walkPaw, the chatter, the tit
+const crypto = require('crypto'), hash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
+// the drawings of 1.0.40: an option nobody asked for changes nothing. A pose redrawn on purpose gets a new hash here
+const GOLD = {sit: 'a6aae5d41d00', loaf: '4d61a08243e8', sleep: '4f00b0ddfcba', window: 'a456178f5f54', crouch: '9319e0477f53', walk1: 'df3d661d9b93', trot: '40949ee5cfca', lapLoaf: '429ab6a922ae', stalk: '5bd6a1d10864', trickSit: '495b039c4c7f'};
+for (const [p, h] of Object.entries(GOLD)) eq(hash(['calm', 'happy'].map(mood => draw(p, { mood, gaze: [2, 1] }) + norm(A.neighbour('liza', p, { mood, kit: 1 }))).join('')), h, p + ' as in 1.0.40');
+for (const p of ['sit', 'loaf', 'lapLoaf', 'crouch', 'inBox', 'trickSit', 'walkPaw']) for (const mood of ['happy', 'calm', 'grumpy', 'sad']) for (const kit of [0, 1]) {
+  const s = A.cat(p, { mood, kit, slowBlink: true }), at = `${p} ${mood} kit ${kit} slowBlink`;
+  ok(wellFormed(s) && s.split('kx-sbU').length === 3 && s.split('kx-sbL').length === 3 && !s.includes('class="kx-eyes"'), at + ': two lids on both eyes, no ordinary blink');
+}
+for (const k of Object.keys(A.neighbours)) ok(/kx-sbU/.test(A.neighbour(k, 'sit', { slowBlink: true })), k + ' blinks slowly');
+for (const [p, o] of [['sulk', {}], ['window', {}], ['sleep', {}], ['loaf', { asleep: true }], ['sit', { eyes: 'closed' }], ['sit', { eyes: 'squint' }], ['sit', { eyes: 'cross' }], ['sit', { yawn: true }]])
+  ok(draw(p, Object.assign({ slowBlink: true }, o)) === draw(p, o), name(p, 'slowBlink', o) + ' is ignored');
+ok(A.poses.includes('walkPaw') && A.headPoint('walkPaw', 'calm').nose, 'walkPaw has a face');
+for (const id of ['nose', 'chin', 'tail', 'paws', 'head', 'ears', 'tailBase', 'back']) ok(A.regions('walkPaw', 'calm').some(r => r.id === id), 'walkPaw has the region ' + id);
+eq(A.regions('walkPaw', 'calm').map(r => r.id), A.regions('walk1', 'calm').map(r => r.id), 'walkPaw has the regions of walk1');
+ok(!/kx-(leg|knee|gait|bobber)/.test(A.cat('walkPaw', 'calm')), 'walkPaw stands still');
+for (const [p, face] of [['window', false], ['sit', true], ['loaf', true], ['crouch', true]]) for (const kit of [0, 1]) for (const mood of ['happy', 'grumpy']) {
+  const s = A.cat(p, { chatter: true, kit, mood, gaze: [-3, -3] }); ok(wellFormed(s) && /kx-chatter/.test(s) && /kx-jaw/.test(s) === face && !s.includes('class="kx-eyes"'), `${p} ${mood} kit ${kit} chatter: the head shivers${face ? ', the jaw beats' : ''}`);
+}
+for (const [p, o] of [['window', { asleep: true }], ['loaf', { asleep: true }], ['sit', { yawn: true }], ['sit', { meow: true }]]) ok(draw(p, Object.assign({ chatter: true }, o)) === draw(p, o), name(p, 'chatter', o) + ' is ignored');
+ok(A.fxs.includes('chat') && wellFormed(A.fx('chat')), 'effect chat');
+eq(new Set(['sit', 'peck', 'look', 'fly'].map(pose => A.tit({ pose }))).size, 4, 'four poses of the tit');
+for (const o of [{ pose: 'sit' }, { pose: 'peck' }, { pose: 'look' }, { pose: 'fly' }, { pose: 'toString' }, undefined]) ok(wellFormed(A.tit(o)) && /class="kx-tit" viewBox="0 0 40 40"/.test(A.tit(o)), 'tit ' + JSON.stringify(o));
+ok(A.titSize > 0 && ['sill', 'bar', 'away'].every(k => Number.isFinite(A.titSpots.living[k].x + A.titSpots.living[k].y)), 'the places of the tit');
+ok(A.pawPrint().includes('#a9bccb') && A.pawPrint('#f0a860').includes('#f0a860'), 'the colour of a paw print');
+for (const k of ['kx-sblink', 'kx-sblinkL', 'kx-sbnod', 'kx-chatter', 'kx-jaw', 'kx-lidglow', 'kx-lidspot', 'kx-lidswell', 'kx-tithop', 'kx-titflap']) {
+  const m = A.css.match(new RegExp(`@keyframes ${k}\\{(.*)\\}`));
+  ok(m && [...m[1].matchAll(/([\w-]+):/g)].every(q => ['opacity', 'transform'].includes(q[1])), k + ' animates only opacity and transform');
+}
+ok(/\.kx-stone \.koxa \*\{animation:none!important\}/.test(A.css), 'kx-stone stops every loop');
+// what still moves on a statue is !important too, so it must not reach reduced motion
+{ const i = A.css.indexOf('@media (prefers-reduced-motion:no-preference){'), j = A.css.indexOf('\n}\n', i); ok(i > 0 && j > i && !/\.kx-stone[^}]*infinite!important|\.kx-stone[^}]*1!important/.test(A.css.slice(0, i) + A.css.slice(j)), 'the exceptions of kx-stone only without reduced motion'); }
+for (const c of ['.kx-lg', '.kx-ls', '.kx-tit', '.kx-tit *']) ok(A.css.slice(A.css.lastIndexOf('prefers-reduced-motion:reduce')).split('{')[1].split(',').includes(c), 'reduced motion stops ' + c);
+
 // CSS
-for (const c of ['kx-yawn', 'kx-yawnM', 'kx-yawnUp', 'kx-warn', 'kx-tip', 'kx-quiver', 'kx-nose', 'kx-lick', 'kx-lickT', 'kx-wipe', 'kx-knead', 'kx-kneadB', 'kx-claw', 'kx-clawB', 'kx-tailW', 'kx-land', 'kx-pic', 'kx-on-pic', 'kx-shoe', 'kx-on-shoe',
+for (const c of ['kx-yawn', 'kx-yawnM', 'kx-yawnUp', 'kx-warn', 'kx-tip', 'kx-quiver', 'kx-nose', 'kx-lick', 'kx-lickT', 'kx-wipe', 'kx-knead', 'kx-kneadB', 'kx-sbU', 'kx-sbL', 'kx-stone', 'kx-chatter', 'kx-jaw', 'kx-lg', 'kx-ls', 'kx-swell', 'kx-tit', 'kx-claw', 'kx-clawB', 'kx-tailW', 'kx-land', 'kx-pic', 'kx-on-pic', 'kx-shoe', 'kx-on-shoe',
   'kx-curtR', 'kx-on-curtR', 'kx-curtL', 'kx-on-curtL', 'kx-rug', 'kx-on-ruff', 'kx-rugFolds']) ok(new RegExp('\\.' + c + '(?![\\w-])').test(A.css), 'css has .' + c);
 for (const m of A.css.matchAll(/animation:(kx-[\w-]+)/g)) ok(A.css.includes(`@keyframes ${m[1]}{`), 'keyframes ' + m[1]);
 for (const c of ['kx-eyes', 'kx-earR', 'kx-tail', 'kx-breathe']) ok(new RegExp(`\\.${c}\\{animation:[^}]*var\\(--kx-sync`).test(A.css), `.${c} follows --kx-sync`);
 ok([...A.css.matchAll(/\.kx-(?:gait|trot|run) [^}]*\}/g)].every(m => !m[0].includes('--kx-sync')), 'the gait does not');
 ok(/prefers-reduced-motion:reduce\)\{[^}]*\.kx-fx \*[^}]*animation:none/.test(A.css), 'reduced motion stops the effects');
+{ // no two things in the page share an id, however long it is open: her pupil was cut by the window's clip (`${id}c`)
+  const B = new Function(src + '\nreturn KockaArt;')()(), seen = new Set(), twice = new Set();
+  const take = svg => { for (const [, id] of svg.matchAll(/ id="([^"]+)"/g)) { if (seen.has(id)) twice.add(id); seen.add(id); } };
+  for (const phase of ['day', 'night']) for (const id of ['living', 'kitchen', 'hall', 'garden']) take(B.room({ id, phase, season: 'summer' }));
+  const rooms = seen.size;
+  for (let k = 0; k < 1500; k++) take(B.cat('sit', { mood: 'calm', eyes: 'huge', gaze: [-3, -3] }));
+  ok(rooms > 5 && seen.size > 5000 && !twice.size, `ids are used once: ${rooms} in the rooms, ${seen.size} in all, twice ${[...twice].slice(0, 5)}`);
+}
 ok(!/<\/script/i.test(src), 'no closing script tag in the source');
 
 console.log(bad ? `${bad} of ${n} checks FAILED` : `All ${n} checks passed.`);

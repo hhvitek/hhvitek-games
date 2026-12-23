@@ -61,6 +61,11 @@
   #patList { margin: 6px 0 0; min-height: 4em; white-space: pre-wrap; }
   .ab { margin-top: 4px; }
   .abName { display: inline-block; min-width: 9.5em; font-size: 14px; }
+  #lidZone { position: absolute; left: 0; right: 0; top: 0; height: 30%; background: rgba(122,69,32,.14); border-bottom: 2px dashed var(--soft);
+    display: grid; place-items: center; color: var(--soft); font-size: 14px; pointer-events: none; }
+  #lidCat { position: absolute; left: 50%; bottom: 8px; width: 130px; height: 110px; margin-left: -65px; border-radius: 50% 50% 40% 40%;
+    background: #1b1512; color: #fff; font-size: 14px; display: grid; place-items: center; pointer-events: none; }
+  #lidLine { position: absolute; left: 0; right: 0; top: 0; height: 0; background: rgba(43,26,14,.55); pointer-events: none; }
   #log { position: fixed; left: 0; right: 0; bottom: 0; height: 170px; overflow: auto; margin: 0; padding: 6px 12px;
     background: #2b1a0e; color: #f4ebdf; font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; }
 </style>
@@ -139,7 +144,8 @@
     <button id="purrPulse" aria-pressed="false">Hnětení (vlna 0,7 s)</button></div>
   <h2 style="margin-top:12px">Vibrace a vypínače</h2>
   <div class="row"><button id="sndOn" aria-pressed="true">Zvuky</button><button id="vibOn" aria-pressed="true">Vibrace</button>
-    <button data-buzz="tap">Ťuk</button><button data-buzz="purr">Vrnění</button><button data-buzz="bite">Kousnutí</button><button data-buzz="knead">Hnětení</button></div>
+    <button data-buzz="tap">Ťuk</button><button data-buzz="purr">Vrnění</button><button data-buzz="bite">Kousnutí</button><button data-buzz="knead">Hnětení</button>
+    <button data-buzz="step">Krok</button><button data-buzz="boop">Čumák</button><button data-buzz="pounce">Skok</button></div>
 </section>
 
 <section>
@@ -184,7 +190,17 @@
   <p class="note">Každé zahrání je trochu jiné. Dupot z vedlejšího pokoje je tlumený a tišší.</p>
   <div class="row" id="fxBtns"></div>
   <div class="row"><button data-fx="thump" data-o='{"n":8,"far":1}'>Dupot z vedlejšího pokoje</button><button id="fxStop">Utnout</button></div>
+  <div class="row"><button id="padWalk">Čtyři kroky blíž</button><button data-fx="pad" data-o='{"near":1}'>Tlapka u nosu</button>
+    <button data-fx="tit" data-o='{"far":0.7}'>Sýkora za sklem</button></div>
   <div class="row"><span class="stat" id="fxStat"></span></div>
+</section>
+
+<section>
+  <h2>10. Zavři oči</h2>
+  <p class="note">Tah z horního pásu (30 %) dolů zavírá oči: <code>lidStart</code>, pak <code>lid</code> s <code>dy</code>, nakonec
+    <code>lidEnd</code> nebo <code>cancel lid</code>. Ťuk, tah do strany, šikmo, podržení a tah z kočky zůstávají, čím byly.</p>
+  <div class="area" id="lidArea"><div id="lidZone">odsud dolů</div><div id="lidCat">kočka</div><div id="lidLine"></div></div>
+  <div class="row"><span class="stat" id="lidStat">zatím nic</span></div>
 </section>
 
 <pre id="log"></pre>
@@ -199,7 +215,7 @@ const NS = 'http://www.w3.org/2000/svg';
 
 /* ---------- Log ---------- */
 const LOG = [], counts = {};
-const QUIET = new Set(['carry', 'dragMove', 'laser']);   // too many to list one by one
+const QUIET = new Set(['carry', 'dragMove', 'laser', 'lid']);   // too many to list one by one
 function log(ev, where) {
   counts[ev.type] = (counts[ev.type] || 0) + 1;
   LOG.push(Object.assign({ where }, ev));
@@ -567,7 +583,8 @@ const patCtl = I.attach(patArea, {
 });
 $('#patCancel').onclick = () => { patCtl.cancel(); if (patOn) patLine('— řada skončila (cancel)'); patOn = false; patBig.textContent = ''; };
 const FX_NAME = { sneeze: 'Kýchnutí', splash: 'Šplouchnutí vody', shake: 'Otřepání', clink: 'Cinknutí plecháčku',
-  scratch: 'Škrábání o sisal', thump: 'Dupot', swish: 'Závěs', knock: 'Ťuknutí do dřeva', yawn: 'Zívnutí', sniff: 'Čmuchání', tweet: 'Ptáček' };
+  scratch: 'Škrábání o sisal', thump: 'Dupot', swish: 'Závěs', knock: 'Ťuknutí do dřeva', yawn: 'Zívnutí', sniff: 'Čmuchání', tweet: 'Ptáček',
+  pad: 'Tlapka', chatter: 'Drkotání zubů', tit: 'Sýkora' };
 $('#fxBtns').innerHTML = (I.sound.FX || []).map(k => `<button data-fx="${k}">${FX_NAME[k] || k}</button>`).join('');
 document.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => {
   I.sound.unlock();
@@ -577,6 +594,30 @@ document.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => {
 });
 
 $('#fxStop').onclick = () => I.sound.fxStop();
+// her steps under the closed eyes: 270 ms apart, each nearer, with the vibration of a step
+$('#padWalk').onclick = () => {
+  I.sound.unlock();
+  for (let k = 0; k < 4; k++) setTimeout(() => { I.sound.fx('pad', { near: k / 3 }); I.vibrate('step'); }, k * 270);
+};
+
+/* ---------- 10. The pull that closes the eyes ---------- */
+const lidArea = $('#lidArea'), lidLine = $('#lidLine'), lidStat = s => { $('#lidStat').textContent = s; };
+let lidN = 0;
+const lidCtl = I.attach(lidArea, {
+  mode: 'care',
+  hitRegion: (x, y) => (inside({ x, y }, local(lidArea, $('#lidCat'))) ? { id: 'back', fur: [0, 1] } : null),
+  lidZone: (x, y) => y <= 0.3 * lidArea.clientHeight,
+  on(ev) {
+    log(ev, 'lid');
+    if (ev.type === 'lidStart') { lidN = 0; lidStat(`lidStart na ${Math.round(ev.x)}, ${Math.round(ev.y)}`); }
+    else if (ev.type === 'lid') { lidN++; lidLine.style.height = clamp01(ev.dy / 200) * 100 + '%'; lidStat(`lid dy ${Math.round(ev.dy)}`); }
+    else if (ev.type === 'lidEnd' || (ev.type === 'cancel' && ev.what === 'lid')) {
+      lidLine.style.height = 0;
+      lidStat(ev.type === 'lidEnd' ? `lidEnd dy ${Math.round(ev.dy)} po ${lidN} pohybech` : 'cancel lid (dotek vzal prohlížeč)');
+    } else lidStat(`${ev.type}: žádné zavření`);
+  },
+});
+function clamp01(v) { return Math.max(0, Math.min(1, v)); }
 
 /* ---------- Animation ---------- */
 let lastT = performance.now();
@@ -597,7 +638,7 @@ requestAnimationFrame(frame);
 placeCat(catPos.x, catPos.y, false);
 
 // for tests
-window.Feel = { I, LOG, counts, hitRegion, trainCtl, patCtl, patHit, get CAT() { return CAT; }, catWidth, buildCat, ball, chaser, dot };
+window.Feel = { I, LOG, counts, hitRegion, trainCtl, patCtl, lidCtl, patHit, get CAT() { return CAT; }, catWidth, buildCat, ball, chaser, dot };
 </script>
 </body>
 </html>

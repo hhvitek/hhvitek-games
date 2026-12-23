@@ -29,11 +29,19 @@ h2{margin:24px 0 8px;font-size:18px}
 .agrid{display:grid;grid-template-columns:repeat(auto-fill,150px);gap:6px}
 .aroom{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .only>:not(#alive){display:none}
+.only2>:not(#eyes){display:none}
+#eyes .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+#eyes .scene{position:relative;overflow:hidden;border-radius:14px;background:#e6d4b4;isolation:isolate}
+#eyes .scene>div{position:absolute}
+#eyes .lay{left:0;will-change:transform}
+#eyes figure{margin:0;font-size:12px}
+.fz *{animation-play-state:paused!important;animation-delay:calc(var(--t) * -1s)!important}
 </style>
 </head>
 <body>
 <p>Dev sheet for <code>src/art.js</code>. Add <code>?still</code> to pause the animations.</p>
 <div id="alive"></div>
+<div id="eyes"></div>
 <div id="out"></div>
 <script src="src/art.js"></script>
 <script src="src/engine.js"></script>
@@ -496,6 +504,89 @@ const drawAlive = () => {
 };
 drawAlive();
 if (/alive/.test(location.search)) document.body.classList.add('only');
+
+// "Zavři oči": the player's lids, the slow blink, the stills and endings of the game, the tit; ?eyes shows only this section.
+// A scene is W × H px as in the game: the room as wide as the scene, its bottom on the scene's bottom
+const EY = (() => {
+  const KC = 1.06, SIZES = [[369, 553], [336, 332]];
+  let lidNo = 0;
+  const at = (x, y, w, inner, V, more = '') => `<div style="left:${V.ox + x * V.s}px;top:${V.oy + y * V.s}px;width:${w * V.s}px;height:${w * V.s}px;${more}">${inner}</div>`;
+  const view = (W, H) => { let s = W / 400; if (H / s < 400) s = H / 400; return { W, H, s, ox: (W - 400 * s) / 2, oy: H - 600 * s }; };
+  const depth = fy => (fy < 420 ? 0.9 : Math.max(0.82, Math.min(1.04, 0.84 + (fy - 430) / 170 * 0.2)));
+  // d = a place of hers as the UI writes it: { pose, fx, fy, sc?, flip?, ax?, ay?, o }
+  const put = (d, V) => {
+    const an = A.anchors[d.pose] || [100, 186], ax = d.ax == null ? an[0] : d.ax, ay = d.ay == null ? an[1] : d.ay, sc = d.sc || depth(d.fy);
+    return at(d.fx - (d.flip ? 200 - ax : ax) * KC * sc, d.fy - ay * KC * sc, 200 * KC * sc, A.cat(d.pose, Object.assign({ mood: 'calm' }, d.o)), V, d.flip ? 'transform:scaleX(-1);' : '');
+  };
+  const scene = ([W, H], room, inner = '', cls = '') => { const V = view(W, H), r = Object.assign({ season: 'winter', phase: 'day', sunX: 0.5 }, room); return `<div class="scene ${cls}" style="width:${W}px;height:${H}px">${at(0, 0, 400, A.room(r), V, `height:${600 * V.s}px;`)}${typeof inner === 'function' ? inner(V) : inner}</div>`; };
+  const lids = ([W, H], c, inside) => {
+    const L = A.lids({ w: W, h: H }), p = A.lidPose(L.geo, c), V = view(W, H);
+    const n = 'kxLid' + (++lidNo) + '_', own = q => q.replace(/kxLid(?=[UL])/g, n);   // many copies in this page, one in the game
+    return `<div class="ldim" style="inset:0;background:#1a0b06;opacity:${p.dim}"></div><div class="lay lL" style="top:${-L.lashTop}px;transform:translateY(${p.l}px)">${own(L.lower)}</div><div class="lay lU" style="top:${-L.top}px;transform:translateY(${p.u}px)">${own(L.upper)}</div>` +
+      `<div class="lin" style="inset:0;opacity:${p.inside}"><div style="position:absolute;left:${V.ox}px;top:${V.oy}px;width:${400 * V.s}px;height:${600 * V.s}px">${A.lidInside(inside)}</div></div>`;
+  };
+  // the places of the game (PLAN 2.3) with side = 1
+  const hide = (pose, o = {}) => { const h = A.hides[pose], q = A.rooms[h.room].spots[h.spot]; return { room: { id: h.room, hide: h.hide }, pose, fx: q.x, fy: q.y, sc: h.sc, ax: 100, ay: 186, o }; };
+  const STILLS = H => ({
+    step: { pose: 'walkPaw', fx: 276, fy: 470, o: { gaze: [3.6, 0], tip: true, ears: 'up' } }, back: { pose: 'window', fx: 276, fy: 470, o: { ears: 'turned', tip: true } },
+    stalk: { pose: 'stalk', fx: 234, fy: 560, o: { eyes: 'huge', tip: true } }, curtain: hide('hideCurtain'), curtainPeek: hide('hideCurtain', { peek: true }), wardrobe: hide('hideWardrobe'), wardrobePeek: hide('hideWardrobe', { peek: true }),
+    counter: { room: { id: 'kitchen' }, pose: 'sit', fx: A.rooms.kitchen.spots.counter.x, fy: A.rooms.kitchen.spots.counter.y, o: { gaze: [-3.5, 0], eyes: 'half' } }, box: { pose: 'hideBox', fx: 234, fy: 528, o: { tailOnly: true } }, boxPeek: { pose: 'hideBox', fx: 234, fy: 528, o: { peek: true } },
+    branch: { room: { id: 'garden' }, pose: 'onBranch', fx: A.rooms.garden.spots.branch.x, fy: A.rooms.garden.spots.branch.y },
+    crouch: { pose: 'crouch', fx: 204, fy: 598, sc: 1.75, o: { eyes: 'huge', tip: true } }, up: { pose: 'sit', fx: 200, fy: 668, sc: 1.7, o: { gaze: [2, -3], tilt: 6 } },
+    peek: { pose: 'trickSit', fx: 200, fy: 972, sc: 3.2, o: { eyes: 'huge' } }, tail: { pose: 'walk1', fx: -48, fy: 600 + 82 * KC * 3, sc: 3, o: { tailUp: true } },
+    'nose (end)': { pose: 'trickSit', fx: 200, fy: 600 - 0.5 * H + 30 + 122 * KC * 5.3, sc: 5.3, o: { eyes: 'huge' } }, 'nose, her blink': { pose: 'trickSit', fx: 200, fy: 600 - 0.5 * H + 30 + 122 * KC * 5.3, sc: 5.3, o: { slowBlink: true, gaze: [0, 0] } },
+    'rub (end)': { pose: 'rub', fx: 360, fy: 620, sc: 3.4 }, 'pounce (end)': { pose: 'pounce', fx: 214, fy: 500, sc: 1.1, o: { eyes: 'huge' } }, 'pounce, landed': { pose: 'belly', fx: 200, fy: 566, ax: 118, o: { mood: 'happy' } },
+  });
+  const still = (size, k) => { const V = view(...size), d = STILLS(V.H / V.s)[k]; return scene(size, d.room || { id: 'living' }, put(d, V), 'kx-stone'); };
+  const titAt = (q, pose, V) => at(q.x - A.titSize / 2, q.y - A.titSize * 0.9, A.titSize, A.tit({ pose }), V);
+  return { SIZES, KC, scene, lids, put, still, stills: Object.keys(STILLS(1)), titAt, view };
+})();
+function eyes() {
+  const fig = (x, l) => `<figure>${x}${l}</figure>`, big = EY.SIZES[0], small = EY.SIZES[1], c = (svg, l, cls) => cell(svg, l, cls);
+  const tree = { id: 'living', month: 12, day: 23, treeDecor: 'colour' }, cat0 = { pose: 'loaf', fx: 300, fy: 548, o: { mood: 'happy' } };
+  let s = '<h2>Zavři oči <button id="eyesAgain">Přehrát</button></h2><h3>The lids: c = <input id="lidC" type="range" min="0" max="1" step=".01" value=".45"> <span id="lidV">0.45</span></h3><div class="row" id="lidRow">';
+  for (const z of EY.SIZES) s += fig(EY.scene(z, tree, V => EY.put(cat0, V) + EY.lids(z, 0.45, { id: 'living', phase: 'day', season: 'winter', tree: true })), z.join(' × '));
+  s += '</div><h3>What is seen through shut lids (c = 1)</h3><div class="row">';
+  for (const id of ['living', 'kitchen', 'hall', 'garden']) for (const phase of ['morning', 'day', 'evening', 'night']) s += fig(EY.scene([184, 276], { id, phase }, EY.lids([184, 276], 1, { id, phase, season: 'winter', tree: id === 'living' && phase !== 'day' })), `${id} ${phase}`);
+  s += fig(EY.scene(small, { id: 'living', phase: 'evening' }, EY.lids(small, 1, { id: 'living', phase: 'evening', season: 'winter', lamp: { x: 70, y: 420 } })), 'the bought lamp at x 70') + fig(EY.scene(small, { id: 'hall', phase: 'night' }, EY.lids(small, 1, { id: 'hall', phase: 'night', season: 'winter' })), 'hall night');
+  s += '</div><h3>slowBlink: live, then its frames (s)</h3><div class="agrid">';
+  const sb = { mood: 'calm', slowBlink: true, gaze: [0, 0] }, who = [['sit', () => A.cat('sit', sb)], ['loaf', () => A.cat('loaf', sb)], ['lapLoaf', () => A.cat('lapLoaf', sb)], ['crouch', () => A.cat('crouch', sb)], ['Líza', () => A.neighbour('liza', 'sit', sb), 'cottage'], ['kitten', () => A.neighbour('k1', 'sit', Object.assign({ coat: 'mourek', kit: 1 }, sb))], ['no slowBlink', () => A.cat('sit', 'calm')]];
+  for (const [l, f, cls] of who) s += c(f(), l, cls);
+  s += '</div>';
+  for (const [l, f, cls] of who.slice(0, 6)) s += `<div class="agrid">${[0, 0.45, 0.9, 1.4, 1.7].map(t => `<div class="fz" style="--t:${t}">${c(f(), `${l} ${t}`, cls)}</div>`).join('')}</div>`;
+  s += '<h3>walkPaw</h3><div class="agrid">';
+  const w = { mood: 'calm', gaze: [3.6, 0], tip: true };
+  for (const o of [{}, { thin: true }, { chubby: true }, { kit: 1 }, { tailUp: true }]) s += c(A.cat('walkPaw', Object.assign({}, w, o)), 'walkPaw ' + Object.keys(o));
+  s += c(A.cat('walkPaw', Object.assign({}, w, { clothes: dress(...SETS[0]) })), 'dressed') + c(A.cat('walkPaw', w) + regOv(A.regions('walkPaw', w)), 'regions');
+  for (const k of ['liza', 'mourek', 'rambo']) s += c(A.neighbour(k, 'walkPaw', w), k);
+  s += '</div><h3>kx-stone: only the tail tip may move (left without it)</h3><div class="agrid">';
+  for (const [p, o] of [['walkPaw', w], ['stalk', { eyes: 'huge', tip: true }], ['rub', {}]]) s += c(A.cat(p, o), p) + `<div class="kx-stone">${c(A.cat(p, o), p + ' kx-stone')}</div>`;
+  s += `<div class="kx-stone">${c(A.cat('sit', sb), 'slowBlink under kx-stone')}</div>`;
+  s += '</div><h3>chatter, the marks, the tit</h3><div class="agrid">' + c(A.cat('window', { chatter: true }), 'chatter') + c(A.cat('sit', { chatter: true, eyes: 'huge', gaze: [-3, -3], tilt: 13 }), 'chatter from the front') + c(A.cat('window', { ears: 'up' }), 'window, ears up') + c(`<div style="width:50%;margin:25%">${A.fx('chat')}</div>`, 'chat') + c(`<div style="width:50%;margin:25%">${A.fx('chat')}</div>`, 'chat', 'cottage');
+  for (const p of ['sit', 'look', 'peck', 'fly']) s += c(A.tit({ pose: p }), 'tit ' + p);
+  s += '</div><div class="row">';
+  const T = A.titSpots.living, W = A.rooms.living.spots.window, summer = { id: 'living', season: 'spring' };
+  for (const [l, room, q, pose, d] of [['on the sill', { id: 'living' }, T.sill, 'sit'], ['pecking', summer, T.sill, 'peck'], ['looking in', summer, T.sill, 'look'], ['flying in', { id: 'living' }, { x: 205, y: 130 }, 'fly'],
+    ['on the bar, she chatters', summer, T.bar, 'sit', { pose: 'window', fx: W.x - 16, fy: W.y, sc: 0.9, o: { chatter: true, tip: true } }], ['she watches from the floor', { id: 'living' }, T.sill, 'look', { pose: 'sit', fx: 240, fy: 520, o: { ears: 'up', chatter: true, tip: true, eyes: 'huge', gaze: [-3, -3], tilt: 13 } }]])
+    s += fig(EY.scene(d && d.fy > 400 ? small : big, room, V => EY.titAt(q, pose, V) + (d ? EY.put(d, V) : '')), l);
+  s += '</div>';
+  for (const z of EY.SIZES) s += `<h3>The stills and endings at ${z.join(' × ')}</h3><div class="row">${EY.stills.map(k => fig(EY.still(z, k), k)).join('')}</div>`;
+  return s;
+}
+const eyesEl = document.getElementById('eyes');
+const drawEyes = () => {
+  eyesEl.innerHTML = eyes();
+  document.getElementById('eyesAgain').onclick = drawEyes;
+  document.getElementById('lidC').oninput = e => {
+    const v = +e.target.value; document.getElementById('lidV').textContent = v.toFixed(2);
+    document.querySelectorAll('#lidRow .scene').forEach((el, i) => {
+      const [w, h] = EY.SIZES[i], p = A.lidPose(A.lids({ w, h }).geo, v), q = k => el.querySelector(k).style;
+      q('.lU').transform = `translateY(${p.u}px)`; q('.lL').transform = `translateY(${p.l}px)`; q('.ldim').opacity = p.dim; q('.lin').opacity = p.inside;
+    });
+  };
+};
+drawEyes();
+if (/eyes/.test(location.search)) document.body.classList.add('only2');
 </script>
 </body>
 </html>

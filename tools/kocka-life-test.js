@@ -15,7 +15,7 @@ const HOUR = 3600000, T0 = new Date(2026, 5, 15, 10, 0).getTime();   // a June m
 
 // An open page: timers, intervals and frames run with the clock; #cat and the visitors sit where their transform says.
 function open(o = {}) {
-  const p = { t: 0, hidden: false, on: { window: {}, document: {} }, els: new Map(), sounds: [], touching: false, t0: o.at || T0 };
+  const p = { t: 0, hidden: false, on: { window: {}, document: {} }, els: new Map(), sounds: [], touching: false, over: () => false, t0: o.at || T0 };
   let timers = [], raf = [], tid = 0, id = 0;
   const listen = who => (type, fn) => { const L = p.on[who] || (p.on[who] = {}); (L[type] || (L[type] = [])).push(fn); }, store = new Map();
   const g = start('kocka', {}, '', 'cs', { file, page: ctx => {
@@ -27,7 +27,9 @@ function open(o = {}) {
       }
       return p.els.get(s);
     };
-    const own = { querySelector: el, getElementById: x => el('#' + x), addEventListener: listen('document'), createElement: t => { const e = styled(doc.createElement(t)); if (t === 'canvas') e.getContext = () => ({ isPointInPath: () => p.touching }); return e; } };   // touching: the finger is on her
+    const own = { querySelector: el, getElementById: x => el('#' + x), addEventListener: listen('document'), createElement: t => { const e = styled(doc.createElement(t)), box = e.getBoundingClientRect; e.getBoundingClientRect = () => (e.className === 'tit' ? { left: 320, top: 280, right: 346, bottom: 306, width: 26, height: 26 } : /^vkid/.test(e.className) ? { left: 0, top: 0, right: 240, bottom: 340, width: 240, height: 340 } : box());   // the tit under the finger of kocka-eyes-test.js; Anička
+      e.firstElementChild = styled(doc.createElement('i'));   // the picture of an effect: it remembers where it is put
+      if (t === 'canvas') e.getContext = () => ({ isPointInPath: (path, u, v) => p.touching || p.over(u * 2, v * 3) }); return e; } };   // touching: the finger is on her; over(x, y): is she at this point
     const math = Object.defineProperties({}, Object.getOwnPropertyDescriptors(Math)); let r = o.seed || 7; math.random = () => (r = (r * 16807) % 2147483647) / 2147483647;
     return {
       document: new Proxy(doc, { get: (d, k) => (k === 'hidden' ? p.hidden : k in own ? own[k] : d[k]) }), Math: math,
@@ -269,7 +271,7 @@ const TESTS = {
   },
   'micro-acts vary: never the same twice running, a yawn at most once in 45 s'() {
     const p = open({ at: new Date(2026, 9, 15, 19, 0).getTime() }), acts = []; p.frames(5000); p.calm();
-    let cur = null; Object.defineProperty(p.k(), 'micro', { get: () => cur, set(m) { if (m && !(cur && cur.o.gaze && m.o.gaze)) acts.push([m.o.yawn ? 'yawn' : m.o.gaze ? 'look' : Object.keys(m.o)[0], p.t]); cur = m; } });   // also one that the next moment ended
+    let cur = null; Object.defineProperty(p.k(), 'micro', { get: () => cur, set(m) { if (m && !(cur && cur.o.gaze && m.o.gaze)) acts.push([m.o.yawn ? 'yawn' : m.o.slowBlink ? 'slow' : m.o.gaze ? 'look' : Object.keys(m.o)[0], p.t]); cur = m; } });   // also one that the next moment ended
     p.frames(400000, () => { if (p.K.skitNow || (p.k().pose !== 'sit' && !p.k().micro)) p.calm(); });
     let n = 0, yawn = -1e9; acts.forEach(([name, t], i) => { n++; if (i) assert.notEqual(name, acts[i - 1][0], `twice ${name} at ${t}`); if (name === 'yawn') { assert(t - yawn > 45000, 'a yawn after ' + (t - yawn)); yawn = t; } });
     assert(n > 25, n + ' acts');
@@ -377,10 +379,14 @@ const TESTS = {
     for (let i = 1; i < 60; i++) assert(Math.hypot(S.markers[i].x - S.markers[i - 1].x, S.markers[i].y - S.markers[i - 1].y) >= 90);
   },
 };
-let failed = 0;
-for (const [name, run] of Object.entries(TESTS)) {
-  try { run(); console.log(`  ok    ${name}`); }
-  catch (e) { failed++; console.log(`  FAIL  ${name}\n        ${String(e && e.message).split('\n').slice(0, 6).join(' ')}${e && e.code === 'ERR_ASSERTION' ? '' : '\n' + (e && e.stack)}`); }
+function runTests(tests, title) {
+  let failed = 0;
+  for (const [name, run] of Object.entries(tests)) {
+    try { run(); console.log(`  ok    ${name}`); }
+    catch (e) { failed++; console.log(`  FAIL  ${name}\n        ${String(e && e.message).split('\n').slice(0, 6).join(' ')}${e && e.code === 'ERR_ASSERTION' ? '' : '\n' + (e && e.stack)}`); }
+  }
+  console.log(failed ? `\n${failed} FAILED` : `\n${title}: all passed`);
+  process.exit(failed ? 1 : 0);
 }
-console.log(failed ? `\n${failed} FAILED` : '\nKočka life: all passed');
-process.exit(failed ? 1 : 0);
+module.exports = { open, nap, onLap, runTests };   // tools/kocka-eyes-test.js plays on the same fake page
+if (require.main === module) runTests(TESTS, 'Kočka life');

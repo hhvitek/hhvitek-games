@@ -42,6 +42,17 @@
 //                              knead (loaf, lapLoaf): both front paws out, pressing in turn (kx-knead .7 s);
 //                              pawOver: [u, v] (lapLoaf, lapCurl): the near front paw lies over that point of the cat's
 //                                viewBox, within 46 units of its rest; see lapPaw.
+//                            "Zavři oči" options:
+//                              slowBlink: true: a slow, tender blink once (1.7 s: kx-sbU and kx-sbL, the upper and the lower
+//                                lid of both eyes, and a small nod kx-sbnod); smiling eyes open for it; without animation the
+//                                eyes stay shut (take the option away after 1.7 s). Ignored from behind, asleep and with
+//                                closed, squinting or crossed eyes;
+//                              chatter: true: the teeth chatter at a bird: the ears up, the whiskers fanned forward, the head
+//                                shivers (kx-chatter, .9 s of every 2.2 s); from the front also the chin up and the mouth a
+//                                little open on a row of teeth, the jaw beating in the same time (kx-jaw), and no blink. Not asleep,
+//                                yawning or meowing. Put fx('chat') beside the head.
+//                            The class kx-stone on an ancestor of a cat: she is a statue, every loop stops but the tail tip of
+//                            tip: true, kx-flick, the slow blink, nose and chatter.
 //                            The class kx-land on an ancestor of a cat: her tail swings in after a landing (kx-tailLand on
 //                            kx-tailW, the group round every tail). --kx-sync on an ancestor (minus the page time in
 //                            seconds) keeps the tail, blink, ear and breath loops going through a redraw.
@@ -49,7 +60,7 @@
 //                            sit, loaf, sleep, stretch, pounce (toys only), eat, drink, groom, sulk (back turned), belly,
 //                            carried, wriggle, window (from behind), walk and trot (legs swing by CSS; the step time is
 //                            the CSS variable --kx-step on any ancestor: walk .8s, trot .42s by default), walk1..walk4
-//                            (still frames a quarter step apart), crouch → jumpUp → jumpDown (up to and down from the
+//                            (still frames a quarter step apart), walkPaw (a walk frozen with the near front paw high), crouch → jumpUp → jumpDown (up to and down from the
 //                            sill, chair, counter, lap), climb (on the trunk), onBranch, stalk, shakePaw, and the bigger
 //                            lap poses lapLoaf, lapCurl (dozing), lapBelly. Two cats together (the other one in its own
 //                            box, flipped to face this one): sniff (standing, the head low and forward: nose to nose),
@@ -123,7 +134,7 @@
 //   item(name), itemHeld(name)  <svg class="kx-item"> viewBox 0 0 100 100, standing on y≈90; items = the names.
 //   icon(name), fx(name), face(mood), vet(), vetSpots  UI icons (24×24, currentColor), effects (40 × 40: heart, zzz,
 //                            bang, note, splash = water from the can with drops, puff = a sneeze cloud with two droplets,
-//                            sparkle, ripple = rings on the pond, fibre = a curl of sisal), the small head, the vet. item('mug') = the enamel mug (cream, blue rim and handle, a
+//                            sparkle, ripple = rings on the pond, fibre = a curl of sisal, chat = three strokes of chattering teeth), the small head, the vet. item('mug') = the enamel mug (cream, blue rim and handle, a
 //                            chip; itemSize 26), one picture: the UI turns it while it falls.
 //   Tricks and more poses: trickSit, trickPaw (dej pac), trickSpin (turns round by CSS), trickBeg (panáček), inBox, boxSleep
 //                            (asleep in the box, opts.peek: head | eyes | ears | tail | paw | back, opts.peekOut: one eye open
@@ -168,7 +179,16 @@
 //                            down-left to (8, 98) (put that just above her head); dreams = the kinds: bird, cat (opts.id
 //                            = a neighbour id or 'koxa': the head), toy (opts.id = an item name, yarn by default), walk,
 //                            food (a full bowl; opts.id 'fish' = a goldfish), mouse. The picture bobs (kx-dpic).
-//   pawPrint()               <svg class="kx-print"> viewBox 0 0 20 20: one paw print in the snow, toes up.
+//   pawPrint(col)            <svg class="kx-print"> viewBox 0 0 20 20: one paw print in the snow (or in the colour col), toes up.
+//   lids({ w, h })           the player's own eyelids for a scene w × h px: { upper, lower (two <svg>, put in the page once: their
+//                            gradient ids are fixed), top, lashTop (the layers' CSS top is minus that), geo }.
+//   lidPose(geo, c)          c 0 (open, both layers outside the scene) … LID_SHUT (.9: the edges meet at geo.yM) … 1 (overlap) →
+//                            { u, l } translateY px of the two layers, dim (the opacity of a dark layer below them), inside 0|1.
+//   lidInside({ id, phase, season, tree, lamp: { x, y } })  what is seen through shut lids: absolutely placed <i> (kx-lg glows,
+//                            kx-ls spots) in % of the room's 400 × 600 box. kx-swell on a kx-lg: it swells once (.7 s).
+//   tit({ pose })            <svg class="kx-tit"> viewBox 0 0 40 40: a great tit standing on (20, 36), facing left; sit, peck,
+//                            look (at the viewer), fly (flaps). kx-hop on the svg: one hop (.25 s). titSize = its box in room
+//                            units, titSpots.living = { sill, bar, away }: where its feet go.
 //   Room options: leafPile (garden: the autumn leaf heap at spots.leaves), pawTrail: false (garden winter without the
 //                            static trail of paw prints). Items: cricket, bird, leafPile (the heap as an item) and leafBurst
 //                            (the heap bursting, leaves flying up and falling once, kx-burst 1.3 s; same size and spot).
@@ -190,7 +210,8 @@ function KockaArt() {
   let uid = 0;
   // ids unique in the page even when several KockaArt() instances draw into one document
   const tag = 'kx' + Math.floor(Math.random() * 46656).toString(36) + '_';
-  const nid = () => tag + (++uid).toString(36);
+  // a decimal number: in base 36 an id with a letter added (`${id}c`, 7 + c) was also id number 7c, and her pupil got the window's clip
+  const nid = () => tag + (++uid);
 
   /* ---------- geometry ---------- */
   // a cubic path from a flat list [x0, y0, c1x, c1y, c2x, c2y, x1, y1, …]
@@ -540,7 +561,8 @@ function KockaArt() {
     return { eyes, mouth, ears, ill: o.ill, sneeze: o.ill === 'cold' && !o.asleep, blush: o.mood === 'happy' && !o.ill };
   }
   // gz = [dx, dy]: where she looks (the pupils shifted, kept inside the eye)
-  function eye(sd, kind, gz) {
+  // sb = { defs }: the slow blink's two lids over the open eye (opts.slowBlink), shut unless the CSS moves them
+  function eye(sd, kind, gz, sb) {
     const cx = sd * 15, cy = -1;
     if (kind === 'happy') return `<path d="M${cx - 8} ${cy + 2.5}Q${cx} ${cy - 7} ${cx + 8} ${cy + 2.5}" fill="none" stroke="${C.eye}" stroke-width="3.2" stroke-linecap="round"/>`;
     if (kind === 'closed') return `<path d="M${cx - 8} ${cy}Q${cx} ${cy + 5.5} ${cx + 8} ${cy}" fill="none" stroke="${C.lid}" stroke-width="2.4" stroke-linecap="round"/>`;
@@ -575,6 +597,14 @@ function KockaArt() {
     if (lid) s += `<path d="M${sd * 12} -12L${-sd * 11} -12L${-sd * 11} ${lid[1]}L${sd * 12} ${lid[0]}Z" fill="${C.fur}"/><path d="M${sd * 10.5} ${lid[0] + 0.3}L${-sd * 10} ${lid[1] + 0.3}" stroke="${C.edge}" stroke-width="1.2"/>`;
     // half: a soft arched lid lower at the outer corner and the lower lid a little up: calm, never the frown of 'grumpy'
     if (kind === 'half') s += `<path d="M${sd * 12} -12H${-sd * 10.6}V-2Q${-sd * 1} -8.5 ${sd * 12} 3.4Z" fill="${C.fur}"/><path d="M${-sd * 10.6} 12H${sd * 12}V6Q0 5.6 ${-sd * 10.6} 7.6Z" fill="${C.fur}"/><path d="M${-sd * 9.6} -2.6Q${-sd * 1} -8 ${sd * 11.5} 3" fill="none" stroke="${C.lid}" stroke-width="2" stroke-linecap="round"/>`;
+    if (sb) {
+      const id = nid();
+      sb.defs += `<clipPath id="${id}"><ellipse rx="10.6" ry="10.4"/></clipPath>`;
+      // the upper edge is an arch lower at the outer corner (never a frown on the way), the lower one a bowl drawn over it:
+      // half shut an almond, shut one soft line, the same as a sleeper's
+      s += `<g clip-path="url(#${id})"><g transform="rotate(${sd * 19})"><path class="kx-sbU" d="M-15 -44H15V-11Q0 -23 -15 -11Z" fill="${C.fur}" stroke="${C.lid}" stroke-width="1.6"/></g>` +
+        `<g transform="rotate(${sd * 9})"><g class="kx-sbL"><path d="M-15 34H15V8Q0 28.4 -15 8Z" fill="${C.fur}"/><path d="M-8.2 14.6Q0 21.8 8.2 14.6" fill="none" stroke="${C.lid}" stroke-width="2.4" stroke-linecap="round"/></g></g></g>`;
+    }
     return s + '</g>';
   }
   const CLOSED = ['happy', 'closed', 'squint'];
@@ -583,18 +613,22 @@ function KockaArt() {
   const yawnMouth = () => `<path d="M-14.5 17Q-7 12.5 0 16Q7 12.5 14.5 17C17.5 30 12.5 47.5 0 47.5C-12.5 47.5 -17.5 30 -14.5 17Z" fill="#4a1a17" stroke="${C.lid}" stroke-width="1.7" stroke-linejoin="round"/>` +
     `<path d="M-8.6 41C-9.6 31 -5.6 27 0 29.4C5.6 27 9.6 31 8.6 41Q0 49 -8.6 41Z" fill="${C.tongue}"/><path d="M-5.4 29.6Q0 34.4 5.4 29.6" fill="none" stroke="#c8605a" stroke-width="1.5" stroke-linecap="round"/><path d="M0 33V41.5" stroke="#c8605a" stroke-width="1.3" stroke-linecap="round"/>` +
     '<path d="M-11 15.6L-8.7 24L-6 15.2ZM11 15.6L8.7 24L6 15.2ZM-7.4 44.4L-6 39L-4 46ZM7.4 44.4L6 39L4 46Z" fill="#fff"/>';
+  // chattering at a bird: a small open mouth with a tiny row of upper teeth; the lower jaw (kx-jaw) beats up against them
+  const chatMouth = () => `<path d="M0 13.6V16.4" stroke="${C.lid}" stroke-width="1.7" stroke-linecap="round"/><g class="kx-jaw"><path d="M-7.6 16.6C-8 24 -5 28.4 0 28.4C5 28.4 8 24 7.6 16.6Z" fill="#4a1a17" stroke="${C.lid}" stroke-width="1.7" stroke-linejoin="round"/><path d="M-4.2 25.4Q0 20.6 4.2 25.4Q0 28.4 -4.2 25.4Z" fill="${C.tongue}"/></g>` +
+    `<path d="M-6.8 17L-5.4 21.4L-3.7 17.6L-2.5 19.5L-1.2 17.8L0 19.5L1.2 17.8L2.5 19.5L3.7 17.6L5.4 21.4L6.8 17Q3.4 15.4 0 16.8Q-3.4 15.4 -6.8 17Z" fill="#fff"/><path d="M-9.6 17.6Q-5 14.4 0 16.6Q5 14.4 9.6 17.6" fill="none" stroke="${C.lid}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
   function faceDetails(h) {
     const gz = h.gaze ? Object.assign(h.gaze.slice(), { defs: '' }) : null;
-    const open = !CLOSED.includes(h.eyes);
+    const open = !CLOSED.includes(h.eyes), sb = h.slow ? { defs: '' } : null;
     // h.eyeR: the right eye (viewer's) of another kind, one eye open (the box); h.eyeAnim: it opens now and then
     // (kx-peekO over the closed one, kx-peekC) and closes again
     const eR = !h.eyeR ? eye(1, h.eyes) : h.eyeAnim ? `<g class="kx-peekC">${eye(1, h.eyes)}</g><g class="kx-peekO">${eye(1, h.eyeR)}</g>` : eye(1, h.eyeR);
-    let s = open ? `<g class="kx-eyes" style="transform-origin:0px -1px">${eye(-1, h.eyes, gz)}${gz ? eye(1, h.eyes, gz) : eR}</g>` : eye(-1, h.eyes) + eR;
-    if (gz) s = `<defs>${gz.defs}</defs>${s}`;
+    let s = sb ? `<g>${eye(-1, h.eyes, gz, sb)}${eye(1, h.eyes, gz, sb)}</g>` : open ? `<g${h.chatter ? '' : ' class="kx-eyes"'} style="transform-origin:0px -1px">${eye(-1, h.eyes, gz)}${gz ? eye(1, h.eyes, gz) : eR}</g>` : eye(-1, h.eyes) + eR;
+    if (gz || sb) s = `<defs>${gz ? gz.defs : ''}${sb ? sb.defs : ''}</defs>${s}`;
     if (h.eyes === 'sad') s += `<path d="M-19 8q2.6 4.4 0 6.4q-2.6-2 0-6.4z" fill="#a9d8f2"/>`;
     if (h.blush) s += `<g fill="${C.blush}" opacity=".38"><ellipse cx="-26" cy="12" rx="5.5" ry="3"/><ellipse cx="26" cy="12" rx="5.5" ry="3"/></g>`;
     s += `<path d="M-4.5 9Q0 7.6 4.5 9L0.9 13.4Q0 14.2 -0.9 13.4Z" fill="${h.ill === 'cold' ? '#d8645a' : C.nose}"/>`;
     if (h.mouth === 'yawn') { /* drawn by head() under the nose */ }
+    else if (h.mouth === 'chat') s += chatMouth();
     else if (h.mouth === 'meow' || h.mouth === 'open') s += `<g transform="translate(0 16) scale(${h.mouth === 'open' ? 1.45 : 1}) translate(0 -16)"><path d="M-6.5 16Q0 29 6.5 16Q0 18.5 -6.5 16Z" fill="#4a1a17" stroke="${C.lid}" stroke-width="1.3" stroke-linejoin="round"/><path d="M-3.4 22.4Q0 26.4 3.4 22.4Q0 20.6 -3.4 22.4Z" fill="${C.tongue}"/>${h.fangs ? '<path d="M-5.2 16.3L-3.9 20.2L-2.6 16.8ZM5.2 16.3L3.9 20.2L2.6 16.8Z" fill="#fff"/>' : ''}</g>`;
     else s += `<path d="M0 13.6V16.5${MOUTH[h.mouth] || MOUTH.cat}" fill="none" stroke="${C.lid}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`;
     if (h.lick) s += '<g class="kx-lickT" style="transform-origin:0px 16.4px">';
@@ -605,6 +639,7 @@ function KockaArt() {
     const wk = `${COAT.whisk ? ` transform="scale(${COAT.whisk} 1)"` : ''} stroke="${C.lid}" stroke-width="1.2" stroke-linecap="round" opacity=".75"`;
     if (h.dream) s += `<g class="kx-whisk" style="transform-origin:-16px 15px"><path d="M-17 12L-50 6M-17 15L-51 15.5M-16 18L-47 25"${wk}/></g><g class="kx-whisk kx-whiskR" style="transform-origin:16px 15px"><path d="M17 12L50 6M17 15L51 15.5M16 18L47 25"${wk}/></g>`;
     else if (h.mouth === 'yawn') s += `<path d="M-19 11L-49 -5M-20 14L-53 4M-20 17L-51 13M19 11L49 -5M20 14L53 4M20 17L51 13"${wk}/>`;   // laid back
+    else if (h.chatter) s += `<path d="M-17 11L-50 -5M-18 14L-54 3M-18 17L-52 12M17 11L50 -5M18 14L54 3M18 17L52 12"${wk}/>`;   // fanned forward
     else s += `<path d="M-17 12L-50 6M-17 15L-51 15.5M-16 18L-47 25M17 12L50 6M17 15L51 15.5M16 18L47 25"${wk}/>`;
     if (h.ill === 'cold') s += '<path d="M2.6 14.6q2.8 4.6 0 6.6q-2.8-2 0-6.6z" fill="#a9d8f2"/>';
     if (h.ill === 'tummy') s += `<path d="M35 -27q4.5 6.5 0 9.4q-4.5-2.9 0-9.4z" fill="#a9d8f2" stroke="${C.ol}" stroke-width=".8"/>`;
@@ -612,9 +647,9 @@ function KockaArt() {
   }
   const clamp = (v, m) => Math.max(-m, Math.min(m, Number(v) || 0));
   // the options that change the face after the pose chose it: o.eyes, o.achoo (squint, mouth open), o.warn (ears
-  // turned), o.gaze, o.content, o.yawn, o.blep, o.earTurn; none of them when she faces away
+  // turned), o.gaze, o.content, o.yawn, o.blep, o.earTurn, o.slowBlink, o.chatter; of them only o.warn and o.chatter when she faces away
   function faceOpts(o, h) {
-    if (h.back) return o.warn && !o.ears ? H(h, { ears: 'turned' }) : h;
+    if (h.back) return h.chatter ? H(h, { ears: 'up' }) : o.warn && !o.ears ? H(h, { ears: 'turned' }) : h;
     const q = {}, mouthFree = !(o.meow || o.openMouth || o.achoo);
     if (!o.asleep) {
       if (o.content) { q.eyes = 'half'; if (mouthFree) q.mouth = 'cat'; }
@@ -626,9 +661,14 @@ function KockaArt() {
     if (o.achoo) { q.eyes = 'squint'; q.mouth = 'open'; q.blush = false; }
     if (o.eyes === 'cross' || o.eyes === 'squint') q.eyes = o.eyes;
     if (o.warn && !o.ears) q.ears = 'turned';
+    if (o.chatter && !o.asleep && mouthFree && !o.yawn) Object.assign(q, { chatter: true, mouth: 'chat', tongue: 0, blep: false, lick: false, blush: false, ears: 'up' });
     if (Array.isArray(o.gaze) && !o.asleep) {
       const k = q.eyes || h.eyes, at = k === 'happy' ? 'open' : k;   // to look somewhere she opens her smiling eyes
       if (!CLOSED.includes(at) && at !== 'cross') Object.assign(q, { eyes: at, gaze: [clamp(o.gaze[0], 4), clamp(o.gaze[1], 3)] });
+    }
+    if (o.slowBlink && !o.asleep) {   // the lids need an open eye under them, as the gaze does
+      const k = q.eyes || h.eyes, at = k === 'happy' ? 'open' : k;
+      if (!CLOSED.includes(at) && at !== 'cross') Object.assign(q, { eyes: at, slow: true });
     }
     return H(h, q);
   }
@@ -642,7 +682,7 @@ function KockaArt() {
     if (o.tilt && !h.back) rot = r1(rot + clamp(o.tilt, 14));
     // one class on the head group: the one-time ones first, then licking, else the cold's sneeze loop
     const nose = o.nose && !h.back;
-    const hcls = h.mouth === 'yawn' ? 'kx-yawn' : o.achoo && !h.back ? 'kx-achoo' : nose ? 'kx-nose' : o.shakeHead ? 'kx-shakeHead' : h.lick ? 'kx-lick' : h.sneeze ? 'kx-sneeze' : '';
+    const hcls = h.mouth === 'yawn' ? 'kx-yawn' : o.achoo && !h.back ? 'kx-achoo' : nose ? 'kx-nose' : o.shakeHead ? 'kx-shakeHead' : h.lick ? 'kx-lick' : h.sneeze ? 'kx-sneeze' : h.slow ? 'kx-sbnod' : h.chatter ? 'kx-chatter' : '';
     R.open(K ? `translate(${x} ${y}) scale(${r2(1 / K.sx)} ${r2(1 / K.sy)}) rotate(${rot}) scale(${hs})` : `translate(${x} ${y}) rotate(${rot}) scale(${s})`, hcls, 0, hcls === 'kx-nose' ? 11 : 30);
     const earOf = sd => { const k = (sd < 0 ? h.earL : h.earR) || h.ears; return [EAR_ROT[k] != null ? EAR_ROT[k] : 12, k === 'droop' ? 5 : k === 'back' ? 3 : 0]; };
     for (const sd of [-1, 1]) {
@@ -659,8 +699,8 @@ function KockaArt() {
       R.raw(yawnMouth());
       R.close();
     }
-    if (!h.back) R.raw(faceDetails(h));
-    else R.raw(`<path d="M-37 11L-51 8M-37 15L-50 18M37 11L51 8M37 15L50 18" stroke="${C.lid}" stroke-width="1.2" stroke-linecap="round" opacity=".75"/>`);
+    if (!h.back) R.raw(h.chatter ? `<g transform="translate(0 -4)">${faceDetails(h)}</g>` : faceDetails(h));   // the chin up
+    else R.raw(`<path d="${h.chatter ? 'M-37 9L-54 0M-37 13L-56 10M37 9L54 0M37 13L56 10' : 'M-37 11L-51 8M-37 15L-50 18M37 11L51 8M37 15L50 18'}" stroke="${C.lid}" stroke-width="1.2" stroke-linecap="round" opacity=".75"/>`);
     if (R.wear.hat && !h.noHat) hat(R, h.back);
     R.close();
     // regions: points of the head's own frame mapped into the cat's viewBox
@@ -767,7 +807,7 @@ function KockaArt() {
     window(R, o, e) {
       sitBody(R, o, true);
       tail(R, [100, 183, 130, 190, 156, 182, 160, 158, 163, 140, 172, 131, 183, 135]);
-      head(R, 100, 70, 1, -7, H(e, { back: true, ears: o.ears || 'turned' }));
+      head(R, 100, 70, 1, -7, H(e, { back: true, ears: o.ears || 'turned', chatter: !!o.chatter && !o.asleep }));
     },
     loaf(R, o, e) {
       const BODY = 'M50 186C40 160 62 121 106 119C150 117 177 142 179 172C180 182 173 186 160 186Z';
@@ -897,6 +937,8 @@ function KockaArt() {
     walk2(R, o, e) { gait(R, o, e, 'walk', 0.25); },
     walk3(R, o, e) { gait(R, o, e, 'walk', 0.5); },
     walk4(R, o, e) { gait(R, o, e, 'walk', 0.75); },
+    // caught in mid-step, the near front paw high: [far front, far hind, near hind, near front]
+    walkPaw(R, o, e) { gait(R, o, e, 'walk', [{ swing: -5, knee: 0 }, { swing: 12, knee: -6 }, { swing: -10, knee: 0 }, { swing: 82, knee: -90 }]); },
     trot(R, o, e) { gait(R, o, e, 'trot'); },
     crouch(R, o, e) { crouch(R, o, e); },
     jumpUp(R, o, e) { jump(R, o, e, true); },
@@ -1047,12 +1089,14 @@ function KockaArt() {
     const knee = t < k1 || t > k3 ? 0 : t < k2 ? -kn * (t - k1) / (k2 - k1) : -kn + kn * (t - k2) / (k3 - k2);
     return { swing, knee };
   }
-  // mode 'walk' / 'trot' (animated by CSS, step time = --kx-step) or a still frame t (0..1) of the walk
+  // mode 'walk' / 'trot' (animated by CSS, step time = --kx-step) or a still frame of the walk: t = 0..1, or the
+  // four legs' angles in the order they are drawn
   function gait(R, o, e, mode, t) {
     const trot = mode === 'trot', still = t != null;
     R.cls = still ? '' : trot ? 'kx-gait kx-trot' : 'kx-gait';
     R.shadow = [118, 186, 56, 5];
-    const ph = k => (still ? Object.assign({}, legAngles('walk', t + (k ? 0.5 : 0))) : { ph: k ? 'kx-phB' : 'kx-phA' });
+    let nth = 0;
+    const ph = k => (Array.isArray(t) ? Object.assign({}, t[nth++]) : still ? Object.assign({}, legAngles('walk', t + (k ? 0.5 : 0))) : { ph: k ? 'kx-phB' : 'kx-phA' });
     const sh = trot ? [92, 126] : [96, 128], hip = trot ? [148, 124] : [146, 128];
     // far legs (behind the body): front B, hind A; near legs: front A, hind B (diagonal pairs move together)
     leg(R, sh[0] + 4, sh[1] + 4, 25, 28, 12, Object.assign({ far: true, front: true }, ph(1)));
@@ -1959,6 +2003,8 @@ function KockaArt() {
     splash: () => `<path d="M3 34Q8 25 13 29Q12 17 17 11Q22 17 21 27Q25 19 29 15Q33 22 28 30Q33 27 37 34Q30 39 20 38Q10 39 3 34Z" fill="#8fcdf0"${st(2.2)}/>` +
       `<path d="M10 33Q20 29 31 33" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/><path d="M17 15Q18 21 18 25" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>` +
       [[6, 14, 1], [33, 6, 1.1], [24, 2, 0.8], [38, 20, 0.8], [2, 24, 0.7]].map(([x, y, k]) => `<path d="M${x} ${y}q${r1(2.6 * k)} ${r1(4.4 * k)} 0 ${r1(6.4 * k)}q${r1(-2.6 * k)} ${r1(-2 * k)} 0 ${r1(-6.4 * k)}z" fill="#8fcdf0"${st(1.4)}/>`).join(''),
+    // chattering teeth: three short curved strokes fanning out from the mouth (at its left edge)
+    chat: () => outlined('M9 13Q16 11 20 5M12 20Q21 21 29 17M9 27Q16 30 19 36', 2.8),
     // a sneeze: a small white cloud with two droplets
     puff: () => `<path d="M9 30A6 6 0 0 1 8 18.5A7.5 7.5 0 0 1 20 11A7 7 0 0 1 32.5 16A6.5 6.5 0 0 1 31 30Z" fill="#fff"${st(2.2)}/><path d="M13 22q3-3 6-1" stroke="#c9d7e0" stroke-width="1.8" fill="none" stroke-linecap="round"/>` +
       [[8, 33, 1], [17, 35, 0.8]].map(([x, y, k]) => `<path d="M${x} ${y}q${r1(2.2 * k)} ${r1(3.6 * k)} 0 ${r1(5.2 * k)}q${r1(-2.2 * k)} ${r1(-1.6 * k)} 0 ${r1(-5.2 * k)}z" fill="#a9d8f2"${st(1.2)}/>`).join(''),
@@ -2005,8 +2051,8 @@ function KockaArt() {
       `<g fill="#fffdf6">${BUB.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g><path d="M42 28Q48 18 60 17" stroke="#fff" stroke-width="3" fill="none" opacity=".9" stroke-linecap="round"/>` +
       `<circle cx="20" cy="84" r="6" fill="#fffdf6"${st(2.4)}/><circle cx="9" cy="95" r="3.6" fill="#fffdf6"${st(2)}/><g class="kx-dpic">${inner}</g></svg>`;
   }
-  // one cat paw print in the snow (viewBox 0 0 20 20, toes up; the UI turns and fades it)
-  const pawPrint = () => `<svg class="kx-print" viewBox="0 0 20 20" aria-hidden="true">${PAWMARK(10, 11.5, 0.78, '#a9bccb')}</svg>`;
+  // one cat paw print in the snow (viewBox 0 0 20 20, toes up; the UI turns and fades it), or in another colour
+  const pawPrint = (col = '#a9bccb') => `<svg class="kx-print" viewBox="0 0 20 20" aria-hidden="true">${PAWMARK(10, 11.5, 0.78, col)}</svg>`;
 
   /* ---------- the vet's room (viewBox 0 0 400 600, like room()) ---------- */
   const vetSpots = { table: { x: 200, y: 428 } };   // where she sits: the middle of the table top
@@ -3333,7 +3379,92 @@ function KockaArt() {
       lap: S.lap ? f(S.lap) : null, hold: S.hold ? f(S.hold) : null, ribbon: S.ribbon ? f(S.ribbon[3]) : null };
   }
 
+  /* ---------- the player's own eyelids over the scene, and what shows through them ---------- */
+  // Two rigid layers as large as the scene; the UI only moves them by translateY (lidPose), no path is ever redrawn. The
+  // upper edge is an arch, the lower one a bowl, so the opening is an almond that closes to a slit in its middle.
+  const LID_SHUT = 0.9;   // from this closure on the middles of both edges touch (at yM), then the lids overlap
+  function lids({ w: W, h: H }) {
+    const sagU = r1(H * 0.14), sagL = r1(H * 0.07), lash = r1(Math.min(W, H) * 0.11), yM = r1(H * 0.6);
+    const geo = { W, H, sagU, sagL, lash, yM, u0: r1(-(sagU + lash + 10)), l0: r1(H + sagL + lash * 0.42 + 4) };   // u0, l0: wholly outside
+    const n = Math.max(21, Math.round(W / 13)), X0 = -20, X1 = W + 20, top = r1(H + sagU + 40), bot = r1(H + sagL + 40);
+    const edge = (u, sag) => sag * (2 * u - 1) * (2 * u - 1);   // the arch at u = 0..1, 0 in the middle
+    let up = '', low = '';
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, x = X0 + u * (X1 - X0), y = edge(u, sagU) - 2, side = u * 2 - 1, q = i % 3;
+      const len = lash * [0.66, 1, 0.8][q] * (1 - 0.2 * side * side), lean = side * 0.85 - (q - 1) * 0.1, w = 1.9;
+      const tx = x + lean * len, ty = y + len * 0.8, qx = x + lean * len * 0.18, qy = y + len * 0.78;
+      up += `M${r1(x - w)} ${r1(y)}Q${r1(qx - w * 0.7)} ${r1(qy)} ${r1(tx)} ${r1(ty)}Q${r1(qx + w * 0.7)} ${r1(qy)} ${r1(x + w)} ${r1(y)}Z`;
+      if (i % 2) { const yl = 2 - edge(u, sagL), l = lash * 0.42; low += `M${r1(x)} ${r1(yl)}Q${r1(x + side * l * 0.2)} ${r1(yl - l * 0.6)} ${r1(x + side * l * 0.7)} ${r1(yl - l)}`; }
+    }
+    const svg = (y0, h, id, y1, y2, stops, inner) => `<svg width="${W}" height="${r1(h)}" viewBox="0 ${r1(y0)} ${W} ${r1(h)}" overflow="visible" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${r1(y1)}" x2="0" y2="${r1(y2)}">` +
+      stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('') + `</linearGradient></defs>${inner}</svg>`;
+    const eU = `${sagU}Q${W / 2} ${-sagU} `, eL = `${-sagL}Q${W / 2} ${sagL} `, f = sagU * 0.55;
+    const upper = svg(-top, top + sagU + lash + 4, 'kxLidU', -H, sagU, [[0, '#1a0d0a'], [0.62, '#2c1510'], [1, '#4a2418']],
+      `<path d="M${X0} ${eU}${X1} ${sagU}" fill="none" stroke="#1a0b06" stroke-opacity=".2" stroke-width="34"/><path d="M${X0} ${-top}H${X1}V${eU}${X0} ${sagU}Z" fill="url(#kxLidU)"/>` +
+      `<path d="M${r1(W * 0.08)} ${r1(sagU * 0.72 - f)}Q${W / 2} ${r1(-sagU - f * 1.5)} ${r1(W * 0.92)} ${r1(sagU * 0.72 - f)}" fill="none" stroke="#6b3524" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/><path d="${up}" fill="#0c0504"/>`);
+    const lower = svg(-sagL - lash, bot + sagL + lash, 'kxLidL', -sagL, H * 0.5, [[0, '#3f1f15'], [0.5, '#26120d'], [1, '#1a0d0a']],
+      `<path d="M${X0} ${eL}${X1} ${-sagL}" fill="none" stroke="#1a0b06" stroke-opacity=".16" stroke-width="26"/><path d="M${X0} ${bot}H${X1}V${eL}${X0} ${-sagL}Z" fill="url(#kxLidL)"/>` +
+      `<path d="${low}" fill="none" stroke="#0c0504" stroke-width="2.4" stroke-linecap="round"/>`);
+    return { upper, lower, top, lashTop: r1(sagL + lash), geo };
+  }
+  function lidPose(g, c) {
+    const k = c / LID_SHUT;
+    return { u: r1(g.u0 + (g.yM - g.u0) * k), l: r1(g.l0 + (g.yM - g.l0) * k), dim: r2(0.42 * Math.min(1, c)), inside: c >= LID_SHUT ? 1 : 0 };
+  }
+  // The light through shut lids, in % of the room box. A glow lies lower and is taller than its source: on a short
+  // screen the top third of the room is cut off, and the warmth must still be seen.
+  const LID_WIN = { living: [130, 215], kitchen: [116, 215], hall: [180, 235] }, LID_LAMP = { living: [232, 225], kitchen: [300, 225], hall: [186, 225] };
+  const LID_COL = { morning: ['255,178,104', '#ffc98a', '#ff9f7a', '#ffe0a8'], day: ['255,190,100', '#ffd98a', '#ffb066', '#fff0c0'],
+    evening: ['255,150,62', '#ffc45c', '#ff9a4a', '#ffdc92'], night: ['120,146,226', '#a9bdf6', '#8ea2e0', '#c6d2ff'] };
+  function lidInside(o) {
+    const id = PLACES[o.id] ? o.id : 'living', ph = LID_COL[o.phase] ? o.phase : 'day', out = id === 'garden';
+    const [glow, ...cols] = LID_COL[ph], late = ph === 'evening' || ph === 'night', lamp = !out && late && o.lamp && Number.isFinite(o.lamp.x) && Number.isFinite(o.lamp.y) ? o.lamp : null;
+    const I = (cls, x, y, rx, ry, bg, more = '') => `<i class="${cls}" style="left:${r1((x - rx) / 4)}%;top:${r1((y - ry) / 6)}%;width:${r1(rx / 2)}%;height:${r1(ry / 3)}%;background:${bg}${more}"></i>`;
+    const G = (x, y, rx, ry, c, a) => I('kx-lg', x, y, rx, ry, `radial-gradient(closest-side,rgba(${c},${a}),rgba(${c},${r2(a * 0.42)}) 48%,rgba(${c},0))`);
+    let s;
+    if (out) s = G(200, 230, 330, 330, ph === 'day' && o.season === 'winter' ? '255,206,150' : glow, ph === 'night' ? 0.44 : 0.62);
+    else {
+      const [x, y] = ph === 'evening' ? LID_LAMP[id] : LID_WIN[id];
+      s = ph === 'evening' && lamp ? '' : G(x, y, 215, 260, glow, ph === 'night' ? 0.44 : 0.58);
+      if (lamp) s += G(lamp.x, Math.max(230, lamp.y), 200, 240, LID_COL.evening[0], 0.56);
+    }
+    // the lights of the Christmas tree where they hang, else motes in the glow's colours
+    const pts = o.tree && id === 'living' ? [1, 3, 4, 7, 9, 11].map((i, k) => [TREE.x + (TREE_LIGHTS[i][0] - 41) * TREE.k, TREE.y + (TREE_LIGHTS[i][1] - 402) * TREE.k, [17, 14, 16][k % 3], ['#ffd98a', '#ff8a6a', '#9fe08a', '#8ab8ff'][k % 4]])
+      : [[92, 330, 17], [306, 368, 13], [148, 428, 11], [262, 296, 10], [334, 470, 15]].map((q, k) => q.concat(cols[k % 3]));
+    pts.forEach(([x, y, r, c], k) => { s += I('kx-ls', x, y, r, r, `radial-gradient(closest-side,${c},${c}66 40%,${c}00)`, `;animation-delay:-${r1(k * 0.9)}s`); });
+    return s;
+  }
+
+  /* ---------- a great tit at the window (viewBox 0 0 40 40, standing on (20, 36), facing left) ---------- */
+  const TIT = (() => {
+    const L = ` stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"`, BLACK = '#1b191c';
+    const legs = `<path d="M18.4 31V35.6M22.6 31V35.6M15.8 35.8H19.6M20 35.8H23.8" fill="none" stroke="#4a4f5c" stroke-width="1.7" stroke-linecap="round"/>`;
+    const tail = `<path d="M28 23L39.4 25.2L38.6 29L27 28.4Z" fill="#51677a"${L}/>`;
+    const body = `<path d="M10 17C9 25 12.5 32.4 20.4 32.4C28 32.4 32 27.6 31 22.4C30 17 25 11.6 18 10Z" fill="#f6cf2f"${L}/>`;
+    const stripe = `<path d="M10.4 16.6Q10.6 26 16.4 32.2L19.6 32.4Q14.8 25.6 15.4 17Z" fill="${BLACK}"/>`;
+    const back = `<path d="M16 9.6C25 11.4 31 17 31.6 23.4Q25.6 19.6 19.4 18.6Z" fill="#7f9a45"${L}/>`;
+    const wing = `<path d="M19 18.4C26 17.6 31.6 21 35 27C28.6 28.8 21 27.4 19 18.4Z" fill="#7592a8"${L}/><path d="M21.2 23.2Q25 23.4 27.4 20.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`;
+    const beak = `<path d="M6.4 10.4L1.6 12.8L6.6 14Z" fill="#4a4f5c"${L}/>`;
+    const head = `<circle cx="13" cy="11.4" r="7.6" fill="${BLACK}"${L}/><path d="M8.2 13.4C9.4 10.8 15.8 10.2 18.4 12.4C18.8 16 14.4 17.6 11 16.6Q8.6 15.6 8.2 13.4Z" fill="#fff"/><circle cx="9.6" cy="8.8" r="1.3" fill="#fff"/>`;
+    const face = `<circle cx="14.4" cy="11.4" r="8" fill="${BLACK}"${L}/><path d="M7.6 11.6C9.2 10.4 11.4 11.2 12 13.4C12.2 15.8 11 17.2 10 17.2Q7.6 15.4 7.6 11.6ZM21.2 11.6C19.6 10.4 17.4 11.2 16.8 13.4C16.6 15.8 17.8 17.2 18.8 17.2Q21.2 15.4 21.2 11.6Z" fill="#fff"/>` +
+      `<circle cx="11" cy="8.6" r="1.3" fill="#fff"/><circle cx="17.8" cy="8.6" r="1.3" fill="#fff"/><path d="M12.8 11.2H16L14.4 15Z" fill="#7d8696" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>`;
+    const trunk = tail + body + stripe + back + wing;
+    return {
+      sit: () => legs + trunk + beak + head,
+      look: () => legs + trunk + face,
+      peck: () => legs + `<g transform="rotate(-52 21 28)">${trunk}${beak}${head}</g>`,
+      fly: () => `<g transform="rotate(-6 20 22)">${tail}${body}${stripe}${back}${beak}${head}<g class="kx-titA"><path d="M18 19C17 9 23 2 33 0C34 8 31 16 26.4 20.6Z" fill="#7592a8"${L}/><path d="M22 14Q26 13.6 29.6 9.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g>` +
+        `<g class="kx-titB"><path d="M18 19C18 28 24 36 33 38C35 31 32 23 26.4 18.6Z" fill="#7592a8"${L}/><path d="M22.4 25Q27 25 30.4 29.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g></g>`,
+    };
+  })();
+  const tit = o => `<svg class="kx-tit" viewBox="0 0 40 40" aria-hidden="true">${TIT[o && has(TIT, o.pose) ? o.pose : 'sit']()}</svg>`;
+  // its size and places in room units: the sill (the foot of the glass), the window's crossbar, away (out of sight)
+  const titSize = 32, titSpots = { living: { sill: { x: 165, y: 262 }, bar: { x: 170, y: 172 }, away: { x: 262, y: 30 } } };
+
   /* ---------- motion ---------- */
+  // chattering teeth: ten quick shivers (.09 s each), then still for the rest of the 2.2 s round
+  const JAWS = Array.from({ length: 10 }, (_, i) => `${r2(i * 4.09 + 2.04)}%{transform:translateY(-4.4px)}${r2(i * 4.09 + 3.9)}%{transform:none}`).join('');
+  const SHIVER = Array.from({ length: 10 }, (_, i) => `${r2(i * 4.09 + 1.02)}%{transform:translateY(-.7px)}${r2(i * 4.09 + 3.07)}%{transform:translateY(.7px)}`).join('');
   const css = `
 .koxa{display:block;width:100%;height:100%;overflow:visible}
 .kx-room,.kx-item{display:block;width:100%;height:100%}
@@ -3442,6 +3573,41 @@ function KockaArt() {
 .kx-fx .kx-ring{animation:kx-ring .9s ease-out 1 both}
 .kx-fx .kx-ringB{animation-delay:.16s}
 .kx-flick .koxa .kx-earR,.koxa.kx-flick .kx-earR{animation:kx-earflick .4s ease-out 1}
+.koxa .kx-sbU{transform:translateY(27px);animation:kx-sblink 1.7s ease-in-out 1 both}
+.koxa .kx-sbL{transform:translateY(-13px);animation:kx-sblinkL 1.7s ease-in-out 1 both}
+.koxa .kx-sbnod{animation:kx-sbnod 1.7s ease-in-out 1}
+.koxa .kx-chatter{animation:kx-chatter 2.2s linear infinite}
+.koxa .kx-jaw{animation:kx-jaw 2.2s linear infinite}
+.kx-stone .koxa,.kx-stone .koxa *{animation:none!important}
+@media (prefers-reduced-motion:no-preference){
+.kx-stone .koxa .kx-warn.kx-tip{animation:kx-tip .6s ease-in-out infinite!important}
+.kx-stone .koxa .kx-sbU{animation:kx-sblink 1.7s ease-in-out 1 both!important}
+.kx-stone .koxa .kx-sbL{animation:kx-sblinkL 1.7s ease-in-out 1 both!important}
+.kx-stone .koxa .kx-sbnod{animation:kx-sbnod 1.7s ease-in-out 1!important}
+.kx-stone .koxa .kx-nose{animation:kx-nose .5s ease-in-out 1!important}
+.kx-stone .koxa .kx-chatter{animation:kx-chatter 2.2s linear infinite!important}
+.kx-stone .koxa .kx-jaw{animation:kx-jaw 2.2s linear infinite!important}
+.kx-stone .kx-flick .koxa .kx-earR,.kx-stone.kx-flick .koxa .kx-earR,.kx-stone .koxa.kx-flick .kx-earR{animation:kx-earflick .4s ease-out 1!important}
+}
+.kx-lg,.kx-ls{position:absolute;display:block;border-radius:50%}
+.kx-lg{animation:kx-lidglow 2.8s ease-in-out infinite}
+.kx-ls{opacity:.6;animation:kx-lidspot 3.4s ease-in-out infinite}
+.kx-lg.kx-swell{animation:kx-lidswell .7s ease-out 1}
+.kx-tit{display:block;width:100%;height:100%;overflow:visible}
+.kx-tit.kx-hop{animation:kx-tithop .25s ease-out 1}
+.kx-tit .kx-titB{opacity:0}
+.kx-tit .kx-titA{animation:kx-titflap .1s steps(1) infinite}
+.kx-tit .kx-titB{animation:kx-titflap .1s steps(1) -.05s infinite}
+@keyframes kx-sblink{0%,12%{transform:translateY(0)}41%,73%{transform:translateY(27px)}100%{transform:translateY(0)}}
+@keyframes kx-sblinkL{0%,12%{transform:translateY(0)}41%,73%{transform:translateY(-13px)}100%{transform:translateY(0)}}
+@keyframes kx-sbnod{0%,12%,100%{transform:none}45%,73%{transform:translateY(1.6px) rotate(-1.6deg)}}
+@keyframes kx-jaw{0%{transform:none}${JAWS}41%,100%{transform:none}}
+@keyframes kx-chatter{0%{transform:none}${SHIVER}41%,100%{transform:none}}
+@keyframes kx-lidglow{0%,100%{opacity:.8}50%{opacity:1}}
+@keyframes kx-lidspot{0%,100%{opacity:.25;transform:translate(0,0)}50%{opacity:.8;transform:translate(6px,-9px)}}
+@keyframes kx-lidswell{0%{opacity:.8;transform:scale(1)}35%{opacity:1;transform:scale(1.12)}100%{opacity:.8;transform:scale(1)}}
+@keyframes kx-tithop{0%,100%{transform:none}50%{transform:translateY(-10%)}}
+@keyframes kx-titflap{0%{opacity:1}50%,100%{opacity:0}}
 @keyframes kx-blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
 @keyframes kx-twitch{0%,86%,100%{transform:rotate(0)}89%{transform:rotate(16deg)}92%{transform:rotate(-4deg)}95%{transform:rotate(8deg)}}
 @keyframes kx-sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
@@ -3536,12 +3702,12 @@ function KockaArt() {
 @keyframes kx-gwave{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(14deg)}}
 @keyframes kx-gsweep{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
 @keyframes kx-gfl{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
-@media (prefers-reduced-motion:reduce){.koxa,.koxa *,.kx-girl *,.kx-item *,.kx-room *,.kx-bubble *,.kx-fx *,.kx-fx-float{animation:none!important}.kx-room *{transition:none!important}.koxa .kx-z{opacity:.9}}
+@media (prefers-reduced-motion:reduce){.koxa,.koxa *,.kx-girl *,.kx-item *,.kx-room *,.kx-bubble *,.kx-fx *,.kx-fx-float,.kx-lg,.kx-ls,.kx-tit,.kx-tit *{animation:none!important}.kx-room *{transition:none!important}.koxa .kx-z{opacity:.9}}
 `;
 
   return { css, cat, poses: Object.keys(POSES), regions, kitScale, kitAnchor, room, bedSpots, spots: spotsAt, item, items: Object.keys(ITEMS), face,
     mouth, headPoint, lapPaw, posePoints: POSE_POINTS, itemHeld, sunPatch, rooms, lap, lapSpot, crop, crops: CROPS, cropSlot, anchors: ANCHORS, itemSize, itemPoints, mouseHole, mousePeek, treeUp, treeAt: TREE, fish, fishes: Object.keys(FISH), marker,
     shop, shopSpots, postcardFrame, postcardHole, photoFrame, photoHole, neighbour, neighbours, girl, girlPoses: GIRL_POSES.slice(), girlBox: GIRL_BOX,
     girlPoints, girlStride: GIRL_STRIDE, girlLapCat: GIRL_LAP_CAT, icon, icons: Object.keys(ICONS), fx, fxs: Object.keys(FX), vet, vetSpots,
-    hides: HIDES, outfit, dream, dreams: DREAMS, pawPrint };
+    hides: HIDES, outfit, dream, dreams: DREAMS, pawPrint, lids, lidPose, LID_SHUT, lidInside, tit, titSize, titSpots };
 }

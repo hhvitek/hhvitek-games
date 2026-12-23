@@ -100,7 +100,7 @@ Plus Minus; Sudoku, Mahjong, Reversi, FreeCell and Prší stay as they are. A ne
   the legs **deploy**, relight, touchdown, pad.
 - **Cat (Kočka):** groom (not wash), sulk / in a huff (not offended), press and hold (not "hold with your finger"),
   belly trap, the **jug** (konvice, for water) and the **watering can** (konev), litter tray, treats (the game's currency:
-  never use "treats" for food in general).
+  never use "treats" for food in general), Cukr, káva, limonáda = **Grandmother's Footsteps**.
 
 ### Names in Cat (user's decision 2026-11-17: English names like the opponents and the kittens)
 

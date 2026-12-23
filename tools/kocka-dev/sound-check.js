@@ -13,8 +13,9 @@
 // what lies under 300 Hz, about what a phone's speaker plays), env (loudness at 10 points, 0–9), bands (% of the energy
 // under 300 / 1000 / 2000 / 4000 Hz and above). For the kneading purr swell: how deep its loudness swells every 0.7 s against the
 // same purr without the pulse (0…1).
-// Problems (CLIP, SILENT, a computed effect louder than the clink, a kneading purr without its swell) are listed at the
-// end.
+// The pad is also held against one beat of the thump: her steps in the dark must be heard on a phone. The tit's two notes
+// show in cent. Problems (CLIP, SILENT, a computed effect louder than the clink, a pad a phone hardly plays, a kneading
+// purr without its swell) are listed at the end.
 async (page) => {
   const BASE = (/^http:\/\/(localhost|127\.0\.0\.1):\d+\//.exec(page.url()) || ['http://localhost:8765/'])[0];
   await page.goto(BASE + 'tools/kocka-dev/feel.html');
@@ -140,7 +141,7 @@ async (page) => {
       const o = { intensity: 0.7, raw: true }, steady = await S.render('purr', RATE, o), r = await S.render('purr', RATE, Object.assign({ pulse: 0.7 }, o));
       out.push(Object.assign(measure('purr kneading', r.data), { swell: swell(r.data, steady.data, 0.7) }));
     }
-    const FX = S.FX.map(k => [k, k, {}]).concat([['thump', 'thump far', { far: 1, n: 8 }]]);
+    const FX = S.FX.map(k => [k, k, {}]).concat([['thump', 'thump far', { far: 1, n: 8 }], ['thump', 'thump one beat', { n: 1 }], ['pad', 'pad near', { near: 1 }], ['tit', 'tit far', { far: 0.7 }]]);
     for (const [kind, name, o] of FX) {
       try {
         let best = null;
@@ -150,12 +151,13 @@ async (page) => {
     }
     return out;
   });
-  const problems = [], clink = rows.find(r => r.name === 'clink'), NODES = ['sneeze', 'splash', 'shake', 'clink'];
+  const problems = [], named = n => rows.find(r => r.name === n) || {}, clink = named('clink'), NODES = ['sneeze', 'splash', 'shake', 'clink'];
   const lines = rows.map(r => {
     if (r.error) { problems.push(`${r.name}: ${r.error}`); return `${r.name}: ERROR ${r.error}`; }
     if (r.peak > 0.9) problems.push(`${r.name}: CLIP peak ${r.peak}`);
     if (r.rms < (r.env ? 0.0015 : 0.005)) problems.push(`${r.name}: SILENT rms ${r.rms}`);
     if (r.env && !NODES.includes(r.name) && r.peak >= clink.peak) problems.push(`${r.name}: LOUD peak ${r.peak}, the clink ${clink.peak}`);
+    if (r.name === 'pad' && !(r.phone > named('thump one beat').phone - 6)) problems.push(`${r.name}: hardly heard on a phone, ${r.phone} dB`);
     if (r.name === 'purr kneading' && r.swell < 0.2) problems.push(`${r.name}: no swell (${r.swell})`);
     const more = r.env ? `  phone ${r.phone} dB  env ${r.env}  bands ${r.bands.join('/')}` : r.swell != null ? `  swell ${r.swell}` : '';
     return `${r.name.padEnd(18)} dur ${r.dur.toFixed(2)}  peak ${r.peak.toFixed(2)}  rms ${r.rms.toFixed(3)}  f0 ${r.f0.join('/')}  am ${r.am[0]}Hz ${r.am[1]}  cent ${r.cent.join(' ')}${more}`;

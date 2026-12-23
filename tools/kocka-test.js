@@ -4531,7 +4531,7 @@ section('Input: pat runs, rhythm, sounds (the Input block)');
     // detach: the listeners go (and the run with them)
     S = setup(); S.tap(50, 50, 0); S.g.detach(); ok(!S.el.L.pointerdown && !S.el.L.pointerup, 'detach removes the listeners');
     // the Škádlení sounds: not meow kinds; null when unknown, before the first gesture, while off or hidden
-    eq(I.sound.FX, ['sneeze', 'splash', 'shake', 'clink', 'scratch', 'thump', 'swish', 'knock', 'yawn', 'sniff', 'tweet'], 'I.sound.FX');
+    eq(I.sound.FX, ['sneeze', 'splash', 'shake', 'clink', 'scratch', 'thump', 'swish', 'knock', 'yawn', 'sniff', 'tweet', 'pad', 'chatter', 'tit'], 'I.sound.FX');
     ok(!I.sound.FX.some(k => I.sound.KINDS.includes(k)), 'the fx are not meow kinds');
     ok(I.sound.fx('sneeze') === null, 'before the first gesture: null');
     nav.userActivation.hasBeenActive = true;

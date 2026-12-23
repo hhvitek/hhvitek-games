@@ -7,6 +7,11 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+- **Kočka: zavři oči.** Potáhni prstem od horního okraje obrázku dolů a zavřeš oči. Když je necháš zavřené asi vteřinu, Koxa ti pomalu mrkne zpátky.
+- **Kočka: Cukr, káva, limonáda.** Koxa tě občas pozve ke hře. Dokud se nedíváš, plíží se blíž, a jakmile oči otevřeš, ani se nehne. Pokaždé ji najdeš jinde a jinak to i skončí.
+- Kočka: za okno v obýváku přiletí sýkora a Koxa na ni drkotá zuby.
+- Kočka: Koxe už občas na chvilku nezmizí zornička ani zrzavá lysinka.
+
 ## 1.0.40 – 2026-12-23
 
 - **Kočka: Koxa ožívá.** Pořád něco dělá: rozhlíží se, zívá, myje se po částech a občas zapomene venku špičku jazyka. Pohyby na sebe navazují a před skokem se přikrčí.

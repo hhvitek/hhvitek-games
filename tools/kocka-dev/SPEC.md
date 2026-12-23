@@ -1480,7 +1480,7 @@ numbers (`fxRnd`). Rule for all of it: she shows it, no sentence does, and what 
 - **Movement:** a new still pose lands (`landPose`: starts as tall as the old one, goes a little past, settles; the tail
   comes after it); a jump up has a wind-up, a pounce a wiggle. `--kx-sync` keeps the tail, blink and breath going through
   a redraw; it is set only together with a redraw.
-- **Micro-acts** (`MICRO`, every 5–10 s, `lifeFree()`): an ear, a look aside, a tilt, a slow blink, the tail tip, a yawn
+- **Micro-acts** (`MICRO`, every 5–10 s, `lifeFree()`): an ear, a look aside, a tilt, a blink, a slow blink (§18), the tail tip, a yawn
   (more in the evening and after waking). Washing goes in stages; a tap catches her with the tongue out; sometimes the
   tongue stays forgotten out. Never the same act twice running, a yawn at most once in 45 s. She sleeps curled up tight in
   the cold, on her side in warmth or sun, on her back from 28 °C.
@@ -1513,3 +1513,51 @@ numbers (`fxRnd`). Rule for all of it: she shows it, no sentence does, and what 
   mouth, the warning tail) drops all of these, so a warning (§13) is never covered.
 - **Also:** the chase runs as a circuit in two lanes; kittens are named after a tap on one of them (the hint line asks);
   Anička stands beside Koxa at Výcvik; reduced motion leaves out the moving scenes.
+
+## 18. Zavři oči (user's decision 2026-12-23; the page only: `LID`, `OCI`, `TIT` in index.html)
+Appearance only, like §17: no engine act, no bond or need, nothing saved (except "invited today" in `G.seen`), no toast, no score, not
+in the Deníček. `Kocka.life(false)` leaves only the lids themselves. Tests: `tools/kocka-eyes-test.js` (`Kocka.lids`,
+`Kocka.eyes(c)`, `Kocka.oci`, `Kocka.tit`, `Kocka.titNow()`).
+
+- **The lids:** a pull down from the top `LID_BAND` (30 %) of the picture closes the player's own eyes; let go, they open by
+  themselves in `LID_BACK` ms. It may also start in the strip above the picture (`#lidStrip`) and on a place's button (Input's
+  `lidOver`): there a tap, a slip under `LID_BUTTON` (20 px, a mouse), a hold and a sideways drag stay the button's, and after a pull no click of it follows; the next press counts at once. Input tells a pull from a stroke (`lidZone`, `lidStart` / `lid` / `lidEnd` / `cancel lid`; decided
+  once, within 40° of straight down); a pull never starts on a cat or within `LID_RAY` px above one (in Cukr, káva, limonáda only not on her), in a minigame, at Výcvik,
+  with the laser, on Anička, beside a finger that calls her or while she is carried. The art gives two rigid layers (`A.lids`, `A.lidPose`); a frame only
+  moves them (`lidPut`: two transforms, one opacity). `c` = 0 open … 1 shut, `LID_SHUT` .985, open again under `LID_OPEN` .72.
+  At rest `#lids` is hidden. Behind shut lids there is always the room's own light (`A.lidInside`). Below `LID_SHUT` nothing
+  else happens: a pull by mistake costs nothing. Reduced motion: the picture only goes dark. A hidden page or another window opens them.
+- **The game moves them too:** `lidCut(fn)` (a blink too quick to see closing hides a cut), `lidAuto(fn)` (the player's
+  slow blink), `lidNudge()` (a dip: "try it"; a finger may take it over).
+- **The slow blink:** shut for `BLINK_MIN` (0.6 s) or longer. Whoever saw it answers after 0.8–1.5 s, at most once in 6 s: Koxa,
+  free or on the lap, blinks slowly, smiles and purrs (washing, she stops first); from behind she pricks her ears;
+  sulking she turns round at the third one (the sulk goes on, making up stays with the player); cross, eating or busy only
+  an ear; asleep, hiding, elsewhere nothing. Visitors by trait (`BLINK_P`), the shy one always, and she stays for 8 s. She says
+  it herself too (`MA.slow`).
+- **Cukr, káva, limonáda:** kept shut for `OCI_FIRST` (1.6 s; `OCI_GO` 0.8 s in the game or when she has invited), and only
+  when `ociCan()`: happy or calm, free, wanting nothing, alone with the player, no wet lawn. She comes a step
+  closer with every closing: 3 or 4 stills (`ociPlan`: far, mid, near, edge; `ociPlace`; `ociFits` drops those a low screen cuts or
+  an arrow covers), then an ending, mostly by her temper: pounce (playful), nose to the glass (huffy), rubbing
+  (touchy). In the dark: four steps heard, felt and seen as paw prints that grow and come lower; then a pat or a purr every
+  `OCI_PAT` ms. One closing moves her once. The hint line says what to do until the ending has come.
+- **A hand on her face:** at a near or edge still a tap or a stroke does not end the game but takes it to the ending "rubbing"
+  (`ociTouch`: under `lidCut` she is there and rubs against the hand, a purr, a heart); during the endings nose and rubbing it
+  only adds a purr and a heart. Holding her still picks her up, and on the farther stills a touch ends the game as below.
+  While she is that close nothing flies in front of her (`#world.close`).
+- **The statue rule:** with open eyes she never changes her place, size or pose (`kx-stone` stops her loops). Four things may
+  move: the tail tip, an ear (a closing too short, a peek through the lashes), the eyes, and a peek out of a hiding place
+  after `OCI_PEEK`. The ending is the only scene seen. A cut happens only at `c` ≥ `LID_SHUT`, always with `update(true)`.
+- **Every way out** goes through `skitDone(why)` → `ociEnd(why)`: it is a soft, watched skit with its own `K.act`, so a touch, a
+  treat, a toy, the laser, a call, another room, a screen, sleep, the bowl, a hidden page or, while the lids are not quite open, another window (`lidDrop`) end it (`ociWatch` looks every
+  200 ms) and what the player did happens at once. A real still: she goes on from there; a hiding place: she comes out. A
+  close-up (`OCI_NEAR`) stands nowhere on the floor: she is put at `ociFront()` under `lidCut`, and until then `kPos()` gives
+  that place. Left alone for `OCI_WAIT` (40 s) she gives up. After a game, finished or not, she rests `OCI_REST` (8 s); then a long closing starts a new one, and `OCI.last`
+  makes it a different one. When she cannot play, a long closing is answered as a slow blink.
+- **The invitation** (`ociAsk`): once a day, happy, watched: she crouches far off and stares for `ASK_MS`, the lids dip twice, the hint line
+  says what to do; ignored she stretches and washes.
+- **The tit:** in the obývák by day, not in rain, first 1–3 min after opening, then every 10–20 min for 25–40 s: a picture of its own
+  behind the glass (`#titBox`, cut to it), so the room is never redrawn. It hops, pecks, looks in, only where the glass is seen (`titSpan`: not
+  behind an arrow or the curtain). Koxa, when free, watches it once a visit: from the sill with her back to us, or, where the arrows would cover
+  her head, from the floor where she is, her face to us: big eyes, the gaze and the head up to the window. She chatters her
+  teeth three times (`chatter`: the head shivers, from the front the jaw beats; `titMark`: strokes between her and the bird), never
+  with `warn`, which means an annoyed cat. It flies off, she looks after it. A tap sends it off and she lays her ears back. Reduced motion: it only appears, and she only looks.
