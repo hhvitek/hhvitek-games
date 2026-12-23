@@ -122,9 +122,14 @@ the UI hints it (she sits by the bowl, brings a toy, meows at the litter box).
   turns her back when called once). Postcard if she was allowed out (§8).
 
 ## 5. Bond and traits
-- **Bond** (přátelství, 0–1000, never falls below a level reached): good care raises it (+1 per satisfied want,
-  +5 a day when the day's average mood ≥ 30, tricks +3). Levels: 0 Nová, 100 Známá, 300 Kamarádka, 600 Parťačka,
-  900 Nejlepší kamarádka. Levels unlock tricks, furniture and the cat flap (§8).
+- **Bond** (přátelství, 0–1000, never falls below a level reached): good care raises it (+1 per satisfied want, tricks
+  +3) and so does every day: +5 when the day's average mood is 30 or more, −5 under −30; between them +2 (`DAY_WITH`)
+  when the player was with her that day (stroked, played, combed, trained, a minigame, a treat; filling the bowls alone
+  is not enough) and she is not ill. Levels (`LEVELS`): 0 Nová, 30 Známá, 190 Kamarádka, 600 Parťačka,
+  900 Nejlepší kamarádka (user's decision 2026-12-23, before 100 and 300: the first trick after about a week, walks
+  around week 4 for a player who cares normally; a pace test holds it). `syncLevel` raises `lvl` to the bond at the
+  start of `advance()` and `act()` with one `levelUp` for the highest level, so a save from the older numbers is told
+  about its new level once and nobody ever loses one. Levels unlock tricks, furniture and the cat flap (§8).
 - **Traits** (drawn once from the seed at adoption, hidden; discovered into the Deníček):
   `favFood` (kapsička | kuře | tuňák), `spots` (two of brada, za ušima, hlava, záda, kořen ocasu), `bellyOk` (0.15–0.4
   chance a belly rub is welcome), `fear` (vysavač | bouřka | ohňostroj), `quirk` (budí ráno | spí v krabici |
@@ -309,14 +314,14 @@ Pointer Events on the scene; mouse and pen behave like one finger.
 - **Economy:** pamlsky earned: minigames, tricks show (1 per trick a day), selling vegetables (2–6), cross-game link
   (1 per game, ≤ 5 a day). Prices: kapsička 2, kuře 3, tuňák 4 (granule free), toys 10–25, furniture 30–120, seeds
   3–8, vet 15. Care must stay possible with free granule and water only (tested: 30 days, no pamlsky).
-- **Tricks (Výcvik):** sedni (bond 100, gesture: swipe up), dej pac (300, tap her paw), otoč se (500, a circle),
+- **Tricks (Výcvik):** sedni (bond 30, gesture: swipe up), dej pac (190, tap her paw), otoč se (500, a circle),
   panáček (750, two swipes up); a treat within 1.5 s after she performs; 5 successes learn it.
 - **Garden (Etapa 3):** 4 beds (6 with bond 600: the garden then draws 6 narrower beds in the same row, clear of the camera button, `A.bedSpots(n)`), crops from `IMAGE_SETS.produce` drawings (ředkvička 2 days, mrkev 4,
   jahody 5, rajče 6, šanta kočičí 3 → catnip toy: fun +60, wild zoomies; harvested while she sleeps or is out it goes to
   the pantry and the player gives it later with "Dát jí" in Deníček → Poklady, action `catnip`), watering once a day by dragging the can
   (an unwatered day pauses growth, never kills), nothing grows outdoors Dec–Feb ("záhony spí pod sněhem");
   birds from `IMAGE_SETS.birds` visit the feeder and she stalks them; dárky (pírko, lísteček, šiška).
-- **Toulky (Etapa 4):** "Pustit ven" starts a walk of 2–8 h (seeded); with the cat flap (bond 300; `install: true`: buying
+- **Toulky (Etapa 4):** "Pustit ven" starts a walk of 2–8 h (seeded); with the cat flap (bond 190; `install: true`: buying
   it puts it in the předsíň door at once, repair installs it for older saves that own it) she also goes out by
   herself while the player is away; returns with a postcard (`IMAGE_SETS.nachod` item, no repeat until all 42 are
   collected; Czech text "Byla jsem u …"), a dárek or nothing. On a walk she snacks at the neighbours': food falls at
@@ -488,9 +493,8 @@ not depend on the step of `advance()`.
   runs to the tree, jumps up and lies on the branch; the kittens wait under the tree, one standing up at the trunk; the
   mother sits on the lawn), `kitGroom` (the kitten sits in front of her chest, a little behind, drawn in front; her
   lickOther tongue (`A.mouth`) on the top of its head (`A.regions` head) at its own size; then it lies beside her). The
-  "Koťátka!" dialog (whenFree, 8 s after they come into view, a young cat alone too, or after the `kittens` event, only
-  in the garden; never while a finger is down, a drag, carrying her, the laser, the lap or a game: then 3 s later again,
-  and any dialog that opens ends a gesture under way, so a dragged treat goes back): a drawing,
+  "Koťátka!" dialog never opens by itself: while kittens without a name are in the garden the hint line asks for a tap,
+  and a tap on one of them opens it for all (after "Později" a tap opens the kitten's menu that day): a drawing,
   a name field (prefilled with the suggestion, 20 characters, an empty one dims Pojmenovat: "Napiš koťátku jméno.") and
   kočička / kocourek for each; "Později" puts it off for the day (`kitAsk` in the save). A kitten's menu: "koťátko Lízy,
   4 dny" (later "dcera / syn Lízy"), both hearts, Pohladit, Dát pamlsek (small ones; Nakrmit for the young), Přejmenovat,
@@ -736,7 +740,7 @@ The bench is too small to hide under. Only the picture changes: the engine still
 - **birds** at a feeder (drawings from `IMAGE_SETS.birds`) she stalks (crouch, tail twitch, chatter) and
   **butterflies** in summer she jumps at; she brings **dárky** (pírko, lísteček, šiška; never dead animals);
 - the **garden gate**: she may slip out on a walk (toulky §8, postcards from `IMAGE_SETS.nachod`) when she is
-  allowed out — the player decides with "Pustit ji ven" (only when bond ≥ 300 or the cat flap is bought later);
+  allowed out — the player decides with "Pustit ji ven" (only when bond ≥ 190 or the cat flap is bought later);
 - the neighbour cats (§8 Visitors) come over the fence.
 Outside together she gains fun fast and gets a little dirtier (coat −); leaving her alone in the garden is like
 letting her out (`letOut`): `st.out = { walk: false }` for 1–3 h. Since 2026-11-17 she is shown **in the garden**, not
@@ -1467,3 +1471,45 @@ also stroked (she lies turned away from her, the hand reaches her back: option `
 bun (a vánočka from December to 6 January) goes into the hand that does not hold or stroke Koxa, in any pose (`food`,
 `bite`, `eat`, `chew`): three bites, each chewed. In the garden in winter she wears a coat, a hat, a scarf, mittens and
 boots (`winter`).
+
+## 17. Koxa ožívá (user's decision 2026-12-23; the page only: `SK`, `MI`, `SKITS`, `HOLD`, `LAPK` in index.html)
+Appearance only: no engine act, nothing saved (except "zoomies today" in `G.seen`), almost no message; its own random
+numbers (`fxRnd`). Rule for all of it: she shows it, no sentence does, and what the player wants always comes first.
+`Kocka.life(false)` switches it off for a test, `Kocka.skit(id)` starts one scene. Tests: `tools/kocka-life-test.js`.
+
+- **Movement:** a new still pose lands (`landPose`: starts as tall as the old one, goes a little past, settles; the tail
+  comes after it); a jump up has a wind-up, a pounce a wiggle. `--kx-sync` keeps the tail, blink and breath going through
+  a redraw; it is set only together with a redraw.
+- **Micro-acts** (`MICRO`, every 5–10 s, `lifeFree()`): an ear, a look aside, a tilt, a slow blink, the tail tip, a yawn
+  (more in the evening and after waking). Washing goes in stages; a tap catches her with the tongue out; sometimes the
+  tongue stays forgotten out. Never the same act twice running, a yawn at most once in 45 s. She sleeps curled up tight in
+  the cold, on her side in warmth or sun, on her back from 28 °C.
+- **Idle spots** last 18–38 s by day (25–55 s at night, under a shelter), never the same place and pose twice running. While the
+  player is with her (a touch or an opening in the last 3 min, `watched`) she rarely wanders off and is back in 30–40 s.
+- **Skits:** scenes in steps, each one a `K.act`. `decide()` ends a skit when the act was taken from it or she may not go on
+  (`skitStill`), and its `end(why)` puts everything back. Soft: a touch, a treat, a toy or the laser ends it; hard (zoomies
+  while she runs): of touches only picking her up; `watch`: leaving the room too. Her own ones keep 20 s apart.
+- **Furniture:** the scratcher (paws down the post, a look at the armchair, at the player, at the armchair), the tunnel
+  (she dives in, her tail, two eyes in the dark; a tap and she shoots out; meanwhile `K.gone`), the lamp (lit in the
+  evening and at night, a tap turns it over; near it her huge shadow on the wall, drawn into the room's `kx-wall` group).
+- **Taps on things** (`propTap`): the thing moves at once, then she may look or come: picture, curtains, boot (tips over;
+  she sniffs and sneezes), feeder (three taps scare the birds), pond, butterfly (one leap after it). The lampshade and the
+  butterfly win over what is behind them; bowls, bed, seats and doors work as before.
+- **Zoomies:** once an evening (or relieved after the litter box, at most every 2 h): she freezes, coils up, tears across
+  the room (the rug in folds until a tap, leaving or a minute), out, thumping next door, back, and washes as if nothing happened.
+- **The welcome** (`hello`): opening the game, or coming back after more than 10 min (never after a reload or a minute in
+  another app: the player's place stays), shows the room she is in (not while she hides, nor in the garden when she is out there alone). Happy or calm:
+  tail up, she trots to the front, sits with a quivering tail, which then comes down, and leans to the glass with her nose, about 4 s. Sad: she only
+  comes. In the garden in rain, snow or frost, or wet, she stays where she is and meows at the player. Grumpy, ill or not
+  alone: an ear. Asleep: nothing. Anything the player does ends it.
+- **A still finger** on an empty place (`longpress` … `longpressEnd` / `cancel hold`): she walks to it, touches it with her
+  nose (or looks up from below it) and purrs until it lifts; lifted sooner, she finishes her way and sits there for 8 s.
+  In the garden in rain, snow or frost, or wet, she only looks and meows, unless the finger is right beside her. From another
+  room she comes by the chance below; up the tree she calls; otherwise an ear.
+- **She follows** the player between the rooms of the house (never from the garden) after 3–6 s with the chance
+  `FOLLOW_P` by level (15–70 %), at most once in 90 s, and sits with her back turned.
+- **The lap:** happy, she kneads (6–10 s, a pulsing purr); stroking the head, ears, chin or back closes her eyes and turns her
+  head to the hand; a finger held by her paw, chin or belly gets the paw laid over it. `upset()` (ears back, squint, open
+  mouth, the warning tail) drops all of these, so a warning (§13) is never covered.
+- **Also:** the chase runs as a circuit in two lanes; kittens are named after a tap on one of them (the hint line asks);
+  Anička stands beside Koxa at Výcvik; reduced motion leaves out the moving scenes.

@@ -28,8 +28,9 @@ const section = name => console.log(name);
 const H = 3600000, D = 24 * H, MIN = 60000;
 const at = (y, m, d, h = 0, mi = 0) => new Date(y, m - 1, d, h, mi).getTime();   // local time, month 1-based
 const clone = o => JSON.parse(JSON.stringify(o));
-// walks (letOut) need bond level Kamarádka (300); the bond itself is reached by care (tested in 'Care only' and 'Balance')
-const friend = st => { st.bond = Math.max(st.bond, 300); st.lvl = Math.max(st.lvl, 2); return st; };
+const L1 = E.LEVELS[1].min, L2 = E.LEVELS[2].min;   // the bond of Známá and Kamarádka
+// walks (letOut) need bond level Kamarádka; the bond itself is reached by care (tested in 'Care only' and 'The pace of the friendship')
+const friend = st => { st.bond = Math.max(st.bond, L2); st.lvl = Math.max(st.lvl, 2); return st; };
 // the bowl (2026-11-17): a pour fills the bowl and she eats it within about a minute. feedUp pours while she is under
 // `upTo` and the bowl is empty, waiting 2 min after each pour (asleep or away she eats later), and returns the time
 function feedUp(st, t, kind = 'kibble', upTo = 70) {
@@ -386,6 +387,130 @@ for (const seed of [3, 61, 1234]) {
   ok(f.ill === 0 && f.happy >= f.n * 0.8 && f.st.bond >= 100, `seed ${seed}: + play and brushing: happy ${f.happy}/${f.n}, bond ${Math.round(f.st.bond)}`);
 }
 
+/* ---------- the pace of the friendship: the first trick after about a week, walks around week 4 (the faster start of 2026-12-23) ---------- */
+section('The pace of the friendship');
+{
+  // a player who opens the game at `hours` for ten minutes: bowls, litter, strokes, a treat, a toy, minigames, tricks.
+  // topUp: fills the bowls once more before leaving; food 'fav': her favourite food while the pamlsky last
+  function paceRun(seed, { hours, games, food, topUp }, days) {
+    const day = d => at(2027, 2, 1 + d, 7), st = E.create(seed, day(0), 'Koxa'), t0 = st.t, level = {}, learned = {};
+    let t = t0;
+    const note = r => { for (const e of r.events) { if (e.type === 'levelUp') level[e.level] = (t - t0) / D; if (e.type === 'learned') learned[e.trick] = (t - t0) / D; } };
+    const act = (name, arg) => note(E.act(st, name, arg, t));
+    const live = to => { const r = E.advance(st, to); t = st.t; note(r); };
+    for (let d = 0; d < days; d++) for (const h of hours) {
+      live(at(2027, 2, 1 + d, h)); act('opened');
+      if (st.out && !st.out.walk) act('letIn');
+      if (!st.out) {
+        if (st.ill) act('vetCure', { won: true });
+        const fav = st.traits.favFood;
+        act('feed', food === 'fav' && st.pamlsky >= E.FOODS[fav].price ? fav : 'kibble'); act('water'); act('cleanLitter');
+        if (st.needs.coat < 70) act('brush');
+        for (let i = 0; i < 20; i++) { t += 1000; act('stroke', { region: st.traits.spots[i % 2], along: 'along', speed: 300 }); }
+        act('scratch', { region: 'chin', seconds: 4 }); act('treat'); act('boop'); act('play', st.traits.toy);
+        for (const g of games) { t += 40000; note(E.minigameResult(st, g, 30, t)); }
+        for (const T of E.tricks(st)) {
+          if (T.learned) act('showTrick', { trick: T.id });
+          else if (T.available) for (let i = 0; i < 4; i++) { t += 5000; act('train', { trick: T.id, cue: T.cue, treatAt: t + 500 }); }
+        }
+        if (!st.asleep && h < 20) act('goGarden');
+      }
+      for (let i = 0; i < 20; i++) live(t + 30000);
+      if (st.yard) act('goHouse');
+      if (topUp && !st.out) { act('feed', 'kibble'); act('water'); }
+    }
+    return { st, level, learned };
+  }
+  const say = r => `level 1 on day ${r.level[1] === undefined ? '-' : r.level[1].toFixed(1)}, Sedni ${r.learned.sedni === undefined ? '-' : r.learned.sedni.toFixed(1)}, level 2 ${r.level[2] === undefined ? '-' : r.level[2].toFixed(1)}, bond ${Math.round(r.st.bond)}`;
+  const once = { hours: [17], games: ['mouse'] };
+  for (const seed of [1, 22, 333]) {
+    const r = paceRun(seed, { hours: [8, 18], games: ['mouse', 'hide'] }, 35);
+    console.log(`  seed ${seed}, twice a day: ${say(r)}`);
+    ok(r.level[1] >= 5 && r.level[1] <= 9, `seed ${seed}: twice a day: Známá on day 5-9 (${say(r)})`);
+    ok(r.learned.sedni <= 10, `seed ${seed}: twice a day: the first trick learned by day 10 (${say(r)})`);
+    ok(r.level[2] >= 24 && r.level[2] <= 31, `seed ${seed}: twice a day: Kamarádka on day 24-31 (${say(r)})`);
+    for (const [name, opts] of [['bowls filled again before leaving', { topUp: true }], ['her favourite food', { food: 'fav' }]]) {
+      const c = paceRun(seed, { ...once, ...opts }, 14);
+      console.log(`  seed ${seed}, once a day, ${name}: ${say(c)}`);
+      ok(c.level[1] <= 12, `seed ${seed}: once a day, ${name}: Známá by day 12 (${say(c)})`);
+    }
+    // one bowl of granule a day leaves her hungry and the day's mood under 30: only the +2 of a day together
+    const g = paceRun(seed, once, 26);
+    console.log(`  seed ${seed}, once a day, one bowl of granule: ${say(g)}`);
+    ok(g.level[1] >= 12 && g.level[1] <= 24 && g.level[1] > r.level[1], `seed ${seed}: once a day, one bowl of granule: Známá on day 12-24, later than with good care (${say(g)})`);
+  }
+  // the bond of one day by what happened on it. All days start alike: one middling day (hungry in the morning)
+  const oneDay = (needs, doIt, before) => {
+    const st = E.create(5, at(2027, 3, 1, 23, 50), 'Koxa'); st.bond = 100; st.lvl = 1;
+    E.advance(st, at(2027, 3, 2, 0, 10)); Object.assign(st.needs, needs); if (before) before(st);
+    const b0 = st.bond, t = at(2027, 3, 2, 17); E.advance(st, t); Object.assign(st.needs, needs);
+    if (doIt) doIt(st, t);
+    const b1 = st.bond, probes = [at(2027, 3, 3, 1), at(2027, 3, 4, 1)].map(x => st.t + Math.ceil((x - st.t) / (10 * MIN)) * 10 * MIN), got = [];
+    E.advance(clone(st), probes[1], { at: probes, fn: c => got.push(JSON.stringify(c)) });
+    ok(got.length === 2 && probes.every((x, i) => { const c = clone(st); E.advance(c, x); return JSON.stringify(c) === got[i]; }), 'a day together: every probe equals its own advance');
+    const next = clone(st); E.advance(next, probes[1]);
+    E.advance(st, probes[0]);
+    return { gain: st.bond - b1, before: b1 - b0, next: next.bond - st.bond };
+  };
+  const SOSO = { food: 45, water: 45, energy: 70, fun: 40, love: 45, litter: 60, coat: 60 };
+  const near = (st, t) => E.act(st, 'stroke', { region: 'back', along: true, speed: 300 }, t);
+  for (const [what, doIt, want] of [['nobody came', null, 0], ['only opened', (s, t) => E.act(s, 'opened', null, t), 0],
+    ['only the water and the litter', (s, t) => { E.act(s, 'water', null, t); E.act(s, 'cleanLitter', null, t); }, 0], ['stroked', near, 2],
+    ['played', (s, t) => E.act(s, 'play', 'mouse', t), 2], ['a minigame', (s, t) => E.minigameResult(s, 'mouse', 5, t), 2],
+    ['a treat', (s, t) => E.act(s, 'treat', null, t), 2], ['all of it', (s, t) => { near(s, t); E.act(s, 'play', 'mouse', t); E.act(s, 'treat', null, t); near(s, t + MIN); }, 2]]) {
+    const r = oneDay(SOSO, doIt);
+    ok(r.gain === want, `a middling day, ${what}: bond +${r.gain}, expected +${want}`);
+    ok(r.next <= 0, `a middling day, ${what}: nothing for the next day alone (${r.next})`);
+  }
+  ok(oneDay(SOSO, near, s => { s.ill = { kind: 'cold', since: s.t }; }).gain <= 0, 'an ill day gives nothing, also with strokes');
+  const low = { food: 0, water: 0, energy: 40, fun: 0, love: 0, litter: 0, coat: 0 };
+  ok(oneDay(low, near).gain === -5, 'a sad day still takes 5, a stroke does not hide it');
+  for (const l of E.LEVELS.slice(1, 3)) ok(Object.values(E.TRICKS).some(T => T.bond === l.min), `a trick needs exactly the bond of its level (${l.min}), so the bond floor keeps it`);
+}
+
+/* ---------- saves from before the faster start (levels at 100 and 300) ---------- */
+section('Older saves: a new level is told once, nothing is lost');
+{
+  const t0 = at(2026, 12, 20, 10), ups = r => r.events.filter(e => e.type === 'levelUp').map(e => e.level);
+  const OLD = [0, 100, 300, 600, 900], oldLevel = b => OLD.filter(m => b >= m).length - 1;
+  const older = (bond, lvl = oldLevel(bond)) => { const s = E.create(77, t0, 'Koxa'); s.bond = bond; s.lvl = lvl; return clone(s); };
+  for (const bond of [0, 29, 30, 99, 100, 150, 189, 190, 299, 300, 599, 600, 1000]) {
+    const was = oldLevel(bond), now = E.LEVELS.filter(l => bond >= l.min).length - 1, want = now > was ? String(now) : '';
+    for (const [how, go] of [['advance', s => E.advance(s, t0 + MIN)], ['act', s => E.act(s, 'opened', null, t0)], ['minigame', s => E.minigameResult(s, 'mouse', 5, t0)],
+      ['the clock moved back', s => E.advance(s, t0 - H)], ['a week away', s => E.advance(s, t0 + 7 * D)]]) {
+      const s = E.repair(older(bond), t0);
+      ok(s.bond === bond && s.lvl === was, `bond ${bond}: repair keeps the bond and the level (${s.bond}, ${s.lvl})`);
+      const first = ups(go(s)).join();
+      ok(first === want && s.lvl === now && s.lvl >= was, `bond ${bond}, ${how}: levelUp "${first}", expected "${want}", level ${s.lvl}`);
+      const again = E.repair(clone(s), s.t);
+      ok(ups(E.advance(again, again.t + MIN)).length === 0 && again.lvl === now, `bond ${bond}, ${how}: told only once`);
+    }
+    // all she could do before, she still can, also after a long neglect
+    const s = E.repair(older(bond), t0); E.advance(s, t0 + MIN);
+    for (let i = 1; i <= 12; i++) E.advance(s, s.t + 5 * D);
+    ok(s.lvl >= was && s.bond >= E.LEVELS[s.lvl].min, `bond ${bond}: the level holds after 60 days alone`);
+    const T = E.tricks(s).filter(x => x.available).map(x => x.id);
+    ok((was < 1 || T.includes('sedni')) && (was < 2 || T.includes('dejPac')), `bond ${bond}: the tricks of her level stay (${T.join()})`);
+  }
+  // learned tricks, things from the shop and the placed cat flap stay
+  const rich = older(300); rich.tricks = { sedni: { progress: 5, learned: t0 - D, shown: 0 }, dejPac: { progress: 3, learned: 0, shown: 0 } };
+  rich.owned.catFlap = true; rich.furniture.catFlap = { room: 'hall', x: 0.5, y: 0.5 };
+  E.repair(rich, t0); E.advance(rich, t0 + MIN);
+  ok(rich.tricks.sedni.learned === t0 - D && rich.tricks.dejPac.progress === 3 && rich.owned.catFlap && rich.furniture.catFlap && rich.lvl === 2, 'an older Kamarádka keeps her tricks, the training and the cat flap');
+  // a level without its bond (an older or broken save) is kept and the bond raised to it; a broken level comes from the bond
+  for (const [bond, lvl, bondAfter, lvlAfter] of [[5, 2, L2, 2], [150, 1, 150, 1], [350, 'x', 350, 2], [350, null, 350, 2], [350, -3, 350, 2], [350, 1.5, 350, 2], [950, undefined, 950, 4], [10, 99, 900, 4], [NaN, 1, L1, 1]]) {
+    const s = older(0); s.bond = bond; s.lvl = lvl; E.repair(s, t0);
+    const got = ups(E.advance(s, t0 + 1000));
+    ok(s.lvl === lvlAfter && s.bond === bondAfter && got.length <= 1, `broken level ${lvl} with bond ${bond}: level ${s.lvl}, bond ${s.bond}, ${got.length} levelUp`);
+  }
+  // the launcher's forecast from such a save
+  for (const bond of [30, 99, 190, 299]) {
+    const s = older(bond), T = [2, 5, 11, 26, 48].map(h => t0 + h * H), got = [];
+    E.advance(clone(s), T[T.length - 1], { at: T, fn: c => got.push(JSON.stringify(c)) });
+    ok(got.length === T.length && T.every((t, i) => { const c = clone(s); E.advance(c, t); return JSON.stringify(c) === got[i]; }), `bond ${bond}: every probe equals its own advance`);
+  }
+}
+
 /* ---------- 10. every Deníček entry is reachable ---------- */
 section('Deníček: every entry reachable');
 function discover(seed) {
@@ -574,12 +699,12 @@ section('Actions');
   let back = null; for (let t = t0; !back && t < t0 + 10 * H; t += 10 * MIN) back = E.advance(o, t).events.find(e => e.type === 'back');
   ok(back && back.minutes >= 120 && back.minutes <= 8 * 60 + 10, `she comes home by herself after 2–8 h (${back && back.minutes} min)`);
   // the bond: levels never lost
-  const bnd = E.create(15, t0, 'Koxa'); bnd.bond = 99;
+  const bnd = E.create(15, t0, 'Koxa'); bnd.bond = L1 - 1;
   bnd.needs.food = 20;
   const lu = feedNow(bnd, 'kibble', t0).find(e => e.type === 'levelUp');
-  ok(lu && lu.level === 1 && !('name' in lu) && E.bondLevel(bnd).next === 300, 'a satisfied want +1 bond (at the end of the meal), level up');
+  ok(lu && lu.level === 1 && !('name' in lu) && E.bondLevel(bnd).next === L2, 'a satisfied want +1 bond (at the end of the meal), level up');
   E.advance(bnd, bnd.t + 5 * D);
-  ok(bnd.bond >= 100, 'bond never falls below a level reached');
+  ok(bnd.bond >= L1 && bnd.lvl === 1, 'bond never falls below a level reached');
   // sleeping: refused, phases
   const z = E.create(16, at(2026, 11, 12, 21), 'Koxa'); E.advance(z, at(2026, 11, 13, 2));
   ok(z.asleep && E.act(z, 'play', 'mouse', z.t).events.some(e => e.type === 'refused' && e.reason === 'asleep'), 'asleep at night; play refused');
@@ -988,7 +1113,7 @@ section('Walks and postcards');
 {
   const t0 = at(2026, 6, 1, 10), st = E.create(8, t0, 'Koxa');
   const rr = E.act(st, 'letOut', null, t0).events[0];
-  ok(rr.type === 'refused' && rr.reason === 'walkBond' && rr.level === 2 && rr.min === 300 && !st.out, `letOut below bond 300: "${rr.reason}"`);
+  ok(rr.type === 'refused' && rr.reason === 'walkBond' && rr.level === 2 && rr.min === L2 && !st.out, `letOut below bond ${L2}: "${rr.reason}"`);
   friend(st);
   const seen = []; let presents = 0, nothing = 0, t = t0;
   for (let i = 0; i < 200; i++) {
@@ -1064,7 +1189,7 @@ section('Beds');
   ok(rp.beds.length === 6 && rp.beds.every(b => b === null) && JSON.stringify(rp.pantry) === '{"carrot":2}' && JSON.stringify(rp.presents) === '{"cone":2}' && rp.yard === null && rp.wet === 0, 'repair: beds, pantry, presents, yard, wet');
   const ok2 = clone(st); E.repair(ok2); ok(JSON.stringify(ok2) === JSON.stringify(st), 'a garden state is canonical');
   // a crop on a bed that is not open yet (a broken save: beds 5–6 below Parťačka) is dropped, the open beds keep theirs
-  const hb = clone(bp); hb.bond = 300; hb.lvl = 2; hb.beds[1] = clone(hb.beds[5]); hb.beds[4] = clone(hb.beds[5]);
+  const hb = clone(bp); hb.bond = L2; hb.lvl = 2; hb.beds[1] = clone(hb.beds[5]); hb.beds[4] = clone(hb.beds[5]);
   E.repair(hb);
   ok(E.bedCount(hb) === 4 && hb.beds.length === 6 && hb.beds[4] === null && hb.beds[5] === null && hb.beds[1] && hb.beds[1].crop === 'radish',
     'repair: crops on beds not open yet are dropped, the open ones kept');
@@ -1348,8 +1473,8 @@ section('Tricks');
   const t0 = at(2026, 6, 10, 10);
   const happy = s => Object.assign(s.needs, { food: 90, water: 90, fun: 90, love: 90, energy: 90, litter: 100, coat: 90 });
   const st = E.create(40, t0, 'Koxa'); happy(st); st.pamlsky = 100;
-  ok(E.act(st, 'train', { trick: 'sedni', cue: 'swipeUp' }, t0).events.some(e => e.type === 'trickRefused'), 'Sedni needs bond 100');
-  st.bond = 100; st.lvl = 1;
+  ok(E.act(st, 'train', { trick: 'sedni', cue: 'swipeUp' }, t0).events.some(e => e.type === 'trickRefused'), 'Sedni needs the bond of Známá');
+  st.bond = L1; st.lvl = 1;
   ok(E.act(st, 'train', { trick: 'sedni', cue: 'circle' }, t0).events.some(e => e.type === 'perform' && !e.ok && e.understood === false), 'a wrong cue: she does not understand');
   let tries = 0, t = t0;
   while (!(st.tricks.sedni && st.tricks.sedni.learned) && tries < 60) {
@@ -1359,7 +1484,7 @@ section('Tricks');
   ok(st.tricks.sedni.learned && st.tricks.sedni.progress === 5 && tries <= 40, `Sedni learned after ${tries} tries (5 rewarded performances)`);
   ok(st.pamlsky === 95, `each success cost a pamlsek (${st.pamlsky})`);
   // a late treat does not count; the two-step way (train, then the treat action) does
-  const s2 = E.create(41, t0, 'Koxa'); happy(s2); s2.bond = 300; s2.lvl = 2; s2.pamlsky = 50;
+  const s2 = E.create(41, t0, 'Koxa'); happy(s2); s2.bond = L2; s2.lvl = 2; s2.pamlsky = 50;
   let late = 0, timely = 0;
   for (let i = 0; i < 40; i++) {
     const tt = t0 + i * 10000; happy(s2);
@@ -1379,7 +1504,7 @@ section('Tricks');
   for (let i = 0; i < 10; i++) { happy(s2); for (const e of E.act(s2, 'showTrick', { trick: 'dejPac' }, s2.t + 1000).events) { if (e.type === 'perform' && e.ok) shown++; if (e.type === 'earned') earned += e.n; } }
   ok(shown >= 6 && earned === 1 && s2.pamlsky === p0 + 1 && s2.bond === b0 + 3, `shown ${shown}×: bond +${s2.bond - b0} and 1 pamlsek, only the first show of the day`);
   // sad: tricks fail
-  const sd = E.create(42, t0, 'Koxa'); Object.assign(sd.needs, { food: 5, water: 5, fun: 5, love: 5 }); sd.bond = 100; sd.lvl = 1; sd.tricks.sedni = { progress: 5, learned: t0, shown: 0 };
+  const sd = E.create(42, t0, 'Koxa'); Object.assign(sd.needs, { food: 5, water: 5, fun: 5, love: 5 }); sd.bond = L1; sd.lvl = 1; sd.tricks.sedni = { progress: 5, learned: t0, shown: 0 };
   let okSad = 0; for (let i = 0; i < 20; i++) if (E.act(sd, 'showTrick', { trick: 'sedni' }, t0 + i * 1000).events.some(e => e.type === 'perform' && e.ok)) okSad++;
   ok(okSad === 0, 'a sad cat does no tricks');
   ok(E.tricks(s2).length === 4 && E.tricks(s2).find(x => x.id === 'dejPac').learned && !E.tricks(s2).find(x => x.id === 'panacek').available, 'tricks(st) for the UI');
@@ -1420,16 +1545,16 @@ section('Review 2 regressions');
   for (let i = 0; i < 5; i++) for (const tt of [at(2026, 11, 12, 23, 57), at(2026, 11, 13, 0, 1)])
     for (const g of ['mouse', 'laserRun', 'feather']) E.minigameResult(m, g, 90, tt);
   ok(m.pamlsky - p0 <= 60, `#1 five clock round trips over midnight: ${m.pamlsky - p0} pamlsků (2 days × 30 at most)`);
-  const tr = E.create(9, at(2026, 6, 10, 23, 55), 'Koxa'); happy(tr); tr.bond = 100; tr.lvl = 1; tr.tricks.sedni = { progress: 5, learned: tr.t, shown: 0 };
+  const tr = E.create(9, at(2026, 6, 10, 23, 55), 'Koxa'); happy(tr); tr.bond = L1; tr.lvl = 1; tr.tricks.sedni = { progress: 5, learned: tr.t, shown: 0 };
   const q0 = tr.pamlsky;
   for (let i = 0; i < 10; i++) for (const tt of [at(2026, 6, 10, 23, 56), at(2026, 6, 11, 0, 1)]) for (let k = 0; k < 3; k++) { happy(tr); E.act(tr, 'showTrick', { trick: 'sedni' }, tt); }
-  ok(tr.pamlsky - q0 <= 2 && tr.bond <= 106, `#1 trick pay over 10 round trips: ${tr.pamlsky - q0} pamlsky, bond ${tr.bond}`);
+  ok(tr.pamlsky - q0 <= 2 && tr.bond <= L1 + 6, `#1 trick pay over 10 round trips: ${tr.pamlsky - q0} pamlsky, bond ${tr.bond}`);
   const rp = clone(m); rp.earnDay = { key: 20991231, n: 3 }; rp.tricks = { sedni: { progress: 5, learned: m.t, shown: 20991231 } }; E.repair(rp);
   ok(rp.earnDay.key <= 20261114 && rp.earnDay.n === E.EARN_CAP && rp.tricks.sedni.shown <= 20261114, '#1 repair: paid keys at most tomorrow (and then full)');
   // 2. showing a trick: bond +3 only once a trick a day
-  const b = E.create(5, at(2026, 11, 12, 10), 'Koxa'); b.bond = 100; b.lvl = 1; b.tricks.sedni = { progress: 5, learned: b.t, shown: 0 };
+  const b = E.create(5, at(2026, 11, 12, 10), 'Koxa'); b.bond = L1; b.lvl = 1; b.tricks.sedni = { progress: 5, learned: b.t, shown: 0 };
   for (let i = 0; i < 400; i++) { happy(b); E.act(b, 'showTrick', { trick: 'sedni' }, b.t + 2000); }
-  ok(b.bond === 103, `#2 400 shows in 13 min: bond ${b.bond} (+3 once)`);
+  ok(b.bond === L1 + 3, `#2 400 shows in 13 min: bond ${b.bond} (+3 once)`);
   // 3. no winter colds the player cannot prevent
   const fl = friend(E.create(7, at(2026, 12, 1, 8), 'Koxa')); fl.pamlsky = 200;
   E.act(fl, 'buy', 'catFlap', fl.t); E.act(fl, 'place', { id: 'catFlap', room: 'hall' }, fl.t);
@@ -1490,7 +1615,7 @@ section('Tricks feel');
   // a happy cat with a new trick performs most correct cues, and never refuses 4 in a row
   let okN = 0, n = 0, worstRun = 0;
   for (let s = 1; s <= 50; s++) {
-    const st = E.create(s, at(2026, 11, 12, 10), 'Koxa'); st.bond = 100; st.lvl = 1; st.pamlsky = 50;
+    const st = E.create(s, at(2026, 11, 12, 10), 'Koxa'); st.bond = L1; st.lvl = 1; st.pamlsky = 50;
     let run = 0;
     for (let i = 0; i < 4; i++) {
       happy(st); const ev = E.act(st, 'train', { trick: 'sedni', cue: 'swipeUp' }, st.t + 3000).events.find(e => e.type === 'perform');
@@ -1499,14 +1624,14 @@ section('Tricks feel');
   }
   ok(okN / n >= 0.55 && worstRun <= 2, `a new trick, happy cat, right cue: performed ${Math.round(100 * okN / n)} %, longest refusal run ${worstRun}`);
   // reasons: tired, grumpy; a wrong cue is not understood
-  const tired = E.create(3, at(2026, 11, 12, 10), 'Koxa'); tired.bond = 100; tired.lvl = 1; happy(tired); tired.needs.energy = 30;
-  const grumpy = E.create(3, at(2026, 11, 12, 10), 'Koxa'); grumpy.bond = 100; grumpy.lvl = 1; Object.assign(grumpy.needs, { food: 30, water: 30, fun: 30, love: 30, energy: 80 });
+  const tired = E.create(3, at(2026, 11, 12, 10), 'Koxa'); tired.bond = L1; tired.lvl = 1; happy(tired); tired.needs.energy = 30;
+  const grumpy = E.create(3, at(2026, 11, 12, 10), 'Koxa'); grumpy.bond = L1; grumpy.lvl = 1; Object.assign(grumpy.needs, { food: 30, water: 30, fun: 30, love: 30, energy: 80 });
   const reasons = st => { const r = new Set(); const e0 = st.needs.energy; for (let i = 0; i < 30; i++) { st.needs.energy = e0; const e = E.act(st, 'train', { trick: 'sedni', cue: 'swipeUp' }, st.t + 3000).events.find(x => x.type === 'perform'); if (e && !e.ok) r.add(e.reason); } return [...r]; };
   ok(reasons(tired).join() === 'tired' && reasons(grumpy).join() === 'grumpy', `refusal reasons: tired (${reasons(tired)}), grumpy (${reasons(grumpy)})`);
   const w = E.act(tired, 'train', { trick: 'sedni', cue: 'circle' }, tired.t).events.find(e => e.type === 'perform');
   ok(w && w.ok === false && w.understood === false && !w.reason, 'a wrong cue: not understood, no reason');
   // a learned trick: train answers trickLearned and takes no treat
-  const l = E.create(4, at(2026, 11, 12, 10), 'Koxa'); happy(l); l.bond = 100; l.lvl = 1; l.pamlsky = 10; l.tricks.sedni = { progress: 5, learned: l.t, shown: 0 };
+  const l = E.create(4, at(2026, 11, 12, 10), 'Koxa'); happy(l); l.bond = L1; l.lvl = 1; l.pamlsky = 10; l.tricks.sedni = { progress: 5, learned: l.t, shown: 0 };
   const lt = E.act(l, 'train', { trick: 'sedni', cue: 'swipeUp', treatAt: l.t + 500 }, l.t).events;
   ok(lt.some(e => e.type === 'trickLearned' && e.trick === 'sedni') && !lt.some(e => e.type === 'perform' || e.type === 'treat') && l.pamlsky === 10, 'training a learned trick: trickLearned, no pamlsek used');
   // presents in the accusative
@@ -2007,7 +2132,7 @@ section('Visitors 3');
   }
   // jealousy
   {
-    const jcat = (seed, lvl, garden = true, pal = 1.5) => { const r = visiting(seed, 'mourek', 0, pal, T0, garden); r.st.bond = [0, 100, 300][lvl]; r.st.lvl = lvl; return r; };
+    const jcat = (seed, lvl, garden = true, pal = 1.5) => { const r = visiting(seed, 'mourek', 0, pal, T0, garden); r.st.bond = E.LEVELS[lvl].min; r.st.lvl = lvl; return r; };
     // the twin is the same cat at the same moment, only further in the random stream (st.n), as other advance steps
     // would leave it: the answer must come from the moment, never from rnd(st)
     let jealous = 0, again = 0, drew = 0;
@@ -2247,7 +2372,7 @@ section('Visitors 3');
     let guests = 0, longGuest = 0, jealous = 0;
     for (const seed of [130, 131]) {
       const st = E.create(seed, at(2026, 5, 1, 7), 'Koxa'); st.owned.visitorBowl = true; st.furniture.visitorBowl = { room: 'garden', x: 0.5, y: 0.8 };
-      st.bond = 300; st.lvl = 2; st.pamlsky = 500;
+      st.bond = L2; st.lvl = 2; st.pamlsky = 500;
       for (const id of Object.keys(E.VISITORS)) st.visitors[id] = rec(4.5, 3.5);
       for (let t = st.t + 10 * MIN; t <= at(2026, 5, 31, 7); t += 10 * MIN) {
         const hr = new Date(t).getHours(), mi = new Date(t).getMinutes();
@@ -2276,7 +2401,7 @@ section('Visitors 3');
       let x = seed;
       const r = () => { x = (Math.imul(x ^ (x >>> 15), 0x2C1B3C6D) + 0x6D2B79F5) >>> 0; x ^= x >>> 12; return (x >>> 0) / 4294967296; };
       const pick = a => a[Math.floor(r() * a.length)];
-      const st = E.create(seed, at(2026, 6, 1, 16), 'Koxa'); st.bond = 300; st.lvl = 2; st.pamlsky = 40;
+      const st = E.create(seed, at(2026, 6, 1, 16), 'Koxa'); st.bond = L2; st.lvl = 2; st.pamlsky = 40;
       for (const id of Object.keys(E.VISITORS)) st.visitors[id] = rec(pick([0, 1.5, 4.75, 5]), pick([0, 2.5, 3, 4]));
       let t = st.t;
       const ids = Object.keys(E.VISITORS).concat('tom', null);
@@ -2444,7 +2569,7 @@ section('Visitors 4 (kittens)');
     let u = t; const probe = E.create(5, u, 'Koxa'); while (E.weather(u, probe) === 'rain') u += D;
     const st = bowl(E.create(5, u - 100 * D, 'Koxa'));
     E.advance(st, u - 100 * D + H); st.t = u; st.asleep = false; st.wokeAt = u; st.day = { key: Number(new Date(u).toISOString().slice(0, 10).replace(/-/g, '')), ms: 0, food: 0, mood: 0, minE: 100, treats: 0, ttreats: 0, q: false, acted: false };
-    basicCare(st, u); st.needs.energy = 90; st.lvl = 2; st.bond = 300; st.pamlsky = 20;
+    basicCare(st, u); st.needs.energy = 90; st.lvl = 2; st.bond = L2; st.pamlsky = 20;
     const b5 = midnight(u - 5 * D), b30 = midnight(u - 30 * D), b70 = midnight(u - 70 * D);
     st.kits = [
       { id: 'k1', mother: 'pacicka', name: 'Žofka', named: true, fem: true, coat: 'pacicka', born: b70, trait: 'greedy', solo: b70 + 22 * D },
@@ -4021,7 +4146,7 @@ section('Teasing');
 
   // with a visitor: while she sulks no joint act goes on and no jealousy starts
   {
-    const st = tc(42); E.act(st, 'goGarden', null, st.t); st.lvl = 1; st.bond = 100;
+    const st = tc(42); E.act(st, 'goGarden', null, st.t); st.lvl = 1; st.bond = L1;
     st.visitors.sedivka = { friend: 5, pal: 3.5, met: st.t, visits: 3, fed: 0 };
     st.visit = { id: 'sedivka', since: st.t, until: st.t + 2 * H, gain: 0, palGain: 0, greeted: true, act: { kind: 'snuggle', since: st.t, with: 'koxa' } };
     E.repair(st);
@@ -4406,7 +4531,7 @@ section('Input: pat runs, rhythm, sounds (the Input block)');
     // detach: the listeners go (and the run with them)
     S = setup(); S.tap(50, 50, 0); S.g.detach(); ok(!S.el.L.pointerdown && !S.el.L.pointerup, 'detach removes the listeners');
     // the Škádlení sounds: not meow kinds; null when unknown, before the first gesture, while off or hidden
-    eq(I.sound.FX, ['sneeze', 'splash', 'shake', 'clink'], 'I.sound.FX');
+    eq(I.sound.FX, ['sneeze', 'splash', 'shake', 'clink', 'scratch', 'thump', 'swish', 'knock', 'yawn', 'sniff', 'tweet'], 'I.sound.FX');
     ok(!I.sound.FX.some(k => I.sound.KINDS.includes(k)), 'the fx are not meow kinds');
     ok(I.sound.fx('sneeze') === null, 'before the first gesture: null');
     nav.userActivation.hasBeenActive = true;

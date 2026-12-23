@@ -26,10 +26,14 @@ h2{margin:24px 0 8px;font-size:18px}
 #gwalk{animation:gwalk 8.67s linear -3s infinite}
 @keyframes gwalk{from{left:-30%}to{left:100%}}
 .frame2 .kx-achoo{animation-delay:-.22s!important;animation-play-state:paused!important}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,150px);gap:6px}
+.aroom{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.only>:not(#alive){display:none}
 </style>
 </head>
 <body>
 <p>Dev sheet for <code>src/art.js</code>. Add <code>?still</code> to pause the animations.</p>
+<div id="alive"></div>
 <div id="out"></div>
 <script src="src/art.js"></script>
 <script src="src/engine.js"></script>
@@ -440,6 +444,58 @@ drawTease();
 for (const [box, cls] of [['boltf', 'boltf'], ['nomo', 'nomo']]) document.getElementById(box).onchange = e => document.getElementById('wxs').classList.toggle(cls, e.target.checked);
 if (/boltframe/.test(location.search)) { document.getElementById('boltf').checked = true; document.getElementById('wxs').classList.add('boltf'); }
 const st = document.getElementById('step'); st.oninput = () => { document.getElementById('gait').style.setProperty('--kx-step', st.value + 's'); document.getElementById('stepv').textContent = st.value + ' s'; };
+// "Koxa ožívá": every option of the release, 150 px a cat; "Přehrát" draws it again, so the one-time animations replay.
+// ?alive shows only this section
+function alive() {
+  const c = (svg, label, cls) => cell(svg, label, cls), cat = (p, o, l) => c(A.cat(p, o), l || p + ' ' + JSON.stringify(o).replace(/["{}]/g, ''));
+  const FACE = [{}, { gaze: [-4, 0] }, { gaze: [4, 3] }, { gaze: [0, -3] }, { tilt: 14 }, { tilt: -14 }, { eyes: 'huge' }, { eyes: 'half' }, { content: true }, { eyes: 'closed' }, { earTurn: 'L' }, { earTurn: 'R' }, { yawn: true }, { blep: true }, { nose: true }, { tip: true }, { quiver: true }];
+  let s = '<h2>Koxa ožívá <button id="aliveAgain">Přehrát</button> <button id="aliveLand">kx-land</button></h2>';
+  for (const p of ['sit', 'loaf', 'lapLoaf', 'inBox', 'window']) s += `<h3>${p}${p === 'window' ? ' (from behind: only tip and quiver change it)' : ''}</h3><div class="agrid">${FACE.map(o => cat(p, Object.assign({ mood: 'calm' }, o))).join('')}</div>`;
+  s += '<h3>Other moods and coats</h3><div class="agrid">' + [['sit', { mood: 'happy', gaze: [-3, 0] }], ['sit', { mood: 'happy', content: true }], ['sit', { mood: 'happy', yawn: true }], ['sit', { mood: 'sad', gaze: [3, 2] }], ['sit', { mood: 'grumpy', gaze: [3, 0] }], ['sit', { kit: 1, yawn: true }], ['sit', { kit: 1, eyes: 'huge', gaze: [2, 1] }], ['sit', { kit: 1, blep: true }]].map(([p, o]) => cat(p, o)).join('');
+  for (const [k, o] of [['liza', { yawn: true }], ['mourek', { yawn: true }], ['fousek', { gaze: [4, 3] }], ['liza', { eyes: 'half' }], ['ciperka', { blep: true }]]) s += c(A.neighbour(k, 'sit', o), k + ' ' + Object.keys(o));
+  s += '</div><h3>Washing, sleeping, tail</h3><div class="agrid">';
+  for (const g of ['lick', 'wipe', 'chest', 'freeze']) s += cat('groom', { groom: g });
+  for (const g of ['wipe', 'chest']) s += cat('groom', { groom: g, kit: 1 }) + c(A.neighbour('liza', 'groom', { groom: g }), 'liza ' + g);
+  s += cat('sleep', { tailNose: true }) + cat('lapCurl', { tailNose: true }) + cat('sleep', { tailNose: true, kit: 1 }) + c(A.neighbour('liza', 'sleep', { tailNose: true }), 'liza tailNose') + cat('sideLie', { asleep: true }) + cat('belly', { asleep: true });
+  for (const p of ['walk', 'trot', 'walk1', 'walk3']) s += cat(p, { mood: 'happy', tailUp: true });
+  s += '</div><h3>Lap: kneading, a paw over the finger (red: the finger, green: lapPaw)</h3><div class="agrid">';
+  s += cat('loaf', { knead: true }) + cat('lapLoaf', { knead: true, content: true }) + c(A.cat('lapLoaf', { knead: true, clothes: dress(...SETS[0]) }), 'knead, clothes') + cat('loaf', { knead: true, kit: 1 });
+  for (const [p, q] of [['lapLoaf', [60, 160]], ['lapLoaf', [40, 170]], ['lapLoaf', [110, 150]], ['lapLoaf', [70, 60]], ['lapCurl', [60, 170]], ['lapCurl', [110, 160]]]) {
+    const o = { mood: 'calm', pawOver: q }, l = A.lapPaw(p, o);
+    s += c(A.cat(p, o) + regOv([], null, [[...q, '#e00'], [...l, '#0a0']]), `${p} pawOver ${q}`);
+  }
+  s += '</div><h3>scratch</h3><div class="agrid">';
+  const dot = regOv([], null, [[...A.posePoints.scratch.paws, '#e00'], [...A.anchors.scratch, '#0a0']]);
+  s += c(A.cat('scratch', 'happy') + dot, 'scratch (red: posePoints, green: anchor)') + c(A.cat('scratch', 'calm') + regOv(A.regions('scratch', 'calm')), 'regions');
+  for (const o of [{ thin: true }, { chubby: true }, { wet: true }, { kit: 1 }, { kit: 0.4 }]) s += cat('scratch', o);
+  for (const q of SETS) s += c(A.cat('scratch', { clothes: dress(...q) }), 'clothes ' + q[0]);
+  for (const k of Object.keys(A.neighbours)) s += c(A.neighbour(k, 'scratch', {}), k);
+  s += '</div><h3>Things and effects</h3><div class="agrid">';
+  for (const k of ['tunnel', 'tunnelEyes', 'tunnelTail', 'lamp', 'lampOn']) s += c(A.item(k), k) + (k === 'lampOn' ? c(A.item(k), k, 'cottage') : '');
+  for (const k of ['ripple', 'fibre']) s += c(`<div style="width:60%;margin:auto;padding-top:20%">${A.fx(k)}</div>`, k, 'cottage') + c(`<div style="width:60%;margin:auto;padding-top:20%">${A.fx(k)}</div>`, k);
+  s += '</div><h3>Rooms</h3><div class="aroom">';
+  const KC = 1.06, box = (svg, x, y, w) => `<div style="position:absolute;left:${x / 4}%;top:${y / 6}%;width:${w / 4}%;aspect-ratio:1">${svg}</div>`;
+  const itemAt = (k, x, y) => { const w = A.itemSize[k].w; return box(A.item(k), x - w / 2, y - w * 0.9, w); };
+  const catAt = (p, o, x, y) => { const [ax, ay] = A.anchors[p] || [100, 186]; return box(A.cat(p, o), x - ax * KC, y - ay * KC, 200 * KC); };
+  // her paws on the post: the item's post point in room units, then her box so that posePoints lies on it
+  const atPost = (x, y, o) => { const w = A.itemSize.scratcher.w, q = A.itemPoints.scratcher.post, px = x - w / 2 + q.x / 100 * w, [ax] = A.anchors.scratch, [hx] = A.posePoints.scratch.paws; return itemAt('scratcher', x, y) + catAt('scratch', { mood: 'happy' }, px + (ax - hx) * KC, y); };
+  const rm = (o, l, on = '', inner = '') => `<div><div class="room ${on}">${A.room(o)}${inner}</div>${l}</div>`;
+  const day = { id: 'living', phase: 'day', season: 'autumn', sunX: 0.3 }, night = { id: 'living', phase: 'night', season: 'winter' }, eve = { id: 'living', phase: 'evening', season: 'autumn' };
+  s += rm(day, 'day: scratch at the post', '', atPost(110, 556)) + rm(night, 'night: scratch at the post', '', atPost(110, 556));
+  s += rm(eve, 'evening: lampOn, tunnelEyes', '', itemAt('lampOn', 70, 500) + itemAt('tunnelEyes', 190, 566)) + rm(day, 'tunnelTail', '', itemAt('lamp', 70, 500) + itemAt('tunnelTail', 190, 566));
+  s += rm(day, 'as it is') + rm(day, 'kx-on-pic', 'kx-on-pic') + rm(day, 'kx-on-curtR and L', 'kx-on-curtR kx-on-curtL') + rm(day, 'kx-on-ruff', 'kx-on-ruff') + rm(eve, 'kx-on-ruff, evening', 'kx-on-ruff', catAt('sit', { mood: 'calm', eyes: 'huge', ears: 'turned', tip: true }, 170, 556));
+  s += rm(Object.assign({ hide: 'curtain' }, day), 'the tent with kx-on-curtR', 'kx-on-curtR') + rm({ id: 'hall', phase: 'day', season: 'spring' }, 'hall') + rm({ id: 'hall', phase: 'day', season: 'spring' }, 'kx-on-shoe', 'kx-on-shoe');
+  s += rm({ id: 'hall', phase: 'night', season: 'winter' }, 'kx-on-shoe, night, yawn', 'kx-on-shoe', catAt('sit', { mood: 'calm', yawn: true }, 220, 556)) + rm(day, 'walk with the tail up', '', catAt('walk', { mood: 'happy', tailUp: true }, 200, 556));
+  return s + '</div>';
+}
+const aliveEl = document.getElementById('alive');
+const drawAlive = () => {
+  aliveEl.innerHTML = alive();
+  document.getElementById('aliveAgain').onclick = drawAlive;
+  document.getElementById('aliveLand').onclick = () => { aliveEl.classList.remove('kx-land'); void aliveEl.offsetWidth; aliveEl.classList.add('kx-land'); setTimeout(() => aliveEl.classList.remove('kx-land'), 700); };
+};
+drawAlive();
+if (/alive/.test(location.search)) document.body.classList.add('only');
 </script>
 </body>
 </html>

@@ -293,7 +293,7 @@ function KockaEngine() {
   const CALL = deep({ happy: 0.8, lvl: 2, base: 0.3, perLvl: 0.075, mood: { happy: 0.15, calm: 0.1 }, max: 0.6, ignore: 0.3, slow: [10, 40], after: 3000 });
   // a visitor seen through the window when it arrives (awake at home), by day phase; else she hears it about 10 min later
   const NOTICE = deep({ morning: 0.6, day: 0.6, evening: 0.4, night: 0.2, hear: 10 });
-  const WALK_BOND = 2;             // toulky (letOut) from bond level Kamarádka (300)
+  const WALK_BOND = 2;             // toulky (letOut) from bond level Kamarádka (190)
   // toys: the four she has from the start (one is her favourite), and shop toys (bought: 'owned'); base = its kind
   const TOYS = deep({
     mouse: {}, feather: {},
@@ -367,7 +367,7 @@ function KockaEngine() {
   const EARN_CAP = 30;
   // Výcvik: bond needed (the value), the cue gesture the Input sends; 5 rewarded performances = learned
   const TRICKS = deep({
-    sedni: { bond: 100, cue: 'swipeUp' }, dejPac: { bond: 300, cue: 'tapPaw' },
+    sedni: { bond: 30, cue: 'swipeUp' }, dejPac: { bond: 190, cue: 'tapPaw' },   // = the mins of levels 1 and 2 (LEVELS)
     otocSe: { bond: 500, cue: 'circle' }, panacek: { bond: 750, cue: 'swipeUp2' },
   });
   const TRICK_N = 5, TREAT_WINDOW = 1500;
@@ -389,7 +389,10 @@ function KockaEngine() {
     wakesEarly: {}, box: {}, socks: {}, tap: {},
   });
   const ILLS = deep({ fleas: {}, tummy: {}, cold: {} });
-  const LEVELS = deep([{ min: 0 }, { min: 100 }, { min: 300 }, { min: 600 }, { min: 900 }]);
+  const DAY_WITH = 2;              // the bond of a day with a middling mood on which the player was with her (endDay)
+  // Známá after about a week, Kamarádka in week 4 with normal care (the faster start of 2026-12-23; before 100 and 300).
+  // Only ever lower a min: a saved level is kept, its bond is raised to the min
+  const LEVELS = deep([{ min: 0 }, { min: 30 }, { min: 190 }, { min: 600 }, { min: 900 }]);
   const HOLIDAYS = deep({
     advent: { prop: 'wreath' }, mikulas: { prop: 'stocking' },
     vanoce: { prop: 'tree' }, silvestr: { prop: 'fireworks' },
@@ -738,7 +741,7 @@ function KockaEngine() {
     st.weight = num(st.weight, 4.2, 3.0, 5.6);
     st.bond = num(st.bond, 0, 0, 1000);
     st.lvl = Number.isInteger(st.lvl) ? clamp(st.lvl, 0, LEVELS.length - 1) : 0;
-    st.lvl = Math.max(st.lvl, levelOf(st.bond)); st.bond = Math.max(st.bond, LEVELS[st.lvl].min);
+    st.bond = Math.max(st.bond, LEVELS[st.lvl].min);   // a level under her bond is raised by syncLevel, which tells the player
     st.pamlsky = Math.floor(num(st.pamlsky, 0, 0, 99999));
     st.asleep = st.asleep === true;
     st.sleepAt = past(st.sleepAt, 0); st.wokeAt = past(st.wokeAt, t);
@@ -1193,6 +1196,10 @@ function KockaEngine() {
   /* --- bond, diary --- */
   function addBond(st, d, ev) {
     st.bond = clamp(st.bond + d, LEVELS[st.lvl].min, 1000);
+    syncLevel(st, ev);
+  }
+  // the level her bond has reached; also a save from before the mins fell (LEVELS) gets its new level told, once
+  function syncLevel(st, ev) {
     const l = levelOf(st.bond);
     if (l > st.lvl) { st.lvl = l; ev.push({ type: 'levelUp', level: l }); }
   }
@@ -1537,6 +1544,9 @@ function KockaEngine() {
     ev.push({ type: 'weighed', kg: st.weight, delta: r2(st.weight - w0) });
     find(st, 'weight', st.t, ev);
     if (md >= 30) addBond(st, 5, ev); else if (md < -30) addBond(st, -5, ev);
+    // a so-so day (a bowl of granule once a day): a little, when the player played with her, cuddled her or gave her
+    // a treat (filling the bowls alone is not enough); not while she is ill
+    else if (!st.ill && (D.treats > 0 || dkey(st.playAt) === D.key)) addBond(st, DAY_WITH, ev);
     // a cold: 5 % a winter day when she was very tired (energy < 20)
     const [y, m, d] = [Math.floor(D.key / 10000), Math.floor(D.key / 100) % 100 - 1, D.key % 100];
     if ((m === 11 || m <= 1) && D.minE < 20 && rndDay(st, dayNo(y, m, d), 3) < 0.05) getIll(st, 'cold', st.t, ev);
@@ -1990,8 +2000,9 @@ function KockaEngine() {
   // advance from the same start to that time alone would leave her (the same steps, then the same tidying at the end).
   // Only for times more than an hour after the start: a shorter advance is "watching" and steps differently. The launcher's
   // forecast uses it to get many times in one pass.
-  function advance(st, now, probe) {
+  function advance(st, now, probe) {   // act, minigameResult and consumeTreats start with it, so with syncLevel too
     const ev = [];
+    syncLevel(st, ev);
     if (typeof now !== 'number' || !Number.isFinite(now) || now < T_MIN || now > T_MAX) return { st, events: ev };   // a broken clock
     if (now <= st.t) { shiftTimes(st, now); ensurePlan(st); return { st, events: ev }; }   // the clock moved back: nothing happens
     const start = st.t, gap = now - start, watching = gap <= HOUR, seen = gap <= SEEN;

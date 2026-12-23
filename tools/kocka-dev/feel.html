@@ -72,7 +72,8 @@
 <section>
   <h2>1. Hlazení, drbání, zvednutí</h2>
   <p class="note">Hlaď po srsti (zelená), proti srsti (červená), napříč (žlutá). Dvěma prsty drbej hlavu sem a tam.
-    Podrž prst na kočce, zvedni ji a pusť nad místem.</p>
+    Podrž prst na kočce, zvedni ji a pusť nad místem. Podrž prst mimo kočku: řádek pod plochou ukáže, jak podržení
+    začalo (<code>longpress</code>) a jak skončilo (<code>longpressEnd</code>, <code>cancel hold</code>).</p>
   <div class="area" id="careArea">
     <div id="catBox"><div id="catArt"></div><svg id="regions"></svg></div>
     <div class="tgt" data-t="pelisek" style="left:2%">Pelíšek</div>
@@ -80,6 +81,7 @@
     <div class="tgt" data-t="gauc" style="left:67%">Gauč</div>
   </div>
   <div class="row"><button id="tgRegions" aria-pressed="true">Oblasti a srst</button><select id="pose" aria-label="Póza"></select><span class="stat" id="careStat"></span></div>
+  <div class="row"><span class="stat" id="holdStat">podržení: zatím žádné</span></div>
 </section>
 
 <section>
@@ -133,10 +135,11 @@
     <button data-meow="grumpy">mrzutá</button><button data-meow="sad">smutná</button><button data-meow="want">chce něco</button>
     <button data-meow="offended">uražená</button></div>
   <div class="row"><button id="purr" aria-pressed="false">Předení</button>
-    <label class="stat">síla <input type="range" id="purrInt" min="0" max="1" step="0.05" value="0.6"></label></div>
+    <label class="stat">síla <input type="range" id="purrInt" min="0" max="1" step="0.05" value="0.6"></label>
+    <button id="purrPulse" aria-pressed="false">Hnětení (vlna 0,7 s)</button></div>
   <h2 style="margin-top:12px">Vibrace a vypínače</h2>
   <div class="row"><button id="sndOn" aria-pressed="true">Zvuky</button><button id="vibOn" aria-pressed="true">Vibrace</button>
-    <button data-buzz="tap">Ťuk</button><button data-buzz="purr">Vrnění</button><button data-buzz="bite">Kousnutí</button></div>
+    <button data-buzz="tap">Ťuk</button><button data-buzz="purr">Vrnění</button><button data-buzz="bite">Kousnutí</button><button data-buzz="knead">Hnětení</button></div>
 </section>
 
 <section>
@@ -177,8 +180,10 @@
   <div class="row"><select id="patPose" aria-label="Póza Koxy"></select><button id="patCancel">Ukončit řadu</button>
     <span class="stat" id="patStat">ťukni na kočku</span></div>
   <pre class="stat" id="patList"></pre>
-  <h2 style="margin-top:10px">Zvuky škádlení</h2>
+  <h2 style="margin-top:10px">Zvuky škádlení, věcí a pokoje</h2>
+  <p class="note">Každé zahrání je trochu jiné. Dupot z vedlejšího pokoje je tlumený a tišší.</p>
   <div class="row" id="fxBtns"></div>
+  <div class="row"><button data-fx="thump" data-o='{"n":8,"far":1}'>Dupot z vedlejšího pokoje</button><button id="fxStop">Utnout</button></div>
   <div class="row"><span class="stat" id="fxStat"></span></div>
 </section>
 
@@ -296,6 +301,8 @@ function flash(reg, cls) {
 }
 let purrT = 0, grab = null;
 function purrFor(ms) { I.sound.purr(true); $('#purr').setAttribute('aria-pressed', 'true'); clearTimeout(purrT); purrT = setTimeout(() => { I.sound.purr(false); $('#purr').setAttribute('aria-pressed', 'false'); }, ms); }
+let holdT = 0;
+const holdStat = s => { $('#holdStat').textContent = 'podržení: ' + s; };
 const careStat = { along: 0, against: 0, sideways: 0, rough: 0, scratch: 0 };
 function showCare() { $('#careStat').textContent = Object.entries(careStat).map(([k, v]) => `${k} ${v}`).join(' · '); }
 I.attach(careArea, {
@@ -306,6 +313,9 @@ I.attach(careArea, {
   hitTarget: (x, y) => tgtAt(careArea, careTargets, x, y),
   on(ev) {
     log(ev, 'care');
+    if (ev.type === 'longpress') { holdT = performance.now(); holdStat(`longpress na ${Math.round(ev.x)}, ${Math.round(ev.y)} …`); I.vibrate('tap'); }
+    else if (ev.type === 'longpressEnd') holdStat(`longpressEnd po ${Math.round(performance.now() - holdT)} ms, ${ev.moved ? 'prst odjel' : 'prst se zvedl'}`);
+    if (ev.type === 'cancel' && ev.what === 'hold') { holdStat('cancel hold (dotek vzal prohlížeč)'); return; }
     if (ev.type === 'stroke') {
       careStat[ev.along]++; if (ev.rough) careStat.rough++;
       flash(ev.region, ev.along);
@@ -418,8 +428,13 @@ $('#rand5').onclick = () => {
   sayStat(list.join(' · '));
   list.forEach((k, i) => setTimeout(() => I.sound.say(k), i * 1500));
 };
-$('#purr').onclick = e => { I.sound.unlock(); const on = !I.sound.purring(); I.sound.purr(on, +$('#purrInt').value); e.currentTarget.setAttribute('aria-pressed', on); };
-$('#purrInt').oninput = e => { if (I.sound.purring()) I.sound.purr(true, +e.target.value); };
+const purrOpts = () => ($('#purrPulse').getAttribute('aria-pressed') === 'true' ? { pulse: 0.7 } : {});
+$('#purrPulse').onclick = e => {
+  e.currentTarget.setAttribute('aria-pressed', e.currentTarget.getAttribute('aria-pressed') !== 'true');
+  if (I.sound.purring()) I.sound.purr(true, +$('#purrInt').value, purrOpts());
+};
+$('#purr').onclick = e => { I.sound.unlock(); const on = !I.sound.purring(); I.sound.purr(on, +$('#purrInt').value, purrOpts()); e.currentTarget.setAttribute('aria-pressed', on); };
+$('#purrInt').oninput = e => { if (I.sound.purring()) I.sound.purr(true, +e.target.value, purrOpts()); };
 $('#sndOn').onclick = e => { const on = !I.sound.enabled(); I.sound.setEnabled(on); e.currentTarget.setAttribute('aria-pressed', on); };
 /* ---------- 7b. A/B: Koxa's voice and the older one (the neighbour cats) ---------- */
 const AB_KINDS = I.sound.KINDS.filter(k => k !== 'purr');
@@ -551,14 +566,17 @@ const patCtl = I.attach(patArea, {
   },
 });
 $('#patCancel').onclick = () => { patCtl.cancel(); if (patOn) patLine('— řada skončila (cancel)'); patOn = false; patBig.textContent = ''; };
-const FX_NAME = { sneeze: 'Kýchnutí', splash: 'Šplouchnutí vody', shake: 'Otřepání', clink: 'Cinknutí plecháčku' };
+const FX_NAME = { sneeze: 'Kýchnutí', splash: 'Šplouchnutí vody', shake: 'Otřepání', clink: 'Cinknutí plecháčku',
+  scratch: 'Škrábání o sisal', thump: 'Dupot', swish: 'Závěs', knock: 'Ťuknutí do dřeva', yawn: 'Zívnutí', sniff: 'Čmuchání', tweet: 'Ptáček' };
 $('#fxBtns').innerHTML = (I.sound.FX || []).map(k => `<button data-fx="${k}">${FX_NAME[k] || k}</button>`).join('');
 document.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => {
   I.sound.unlock();
-  const r = I.sound.fx(b.dataset.fx);
+  const r = I.sound.fx(b.dataset.fx, JSON.parse(b.dataset.o || '{}'));
   $('#fxStat').textContent = `${b.dataset.fx}: ${r ? 'hraje' : 'ticho'}`;
   log({ type: 'fx', name: b.dataset.fx, ok: !!r }, 'sound');
 });
+
+$('#fxStop').onclick = () => I.sound.fxStop();
 
 /* ---------- Animation ---------- */
 let lastT = performance.now();

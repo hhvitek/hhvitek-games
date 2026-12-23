@@ -8,7 +8,13 @@
 // ≤ 0.9), rms (of that part; ~0 = silent), f0 (Hz at 25 / 50 / 75 % of it, autocorrelation, 0 = unvoiced), cent (the
 // spectral centroid in Hz at 10 points over time: the mouth opening and closing shows as a rise and fall), am (the
 // amplitude modulation 12–45 Hz over the middle 60 % and its strength 0…1: the rolled "rrr" of chirp / trill and the purr's
-// pulses, ~20–30 Hz). Problems (CLIP, SILENT) are listed at the end.
+// pulses, ~20–30 Hz). The effects (I.sound.FX, the loudest of 5 renders) are measured before the
+// master and the limiter, which offline still swallows the first 10 ms, so a clink's or a knock's onset; also: phone (dB: the loudest 50 ms without
+// what lies under 300 Hz, about what a phone's speaker plays), env (loudness at 10 points, 0–9), bands (% of the energy
+// under 300 / 1000 / 2000 / 4000 Hz and above). For the kneading purr swell: how deep its loudness swells every 0.7 s against the
+// same purr without the pulse (0…1).
+// Problems (CLIP, SILENT, a computed effect louder than the clink, a kneading purr without its swell) are listed at the
+// end.
 async (page) => {
   const BASE = (/^http:\/\/(localhost|127\.0\.0\.1):\d+\//.exec(page.url()) || ['http://localhost:8765/'])[0];
   await page.goto(BASE + 'tools/kocka-dev/feel.html');
@@ -92,6 +98,32 @@ async (page) => {
         am: amRate(x, Math.round(a + 0.2 * len), Math.round(b - 0.2 * len)),
       };
     };
+    // the envelope in steps of ms: the RMS of each step
+    const envelope = (x, a, b, step) => { const e = []; for (let i = a; i < b; i += step) { let s = 0; const z = Math.min(b, i + step); for (let j = i; j < z; j++) s += x[j] * x[j]; e.push(Math.sqrt(s / (z - i))); } return e; };
+    const measureFx = (name, data) => {
+      const m = measure(name, data), th = m.peak * 0.01;
+      const a = data.findIndex(v => Math.abs(v) >= th), b = a + Math.round(m.dur * RATE);
+      const e = envelope(data, a, b, Math.ceil((b - a) / 10)), top = Math.max(...e);
+      m.env = e.map(v => Math.round(v / top * 9)).join('');
+      // two one-pole high-passes at 300 Hz
+      const k = Math.exp(-2 * Math.PI * 300 / RATE), hp = Float32Array.from(data);
+      for (let pass = 0; pass < 2; pass++) { let px = 0, y = 0; for (let i = 0; i < hp.length; i++) { const v = hp[i]; y = k * (y + v - px); px = v; hp[i] = y; } }
+      m.phone = Math.round(200 * Math.log10(Math.max(...envelope(hp, a, b, Math.round(0.05 * RATE))) + 1e-9)) / 10;
+      const N = 65536, re = new Float64Array(N), im = new Float64Array(N), bands = [0, 0, 0, 0, 0];
+      for (let i = 0; i < N && i < data.length; i++) re[i] = data[i];
+      fft(re, im);
+      for (let i = 1; i < N / 2; i++) { const f = i * RATE / N; bands[f < 300 ? 0 : f < 1000 ? 1 : f < 2000 ? 2 : f < 4000 ? 3 : 4] += re[i] * re[i] + im[i] * im[i]; }
+      const sum = bands.reduce((p, q) => p + q, 0);
+      m.bands = bands.map(v => Math.round(v / sum * 100));
+      return m;
+    };
+    const swell = (data, steady, secs) => {
+      const env = x => envelope(x, Math.round(0.5 * RATE), Math.round((0.5 + 4 * secs) * RATE), Math.round(0.02 * RATE)), s = env(steady);
+      const e = env(data).map((v, i) => v / (s[i] + 1e-9));
+      let re = 0, im = 0, sum = 0;
+      e.forEach((v, i) => { const w = 2 * Math.PI * i * 0.02 / secs; re += v * Math.cos(w); im += v * Math.sin(w); sum += v; });
+      return +(2 * Math.hypot(re, im) / sum).toFixed(2);
+    };
     const out = [];
     for (const kind of S.KINDS) {
       if (kind === 'purr') continue;
@@ -104,14 +136,29 @@ async (page) => {
         try { const r = await S.render('purr', RATE, { voice, intensity }); out.push(measure(`purr ${intensity}/${voice}`, r.data)); } catch (e) { out.push({ name: `purr/${voice}`, error: e.message }); }
       }
     }
+    {
+      const o = { intensity: 0.7, raw: true }, steady = await S.render('purr', RATE, o), r = await S.render('purr', RATE, Object.assign({ pulse: 0.7 }, o));
+      out.push(Object.assign(measure('purr kneading', r.data), { swell: swell(r.data, steady.data, 0.7) }));
+    }
+    const FX = S.FX.map(k => [k, k, {}]).concat([['thump', 'thump far', { far: 1, n: 8 }]]);
+    for (const [kind, name, o] of FX) {
+      try {
+        let best = null;
+        for (let i = 0; i < 5; i++) { const m = measureFx(name, (await S.render(kind, RATE, Object.assign({ raw: true }, o))).data); if (!best || m.peak > best.peak) best = m; }
+        out.push(best);
+      } catch (e) { out.push({ name, error: e.message }); }
+    }
     return out;
   });
-  const problems = [];
+  const problems = [], clink = rows.find(r => r.name === 'clink'), NODES = ['sneeze', 'splash', 'shake', 'clink'];
   const lines = rows.map(r => {
     if (r.error) { problems.push(`${r.name}: ${r.error}`); return `${r.name}: ERROR ${r.error}`; }
     if (r.peak > 0.9) problems.push(`${r.name}: CLIP peak ${r.peak}`);
-    if (r.rms < 0.005) problems.push(`${r.name}: SILENT rms ${r.rms}`);
-    return `${r.name.padEnd(18)} dur ${r.dur.toFixed(2)}  peak ${r.peak.toFixed(2)}  rms ${r.rms.toFixed(3)}  f0 ${r.f0.join('/')}  am ${r.am[0]}Hz ${r.am[1]}  cent ${r.cent.join(' ')}`;
+    if (r.rms < (r.env ? 0.0015 : 0.005)) problems.push(`${r.name}: SILENT rms ${r.rms}`);
+    if (r.env && !NODES.includes(r.name) && r.peak >= clink.peak) problems.push(`${r.name}: LOUD peak ${r.peak}, the clink ${clink.peak}`);
+    if (r.name === 'purr kneading' && r.swell < 0.2) problems.push(`${r.name}: no swell (${r.swell})`);
+    const more = r.env ? `  phone ${r.phone} dB  env ${r.env}  bands ${r.bands.join('/')}` : r.swell != null ? `  swell ${r.swell}` : '';
+    return `${r.name.padEnd(18)} dur ${r.dur.toFixed(2)}  peak ${r.peak.toFixed(2)}  rms ${r.rms.toFixed(3)}  f0 ${r.f0.join('/')}  am ${r.am[0]}Hz ${r.am[1]}  cent ${r.cent.join(' ')}${more}`;
   });
   return lines.join('\n') + '\n' + (problems.length ? 'PROBLEMS:\n' + problems.join('\n') : 'no clipping, nothing silent');
 }

@@ -32,9 +32,13 @@
 //                pointer released (or taken by the browser) without a tap (fingers that were only ignored, a resting
 //                thumb or a third finger, do not count), setMode(), cancel() and detach(). Two fingers that overlap in
 //                time on Koxa are a scratch (no taps) as before; taps that do not overlap form a run like any taps.
-//     longpress  { x, y }                          LONG_MS still, not on Koxa and not on an item
-//     pickup     { x, y }                          LONG_MS still on Koxa (rubbing over HOLD_PATH px or turning back
-//                                                  HOLD_REVERSALS times is not still); then:
+//     longpress  { x, y, id }                      LONG_MS still, not on Koxa and not on an item; then exactly one of:
+//     longpressEnd { x, y, moved, id }                 … the finger lifted (moved false) or drifted over HOLD_DRIFT px from
+//                                                  where it pressed (moved true; that finger does nothing any more)
+//                                                  or cancel { what: 'hold', id }; id = the finger's pointerId
+//     pickup     { x, y, region }                  LONG_MS still on Koxa (rubbing over HOLD_PATH px or turning back
+//                                                  HOLD_REVERSALS times is not still); region = the one under the
+//                                                  finger ({ id, fur } or null); then:
 //     carry      { x, y, target }                  … while she is carried
 //     drop       { x, y, target }                  … released (target from hitTarget(x, y, 'cat'))
 //     stroke     { region, along, speed, rough, x, y, dx, dy }   'care' only, every stroke step of path (and the
@@ -64,7 +68,8 @@
 //                                                  'short' | 'notStraight' | 'notRound' | 'tooSmall' (dx, dy = net move)
 //   In 'train' a swipe may take up to TRAIN_SWIPE_MS (elsewhere SWIPE_MS).
 //     pdown / pmove / pup { id, x, y, t }           'minigame' only (pup has cancel: true when the browser took it)
-//     cancel     { what: 'drag'|'carry', item }    the browser took the pointer, or setMode/detach mid-gesture
+//     cancel     { what: 'drag'|'carry'|'hold', item }   the browser took the pointer, or setMode/cancel/detach
+//                                                  mid-gesture ('hold' has no item)
 //
 // Tilt:   I.tilt.start(onTilt, onState), stop(), level(), askPermission() → Promise(state), state()
 //   onTilt({ ax, ay }) on every sensor reading: −1…1 in screen axes (x right, y down; the sine of the tilt from the
@@ -75,17 +80,20 @@
 //   Call it from a tap. Loudness only (RMS of an AnalyserNode), nothing is recorded, stored or sent. onLevel(0…1)
 //   every MIC_POLL_MS; onCall() when the level stays ≥ threshold for MIC_CALL_MS (then MIC_COOLDOWN_MS pause).
 //   States 'off'|'ask'|'ok'|'denied'|'none'. The tracks are released on stop(), on maxMs and when the page hides.
-// Sound:  I.sound.meow(mood) → variant, say(kind) → kind|null, purr(on, intensity 0…1), nom(), hiss(), chirp(),
-//   fx(name) → name|null, FX, setEnabled(bool), unlock(), KINDS, last(), purring(), enabled(), hush() (stops every
-//   purr), render(kind, rate?, { voice, intensity, raw }) → Promise({ data, rate, params }) (offline, for tests).
-//   meow() picks a variant fitting the mood ('happy'|'calm'|'grumpy'|'sad'|'want'|'offended'), never the same twice in
-//   a row; kinds: mew, meow, demand, plaintive, chirp, trill, question, yowl, hiss, purr, nom, lap; every call is
-//   randomized (pitch, length, contour, articulation, loudness). purr(true, x) while purring only changes the
-//   intensity. WebAudio, no files: Koxa's voice is computed sample by sample (a glottal source through a nasal
-//   pole-zero pair and four moving formants, SPEC §12a). I.sound.other is the neighbour cats' voice (the older node
-//   synthesis, so a visitor never sounds like Koxa): other.meow(mood or kind, { pitch }) → kind, other.say(kind,
-//   { pitch }) → kind|null, other.purr(on, intensity), other.purring(), other.render(kind, rate?, o); its purr runs
-//   beside Koxa's. fx(name): one Škádlení effect (SPEC §13.1), FX = ['sneeze', 'splash', 'shake', 'clink'],
+// Sound:  I.sound.meow(mood) → variant, say(kind) → kind|null, purr(on, intensity 0…1, { pulse }), nom(), hiss(),
+//   chirp(), fx(name, o) → name|null, fxStop() (cuts the computed effects short), FX, setEnabled(bool), unlock(),
+//   KINDS, last(), purring(), enabled(), hush() (stops every purr and the computed effects), render(kind, rate?, {
+//   voice, intensity, pulse, raw, … the effect's own options }) → Promise({ data, rate, params }) (offline, for
+//   tests). meow() picks a variant fitting the mood ('happy'|'calm'|'grumpy'|'sad'|'want'|'offended'), never the same
+//   twice in a row; kinds: mew, meow, demand, plaintive, chirp, trill, question, yowl, hiss, purr, nom, lap; every
+//   call is randomized (pitch, length, contour, articulation, loudness). purr(true, x) while purring only changes the
+//   intensity; pulse = seconds of one swell (kneading: 0.7), without it the purr is steady. WebAudio, no files: Koxa's
+//   voice is computed sample by sample (a glottal source through a nasal pole-zero pair and four moving formants, SPEC
+//   §12a). I.sound.other is the neighbour cats' voice (the older node synthesis, so a visitor never sounds like Koxa):
+//   other.meow(mood or kind, { pitch }) → kind, other.say(kind, { pitch }) → kind|null, other.purr(on, intensity),
+//   other.purring(), other.render(kind, rate?, o); its purr runs beside Koxa's. fx(name, o): one effect, FX = sneeze,
+//   splash, shake, clink (nodes, SPEC §13.1) and the computed scratch (o.n strokes, 4: claws on sisal), thump (o.n paw
+//   beats of a gallop, 6; o.far 0…1: from another room), swish (a curtain), knock (wood), yawn, sniff, tweet;
 //   randomized a little every time; they are not meow kinds (never in KINDS); null when the name is unknown or the
 //   sound is silent (the same gates as say). The AudioContext is created on the first user gesture (attach() calls
 //   unlock() on taps; call it from your own buttons too). Silent when disabled, before any gesture and while the page
@@ -97,7 +105,8 @@
 //   isDoubleSwipe([{ dir, t }]), classifyCue(samples, t0?) → { type: 'circle'|'swipe'|'miss', dir?, reason?, dx, dy },
 //   voiceParams(kind, rnd?) (one randomized call of the older voice), pickKind(mood, last, rnd?), callParams(kind, rnd?)
 //   and synthCall(p, rate?, rnd?) → Float32Array (one call of Koxa's voice), synthPurr(rate?, rnd?, cycles?) →
-//   { smooth, rough, seconds }, synthHiss(rate?, rnd?) → Float32Array,
+//   { smooth, rough, seconds }, synthHiss(rate?, rnd?) → Float32Array, synthFx(name, rate?, rnd?, o?) → Float32Array
+//   (one computed effect),
 //   rhythm(times) → { n, ms, cv } (ascending tap times in ms: n = count, ms = the mean interval rounded, cv = its
 //   population standard deviation / mean rounded to 0.01; fewer than 2 times → ms 0, cv 0)
 //   samples = [{ x, y, t }] with t in ms. I.T = all thresholds.
@@ -105,7 +114,7 @@ function KockaInput() {
   'use strict';
   /* SPEC §7 thresholds (px are CSS px, times ms, speeds px/s) */
   const T = {
-    SLOP: 10, LONG_MS: 450, HOLD_PATH: 25, HOLD_JITTER: 3, HOLD_REVERSALS: 2,
+    SLOP: 10, LONG_MS: 450, HOLD_PATH: 25, HOLD_JITTER: 3, HOLD_REVERSALS: 2, HOLD_DRIFT: 24,
     STROKE_STEP: 40, STROKE_STEP_MIN: 24, STROKE_STEP_REL: 0.12, STROKE_TAIL: 20,
     STROKE_SLOW: 120, STROKE_FAST: 900, ALONG_COS: 0.5,
     SCRATCH_WINDOW: 1200, SCRATCH_REVERSALS: 3, SCRATCH_EMIT_MS: 1000, REVERSAL_MIN: 5, SCRATCH_IDLE_MS: 400,
@@ -120,7 +129,7 @@ function KockaInput() {
     MIC_CALL_LEVEL: 0.6, MIC_CALL_MS: 250, MIC_COOLDOWN_MS: 1500, MIC_POLL_MS: 50, MIC_FLOOR_DB: -60,
     PAT_GAP: 900, PAT_NEAR: 24, PAT_WINDOW: 6, PESTER_GAP: 250,
   };
-  const BUZZ = { tap: 10, purr: [6, 60, 6, 60, 6, 60, 6], bite: 70, call: [20, 80, 20] };
+  const BUZZ = { tap: 10, purr: [6, 60, 6, 60, 6, 60, 6], bite: 70, call: [20, 80, 20], knead: [8, 340, 8, 340, 8] };
   const IGNORE = 'button,a,input,select,textarea,label,[data-no-gesture]';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -424,8 +433,13 @@ function KockaInput() {
     function capture(e) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
     function longPress(P) {
       if (ptrs.get(P.id) !== P || P.kind !== 'pending' || P.moved || P.rubbed) return;
-      if (P.cat) { P.kind = 'carry'; emit('pickup', { x: P.x, y: P.y }); }
-      else { P.kind = 'held'; emit('longpress', { x: P.x, y: P.y }); }
+      if (P.cat) { P.kind = 'carry'; emit('pickup', { x: P.x, y: P.y, region: region(P.x, P.y) }); }
+      else { P.kind = 'held'; emit('longpress', { x: P.x, y: P.y, id: P.id }); }
+    }
+    // a held finger lifted or drifted away: the long press is over (idle first: a cancel() in the handler ends it once)
+    function holdEnd(P) {
+      P.kind = 'idle';
+      emit('longpressEnd', { id: P.id, x: P.x, y: P.y, moved: Math.hypot(P.x - P.x0, P.y - P.y0) > T.HOLD_DRIFT });
     }
     function move(e) {
       const P = ptrs.get(e.pointerId);
@@ -456,7 +470,8 @@ function KockaInput() {
         if (mode === 'care') P.seg.regs.push(region(x, y));
         if (P.rs) P.seg = { x, y, t, path: 0, regs: [] };   // rubbing: no strokes meanwhile
         else if (P.seg.path >= stepLen()) strokeEnd(P, x, y, t);
-      } else if (P.kind === 'drag') emit('dragMove', { item: P.item, x, y, target: target(x, y, P.item) });
+      } else if (P.kind === 'held') { if (Math.hypot(x - P.x0, y - P.y0) > T.HOLD_DRIFT) holdEnd(P); }
+      else if (P.kind === 'drag') emit('dragMove', { item: P.item, x, y, target: target(x, y, P.item) });
       else if (P.kind === 'carry') emit('carry', { x, y, target: target(x, y, 'cat') });
       else if (P.kind === 'scratch') {
         P.pts.push({ x, y, t });
@@ -581,6 +596,7 @@ function KockaInput() {
         if (!tg && v.speed > T.FLICK_MIN && canFlick(P.item)) emit('flick', { item: P.item, x, y, vx: v.vx, vy: v.vy });
         else emit('dragEnd', { item: P.item, x, y, target: tg });
       } else if (P.kind === 'carry') emit('drop', { x, y, target: target(x, y, 'cat') });
+      else if (P.kind === 'held') holdEnd(P);
       else if (P.kind === 'scratch') endScratch(t);
     }
     function tapped(P, x, y, t) {
@@ -623,6 +639,7 @@ function KockaInput() {
       endRub(P);
       if (P.kind === 'drag') emit('cancel', { what: 'drag', item: P.item });
       else if (P.kind === 'carry') emit('cancel', { what: 'carry', item: 'cat' });
+      else if (P.kind === 'held') { P.kind = 'idle'; emit('cancel', { what: 'hold', id: P.id }); }
       else if (P.kind === 'laser') emit('laser', { x: P.x, y: P.y, on: false });
       else if (P.kind === 'scratch') endScratch(P.t);
     }
@@ -1152,6 +1169,114 @@ function KockaInput() {
     return normalize(soft(out, 2), 0.8);
   }
 
+  /* Computed effects of her things and of the room: short, quiet (their peaks stay below the clink's) */
+  // a two-pole band-pass whose centre moves: fAt(seconds) → Hz (0 dB at the peak)
+  function sweep(x, fAt, q, R) {
+    const y = new Float32Array(x.length);
+    let k = null, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      if (i % 16 === 0) k = biquad('bandpass', fAt(i / R), q, R);
+      const v = k[0] * x[i] + k[2] * x2 - k[3] * y1 - k[4] * y2;
+      x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+    }
+    return y;
+  }
+  const count = (n, d) => clamp(Math.round(Number(n)) || d, 1, 12);
+  // each gives the sound at any scale; synthFx() brings it to its peak. r(a, b) = random, noi() = white noise −1…1
+  const FX_SYNTH = {
+    // claws pulled down a sisal post: every stroke is a run of tiny snags (a claw catches a fibre and slips) over a soft
+    // rasp, 2–4 kHz, falling in pitch and loudness as the paw slows; the two paws sound a little different
+    scratch(R, r, noi, o) {
+      const n = count(o.n, 4), x = new Float32Array(Math.ceil((n * 0.6 - 0.1) * R)), top = [r(3500, 3900), r(3200, 3600)];
+      for (let k = 0; k < n; k++) {
+        const t0 = k * 0.6, d = 0.45 * r(0.94, 1.04), lvl = r(0.8, 1);
+        const env = t => lvl * ease(clamp(t / 0.025, 0, 1)) * (1 - 0.6 * t / d) * ease(clamp((d - t) / 0.06, 0, 1));
+        for (let i = 0; i < d * R; i++) x[Math.round(t0 * R) + i] += noi() * 0.09 * env(i / R);
+        for (let t = r(0, 0.01); t < d; t += r(0.009, 0.024) * (1 + 0.6 * t / d)) {
+          const a = env(t) * r(0.3, 1), tau = r(0.0015, 0.004) * R, i0 = Math.round((t0 + t) * R);
+          for (let j = 0; j < tau * 5 && i0 + j < x.length; j++) x[i0 + j] += noi() * a * Math.exp(-j / tau);
+        }
+      }
+      return soft(sweep(x, t => { const k = Math.min(n - 1, Math.floor(t / 0.6)); return top[k % 2] * (1 - 0.4 * Math.min(1, (t - k * 0.6) / 0.45)); }, 1.6, R), 1.6);
+    },
+    // a gallop on a wooden floor: soft beats in pairs (the second foot of a pair lands early), each a low thud, the
+    // boards answering at about 330 Hz (a phone's speaker plays hardly anything lower) and a short dull click
+    thump(R, r, noi, o) {
+      const n = count(o.n, 6), x = new Float32Array(Math.ceil(((n - 1) * 0.17 + 0.17) * R)), click = new Float32Array(x.length);
+      const f0 = r(84, 96), fb = r(310, 350), far = clamp(Number(o.far) || 0, 0, 1);
+      for (let k = 0; k < n; k++) {
+        const t0 = k * 0.17 - (k % 2 ? 0.045 : 0) + (k ? r(-0.008, 0.008) : 0), a = (k % 2 ? 0.8 : 1) * r(0.88, 1), p = r(0.95, 1.05);
+        const i0 = Math.round(t0 * R);
+        for (let i = 0; i < 0.16 * R && i0 + i < x.length; i++) {
+          const t = i / R, on = ease(Math.min(1, t / 0.003));
+          x[i0 + i] += a * on * (0.7 * Math.sin(TAU * p * (f0 * t + 0.5 * (1 - Math.exp(-t / 0.012)))) * Math.exp(-t / 0.032) +
+            Math.sin(TAU * p * fb * t) * Math.exp(-t / 0.018));
+          click[i0 + i] += a * on * noi() * Math.exp(-t / 0.004);
+        }
+      }
+      filt(click, biquad('bandpass', 1200, 0.8, R), 1.8, x);
+      return far ? filt(x, biquad('lowpass', 4000 * Math.pow(0.15, far), 0.7, R)) : x;
+    },
+    // a curtain pulled along its rod: one soft breath of noise, its band sliding down
+    swish(R, r, noi) {
+      const d = 0.35 * r(0.92, 1.1), x = new Float32Array(Math.ceil(d * R)), top = r(3200, 3900), pk = r(0.25, 0.35);
+      for (let i = 0; i < x.length; i++) { const u = i / x.length; x[i] = noi() * ease(u < pk ? u / pk : (1 - u) / (1 - pk)); }
+      return sweep(x, t => top * Math.pow(0.24, t / d), 0.9, R);
+    },
+    // a knuckle on wood: two damped partials and the tick of the contact
+    knock(R, r, noi) {
+      const x = new Float32Array(Math.ceil(0.13 * R)), f = r(390, 460), g = f * r(2.55, 2.8), tick = new Float32Array(x.length);
+      for (let i = 0; i < x.length; i++) {
+        const t = i / R, on = ease(Math.min(1, t / 0.0015));
+        x[i] = on * ease(Math.min(1, (0.13 - t) / 0.02)) * (Math.sin(TAU * f * t) * Math.exp(-t / 0.026) + 0.5 * Math.sin(TAU * g * t) * Math.exp(-t / 0.012));
+        tick[i] = noi() * Math.exp(-t / 0.0015);
+      }
+      return filt(tick, biquad('bandpass', 2200, 0.8, R), 0.5, x);
+    },
+    // a yawn: only breath through her open mouth, "haaa-ou": it opens fast, the vowel falls as it closes
+    yawn(R, r, noi) {
+      const d = 0.9 * r(0.92, 1.1), size = r(0.95, 1.05), x = new Float32Array(Math.ceil(d * R)), out = new Float32Array(x.length);
+      for (let i = 0; i < x.length; i++) { const u = i / x.length; x[i] = noi() * (u < 0.3 ? ease(u / 0.3) : Math.pow(ease((1 - u) / 0.7), 0.8)); }
+      const path = ['e', 'a', 'a', 'o', 'u'], at = [0, 0.25, 0.45, 0.75, 1];
+      [1, 0.7, 0.12].forEach((g, k) => {
+        const F = at.map((u, i) => [u, CAT_VOWEL[path[i]].f[k] * size]), y = sweep(x, t => track(F, t / d), 6, R);
+        for (let i = 0; i < y.length; i++) out[i] += g * y[i];
+      });
+      return out;
+    },
+    // sniff-sniff: two short puffs of air through the nose, each cut off at its loudest
+    sniff(R, r, noi) {
+      const x = new Float32Array(Math.ceil(0.25 * R)), f = [r(2300, 2800), r(2600, 3200)], t1 = r(0.14, 0.17);
+      [0, t1].forEach((t0, k) => {
+        const d = 0.07 * r(0.92, 1.1), a = k ? r(0.75, 0.95) : 1, i0 = Math.round(t0 * R);
+        for (let i = 0; i < d * R && i0 + i < x.length; i++) { const u = i / (d * R); x[i0 + i] = a * noi() * ease(u < 0.65 ? u / 0.65 : (1 - u) / 0.35); }
+      });
+      return sweep(x, t => (t < t1 - 0.02 ? f[0] : f[1]), 1.1, R);
+    },
+    // a small bird: two whistled chirps, the first up, the second down, 3–5 kHz
+    tweet(R, r) {
+      const x = new Float32Array(Math.ceil(0.27 * R)), s = r(0.94, 1.06), t1 = r(0.13, 0.15);
+      [[0, 0.08, 3300, 4600, 0.85], [t1, 0.1, 4700, 3400, 1]].forEach(([t0, len, fa, fb, a]) => {
+        const d = len * r(0.92, 1.1), i0 = Math.round(t0 * R);
+        let ph = 0;
+        for (let i = 0; i < d * R && i0 + i < x.length; i++) {
+          const u = i / (d * R);
+          ph += TAU * s * (fa + (fb - fa) * ease(u)) / R;
+          x[i0 + i] += a * Math.sin(ph) * ease(u < 0.25 ? u / 0.25 : (1 - u) / 0.75);
+        }
+      });
+      return x;
+    },
+  };
+  const FX_PEAK = { scratch: 0.115, thump: 0.125, swish: 0.075, knock: 0.12, yawn: 0.065, sniff: 0.07, tweet: 0.04 };
+  // synthFx(name, rate, rnd, o) → Float32Array: one computed effect, a little different every time; null for an unknown name
+  function synthFx(name, R = 22050, rnd = Math.random, o = {}) {
+    if (!Object.prototype.hasOwnProperty.call(FX_SYNTH, name)) return null;
+    const r = (a, b) => a + (b - a) * rnd(), x = FX_SYNTH[name](R, r, () => rnd() * 2 - 1, o || {});
+    const far = name === 'thump' ? clamp(Number(o && o.far) || 0, 0, 1) : 0;
+    return normalize(x, FX_PEAK[name] * r(0.85, 1) * Math.pow(10, -12 * far / 20));   // far away: also 12 dB quieter
+  }
+
   const sound = (() => {
     let enabled = true, lastKind = null, lastSaid = null, otherLast = null, purrCache = null;
     const ready = () => { const c = enabled && !document.hidden ? getCtx() : null; if (c) warm(c); return c; };
@@ -1379,13 +1504,22 @@ function KockaInput() {
       ding(t + r(0.1, 0.14), a * r(0.4, 0.55), base * r(0.97, 1.03));
     }
     const FX_AT = { sneeze: sneezeAt, splash: splashAt, shake: shakeAt, clink: clinkAt };
-    const FX = Object.keys(FX_AT);
-    // fx(name): one Škádlení effect; returns the name, or null when unknown or silent (off, before a gesture, hidden)
-    function fx(name) {
+    const FX = Object.keys(FX_AT).concat(Object.keys(FX_SYNTH));
+    const fxLive = new Set();                                 // the computed effects still playing: { s, g }
+    // fx(name, o): one effect; returns the name, or null when unknown or silent (off, before a gesture, hidden)
+    function fx(name, o = {}) {
       if (!FX.includes(name)) return null;
       const c = ready(); if (!c) return null;
-      FX_AT[name](c, c.currentTime + 0.02);
+      const t = c.currentTime + 0.02;
+      if (FX_AT[name]) { FX_AT[name](c, t); return name; }
+      const R = rateOf(c), g = c.createGain(), s = playBuf(c, synthFx(name, R, Math.random, o), R, t, g), live = { s, g };
+      g.connect(master); fxLive.add(live); s.onended = () => fxLive.delete(live);
       return name;
+    }
+    // a scene cut short: scratching or a gallop must not play on without her
+    function fxStop() {
+      for (const { s, g } of fxLive) { try { const t = ctx.currentTime; rampTo(g.gain, t, 0, 0.05); s.stop(t + 0.06); } catch (e) {} }
+      fxLive.clear();
     }
 
     // ramps a param from wherever its automation is at t (also in the middle of a ramp: no click) to val in dur s
@@ -1394,25 +1528,36 @@ function KockaInput() {
       else { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); }
       g.linearRampToValueAtTime(val, t + dur);
     }
-    /* Purring: one controller per voice; build(c, x, dest) → { level(x), stop(t?) } */
+    /* Purring: one controller per voice; build(c, x, dest, offset, pulse) → { level(x, pulse), stop(t?) } */
     function purrer(build) {
       let nodes = null;
-      function purr(onOff, intensity = 0.6) {
-        const x = clamp(Number(intensity) || 0, 0, 1);
+      function purr(onOff, intensity = 0.6, o = {}) {
+        const x = clamp(Number(intensity) || 0, 0, 1), pulse = o && o.pulse > 0 ? clamp(+o.pulse, 0.2, 5) : 0;
         if (!onOff) { if (!nodes) return; const n = nodes; nodes = null; try { n.stop(); } catch (e) {} return; }
-        if (nodes) { nodes.level(x); return; }                 // already purring: only the intensity changes
+        if (nodes) { nodes.level(x, pulse); return; }          // already purring: only the intensity and the swell change
         const c = ready(); if (!c) return;
-        nodes = build(c, x, master);
+        nodes = build(c, x, master, undefined, pulse);
       }
       return { purr, on: () => !!nodes };
     }
-    // Koxa's purr: the two layers of synthPurr looped together; the intensity sets the loudness and how rough it is
-    function koxaPurr(c, x, dest, offset) {
+    // Koxa's purr: the two layers of synthPurr looped together; the intensity sets the loudness and how rough it is;
+    // pulse > 0 (s): the whole purr swells and sinks once per pulse (she kneads to it)
+    function koxaPurr(c, x, dest, offset, pulse = 0) {
       const R = purrRate(c);
       if (!purrCache || purrCache.rate !== R) purrCache = Object.assign(synthPurr(R), { rate: R });
       const buf = purrCache;
       const t0 = c.currentTime, out = c.createGain(), at = offset != null ? offset : Math.random() * buf.seconds;
-      out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(1, t0 + 0.35); out.connect(dest);
+      out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(1, t0 + 0.35);
+      const swell = c.createGain(); out.connect(swell); swell.connect(dest);
+      let lfo = null, depth = null, now = 0;
+      function setPulse(p) {
+        if (p === now) return;
+        const t = c.currentTime;
+        if (!lfo) { lfo = c.createOscillator(); depth = c.createGain(); depth.gain.value = 0; lfo.connect(depth); depth.connect(swell.gain); lfo.frequency.value = 1 / p; lfo.start(t); }
+        else if (p) lfo.frequency.setValueAtTime(1 / p, t);
+        rampTo(depth.gain, t, p ? 0.32 : 0, 0.3); rampTo(swell.gain, t, p ? 0.68 : 1, 0.3);   // between 0.36 and 1
+        now = p;
+      }
       const layer = data => {
         const b = c.createBuffer(1, data.length, R); b.getChannelData(0).set(data);
         const s = c.createBufferSource(), g = c.createGain();
@@ -1423,14 +1568,16 @@ function KockaInput() {
       const gains = v => { const lvl = 0.45 + 0.55 * v; return [lvl * 0.75, lvl * 0.55 * (0.15 + 0.85 * v)]; };
       const [a0, b0] = gains(x);
       S.g.gain.value = a0; Rg.g.gain.value = b0;
+      setPulse(pulse);
       return {
-        level(v) {
+        level(v, p = 0) {
+          setPulse(p);
           const t = c.currentTime, [a, b] = gains(v);
           rampTo(S.g.gain, t, a, 0.4); rampTo(Rg.g.gain, t, b, 0.4);
         },
         stop(t = c.currentTime) {
           rampTo(out.gain, t, 0, 0.3);
-          S.s.stop(t + 0.35); Rg.s.stop(t + 0.35);
+          S.s.stop(t + 0.35); Rg.s.stop(t + 0.35); if (lfo) lfo.stop(t + 0.35);
           // now and then the next purr gets new breaths
           if (c === ctx && Math.random() < 0.5) idle(() => { if (purrCache === buf) purrCache = Object.assign(synthPurr(R), { rate: R }); });
         },
@@ -1483,7 +1630,7 @@ function KockaInput() {
       };
     }
     const koxaP = purrer(koxaPurr), otherP = purrer(oldPurr);
-    // purr(on, intensity 0…1): Koxa's purr; purr(true, x) while purring only changes the intensity
+    // purr(on, intensity 0…1, { pulse }): Koxa's purr; purr(true, x, o) while purring only changes the intensity and the swell
     const purr = koxaP.purr;
 
     // say(kind): one sound of that variant in Koxa's voice, randomized every time; returns the kind (or null when silent)
@@ -1537,32 +1684,35 @@ function KockaInput() {
 
     // tests and tuning: renders one sound offline through the same master and limiter →
     // Promise({ data: Float32Array, rate, params }). kind: a KINDS name or an fx name; o.voice 'other' = the older
-    // voice; o.intensity for 'purr' (4 s); o.raw = without the master and limiter
+    // voice; o.intensity and o.pulse for 'purr' (4 s); o.raw = without the master and limiter; o goes to a computed effect
     function render(kind, rate = 22050, o = {}) {
       const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!OAC) return Promise.reject(new Error('no OfflineAudioContext'));
       const old = o.voice === 'other';
+      const own = synthFx(kind, rate, Math.random, o);
       let p = null, secs = 1.5;
       if (kind === 'purr') secs = 4.5;
+      else if (own) secs = own.length / rate + 0.3;
       else if (!FX.includes(kind) && kind !== 'hiss' && kind !== 'nom') { p = old ? voiceParams(kind) : callParams(kind); secs = p.d + 1.3; }
       const oc = new OAC(1, Math.ceil(rate * secs), rate), dest = o.raw ? oc.destination : chain(oc);
-      if (FX.includes(kind)) FX_AT[kind](oc, 0.01, dest);
+      if (own) playBuf(oc, own, rate, 0.01, dest);
+      else if (FX.includes(kind)) FX_AT[kind](oc, 0.01, dest);
       else if (kind === 'nom') nomAt(oc, 0.01, dest);
       else if (kind === 'hiss') { if (old) hissAt(oc, 0.01, dest); else playBuf(oc, synthHiss(rate), rate, 0.01, dest); }
       else if (kind === 'purr') {
         const x = o.intensity != null ? clamp(+o.intensity || 0, 0, 1) : 0.6;
-        const nd = old ? oldPurr(oc, x, dest) : koxaPurr(oc, x, dest, 0);
+        const nd = old ? oldPurr(oc, x, dest) : koxaPurr(oc, x, dest, 0, o.pulse > 0 ? clamp(+o.pulse, 0.2, 5) : 0);
         nd.stop(4.0);
       } else if (old) voice(oc, p, 0.01, dest);
       else playBuf(oc, synthCall(p, rate), rate, 0.01, dest);
       return oc.startRendering().then(b => ({ data: b.getChannelData(0), rate, params: p }));
     }
     const nom = () => say('nom'), hiss = () => say('hiss'), chirp = () => say('chirp');
-    // stops both purrs (sound off, the page hidden)
-    function hush() { koxaP.purr(false); otherP.purr(false); }
+    // stops both purrs and the computed effects (sound off, the page hidden)
+    function hush() { koxaP.purr(false); otherP.purr(false); fxStop(); }
     function setEnabled(b) { enabled = !!b; if (!enabled) hush(); }
     function unlock() { if (enabled) ready(); }
-    return { meow, say, purr, nom, hiss, chirp, fx, FX, setEnabled, unlock, render, KINDS, other, hush,
+    return { meow, say, purr, nom, hiss, chirp, fx, fxStop, FX, setEnabled, unlock, render, KINDS, other, hush,
       enabled: () => enabled, purring: () => koxaP.on(), last: () => lastSaid };
   })();
 
@@ -1652,5 +1802,5 @@ function KockaInput() {
 
   return { attach, tilt, mic, sound, vibrate, setVibrate, BUZZ, T,
     classifyStroke, reversals, isScratch, flickVelocity, follow, stepToy, strokeStepFor, holdMoved, majorityRegion, isRub, isCircle, isDoubleSwipe, classifyCue,
-    rhythm, voiceParams, pickKind, VOWEL, VARIANT, callParams, synthCall, synthPurr, synthHiss, CALL, CAT_VOWEL };
+    rhythm, voiceParams, pickKind, VOWEL, VARIANT, callParams, synthCall, synthPurr, synthHiss, synthFx, CALL, CAT_VOWEL };
 }
