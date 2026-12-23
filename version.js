@@ -1,7 +1,17 @@
 // The app version, shown in the launcher's Nastavení and used by sw.js to name its cache.
 // Written by tools/release.js from CHANGELOG.md: never edit by hand.
-globalThis.APP_VERSION = { version: '1.0.40', date: '2026-12-23' };
+globalThis.APP_VERSION = { version: '1.0.41', date: '2026-12-23' };
 globalThis.APP_CHANGES = [
+  {
+    "version": "1.0.41",
+    "date": "2026-12-23",
+    "items": [
+      "**Kočka: zavři oči.** Potáhni prstem od horního okraje obrázku dolů a zavřeš oči. Když je necháš zavřené asi vteřinu, Koxa ti pomalu mrkne zpátky.",
+      "**Kočka: Cukr, káva, limonáda.** Koxa tě občas pozve ke hře. Dokud se nedíváš, plíží se blíž, a jakmile oči otevřeš, ani se nehne. Pokaždé ji najdeš jinde a jinak to i skončí.",
+      "Kočka: za okno v obýváku přiletí sýkora a Koxa na ni drkotá zuby.",
+      "Kočka: Koxe už občas na chvilku nezmizí zornička ani zrzavá lysinka."
+    ]
+  },
   {
     "version": "1.0.40",
     "date": "2026-12-23",
