@@ -172,18 +172,39 @@ const results = runs.map(s => randomRun(s, 60));
 {
   const seen = {};
   for (const j of results) for (const evs of JSON.parse(j).events) for (const e of evs) seen[e.type] = (seen[e.type] || 0) + 1;
-  const need = ['pat', 'blowUp', 'trap', 'boop', 'swat', 'splash', 'sulk', 'cross', 'sulkEnd', 'crossEnd', 'reconcile', 'payback'];
-  console.log(`  teasing in the fuzz: ${need.map(k => `${k} ${seen[k] || 0}`).join(', ')}`);
+  // the frequent ones only: a rare one comes or not by chance with every change of the engine, see the made-up situations below
+  const need = ['pat', 'blowUp', 'trap', 'boop', 'swat', 'splash', 'sulk', 'cross', 'sulkEnd', 'crossEnd', 'payback'], rare = ['reconcile', 'kidPlay'];
+  console.log(`  teasing in the fuzz: ${need.concat(rare).map(k => `${k} ${seen[k] || 0}`).join(', ')}`);
   ok(need.every(k => seen[k] > 0), `the random runs meet the teasing events (missing: ${need.filter(k => !seen[k]).join(', ')})`);
   const play = ['hide', 'seekFound', 'seekMiss', 'unhide', 'catch', 'praised', 'catchSnub', 'leafJump'];
   console.log(`  play in the fuzz: ${play.map(k => `${k} ${seen[k] || 0}`).join(', ')}`);
   ok(['unhide', 'seekFound', 'seekMiss', 'praised', 'catchSnub'].every(k => seen[k] > 0), 'the random runs meet hide and seek and the catch');
   // Anička (Phase 4) and the guest at an opening (4b)
-  const kidNeed = ['kidArrive', 'kidAct', 'kidLeave', 'kidTalk', 'kidPlay', 'kidNoticed'];
+  const kidNeed = ['kidArrive', 'kidAct', 'kidLeave'];
   let kidPhotos = 0;
   for (const j of results) for (const evs of JSON.parse(j).events) for (const e of evs) if (e.type === 'photo' && e.kid) kidPhotos++;
   console.log(`  Anička in the fuzz: ${kidNeed.map(k => `${k} ${seen[k] || 0}`).join(', ')}, photos ${kidPhotos}`);
   ok(kidNeed.every(k => seen[k] > 0) && kidPhotos > 0, `the random runs meet Anička's events (missing: ${kidNeed.filter(k => !seen[k]).join(', ')})`);
+  // the rare ones on the same worn states after 60 random days, in a situation that must bring them
+  let made = 0, talk = 0, played = 0, noticed = 0;
+  for (const j of results) {
+    const day = JSON.parse(j).st; E.repair(day);
+    const d = new Date(day.t + D), at15 = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 15).getTime(); E.advance(day, at15);
+    // awake at home, well and free
+    const free = () => { const s = clone(day); Object.assign(s, { asleep: false, wakeAt: 0, wokeAt: s.t - H, napAt: s.t + 3 * H, sleepPlace: null, out: null, yard: null, lap: null, held: null, hide: null, catch: null, visit: null, guest: null, due: null, meal: null, drink: null, ill: null, scared: 0, jealous: null, off: { until: 0, turned: false } }); for (const n of Object.keys(s.needs)) s.needs[n] = 80; Object.assign(s.tease, { kind: null, until: 0 }); s.kid.visit = null; s.kid.day = 0; E.repair(s); return s; };
+    const s = free(); Object.assign(s.tease, { kind: 'sulk', until: s.t + 3 * MIN }); E.repair(s);
+    if (E.act(s, 'stroke', { region: 'back', along: true, speed: 300 }, s.t).events.some(e => e.type === 'reconcile')) made++;
+    invariants(s, 'made up after 60 random days');
+    const k = free(); k.kid.visit = { since: k.t - MIN, until: k.t + 40 * MIN, where: 'house', act: { kind: 'stroke', since: k.t, with: 'koxa' } }; E.repair(k);
+    if (E.act(k, 'kidTalk', null, k.t + 1000).events.some(e => e.type === 'kidTalk')) talk++;
+    if (E.act(k, 'kidFeather', {}, k.t + 1000).events.some(e => e.type === 'kidPlay' && e.koxa)) played++;
+    const g = free(); g.kid.visit = { since: g.t, until: g.t + 58 * MIN, where: 'garden', act: { kind: 'call', since: g.t, with: null } }; E.setWx(g, { city: 'praha', at: g.t, h0: Math.floor(g.t / H) * H - 2 * H, w: 'c'.repeat(12), t: Array(12).fill(18) }); E.repair(g);
+    for (let i = 0; i < 100; i++) if (E.advance(g, g.t + 30000).events.some(e => e.type === 'kidNoticed')) { noticed++; break; }
+  }
+  const all = results.length;
+  ok(made === all, `a sulk and a stroke along the fur: made up (${made}/${all})`);
+  ok(talk === all && played === all, `Anička with a free Koxa: they talk and play with the feather (${talk}, ${played}/${all})`);
+  ok(noticed >= all - 1, `Koxa at home notices Anička in the garden (${noticed}/${all})`);
 }
 
 /* ---------- 2. determinism ---------- */
@@ -5384,13 +5405,89 @@ section('Anička');
     ok(why(base(), k => { k.tease.kind = 'sulk'; k.tease.until = k.t + 3 * MIN; }) === 'noMood', 'sulking: noMood');
     // kidLap: not while she only lies there awake; found once she sleeps on Anička's lap
     const l = visitAt(koxa(33, t0, { needs: { energy: 80 } }), 'house', 'lap');
-    for (let l0 = l.t, x = l0 + MIN; x <= l0 + 4 * MIN; x += MIN) E.advance(l, x);
+    E.advance(l, l.t + 50000);   // a lap lasts at least a minute
     ok(!l.diary.kidLap, 'awake on her lap: not in the Deníček yet');
     if (l.kid.visit && l.kid.visit.act.kind === 'lap') {
       l.asleep = true; l.sleepAt = l.t; l.wakeAt = l.t + H; l.napAt = 0;
-      E.advance(l, l.t + MIN);
+      E.advance(l, l.t + 5000);
       ok(l.diary.kidLap && E.diary(l).find(e => e.id === 'kidLap').info.where === 'house', 'asleep on her lap: kidLap (house)');
-    } else ok(false, 'the lap act lasted 4 minutes');
+    } else ok(false, 'the lap act lasted 50 seconds');
+  }
+
+  // 7c. a living Anička (2026-12-24): short acts, she lets Koxa be, a lap for an awake Koxa, the end of the act for the page
+  {
+    const t0 = at(2026, 6, 1, 14), put = (k, kind, o = {}) => {
+      k.kid.visit = Object.assign({ since: k.t - MIN, until: k.t + 40 * MIN, where: 'house', act: Object.assign({ kind, since: k.t, with: E.KID_ACTS[kind].with ? 'koxa' : null }, o.act), fx: { love: 0, fun: 0, energy: 0 }, fg: 0, play: 0, talk: -1, noticed: k.t }, o.visit);
+      k.kid.met = k.kid.visit.since; k.kid.visits = 1; k.kid.day = 0; E.repair(k); return k;
+    };
+    const nextAct = k => { const a0 = E.kid(k).actSince; for (let i = 0; i < 900; i++) { E.advance(k, k.t + 1000); const i2 = E.kid(k); if (!i2.here || i2.actSince !== a0) return i2; } return null; };
+    let calm = 0, calmLet = 0, bad = 0, wr = 0, wrLet = 0, lapAwake = 0, letNext = 0, letN = 0;
+    for (let s = 1; s <= 60; s++) {
+      const k = put(koxa(s, t0 + s * 1000, { temper: 'huffy', friend: 1, needs: { energy: 80 } }), 'stroke');
+      for (let i = 0; i < 25; i++) {
+        const was = E.kid(k), n = nextAct(k); if (!n || !n.here || n.act === 'leave') break;
+        if (n.act === 'lap' && k.needs.energy >= 60) lapAwake++;
+        if (n.act === 'ribbon' && !n.with && !k.asleep && !k.meal && !k.drink) bad++;
+        if (was.act === 'hide' && n.act !== 'letBe' && n.act !== 'wait' && n.act !== 'call') bad++;
+        if (n.act === 'letBe') { calm++; if (was.with === 'koxa') calmLet++; }
+        if (was.act === 'letBe') { letN++; if (n.with === 'koxa') letNext++; }
+      }
+      const w = put(koxa(s, t0), 'carry', { act: { out: 'wriggle' } }), n = nextAct(w); wr++;
+      if (n.act === 'letBe' && Math.abs(n.actSince - t0 - 12000) <= 1) wrLet++;
+    }
+    ok(calm > 20 && calmLet > 0 && bad === 0, `Koxa's no: Anička lets her be (${calm}×), the ribbon alone only when Koxa is not there (${bad} wrong)`);
+    ok(wrLet === wr, `a wriggle: free after 12 s, then she lets her be (${wrLet}/${wr})`);
+    ok(letN > 20 && letNext >= letN * 0.5, `after letting her be she tries again (${letNext}/${letN})`);
+    ok(lapAwake > 5, `a lap for a Koxa who is not sleepy too (${lapAwake})`);
+    // actUntil is the moment the act changes; the goodbye is 30 s
+    let hit = 0, n = 0, bye = 0, byes = 0;
+    for (let s = 1; s <= 8; s++) {
+      const k = put(koxa(s, t0), 'arrive', { act: { with: null }, visit: { until: t0 + 6 * MIN } });
+      for (let g = 0; g < 700; g++) {
+        const a = E.kid(k); E.advance(k, k.t + 1000); const b = E.kid(k);
+        if (b.here && b.actSince !== a.actSince && a.with === b.with) { n++; if (Math.abs(b.actSince - a.actUntil) < 1) hit++; }
+        if (b.act === 'leave' && a.act !== 'leave') { byes++; if (b.until - b.actSince === 30000 && b.actUntil === b.until) bye++; }
+        if (!b.here) break;
+      }
+    }
+    ok(n > 5 && hit === n, `actUntil: the act ends exactly then (${hit}/${n})`);
+    ok(byes === 8 && bye === byes, `the goodbye takes 30 s (${bye}/${byes})`);
+    // almost a whole visit in one advance = ten seconds at a time: the same acts at the same moments; the needs as good as the same
+    let same = 0;
+    for (let s = 1; s <= 6; s++) {
+      const a = put(koxa(s, at(2026, 6, 1, 13), { friend: 2 }), 'arrive', { act: { with: null }, visit: { until: at(2026, 6, 1, 13) + 58 * MIN } }), b = clone(a);
+      E.advance(a, a.t + 55 * MIN); for (let i = 0; i < 55 * 6; i++) E.advance(b, b.t + 10000);
+      const A = a.kid.visit, B = b.kid.visit, near = (x, y, d) => Object.keys(x).every(n => Math.abs(x[n] - y[n]) <= d);
+      if (A && B && JSON.stringify(A.act) === JSON.stringify(B.act) && A.fg === B.fg && near(A.fx, B.fx, 0.5) && near(a.needs, b.needs, 1)) same++;
+      else console.log('  ', s, JSON.stringify([A && A.act, B && B.act, A && A.fx, B && B.fx, a.needs, b.needs]));
+    }
+    ok(same === 6, `an hour of her visit in one advance or in ten-second ones: the same act since the same moment, the same effects (${same}/6)`);
+    // a save of 1.0.44 in the middle of a visit: an act older than the new lengths goes on
+    const old = put(koxa(3, t0), 'stroke', { visit: { since: t0 - 10 * MIN }, act: { since: t0 - 6 * MIN } });
+    E.advance(old, old.t + 1000); ok(old.kid.visit && E.kid(old).actSince > t0 - 6 * MIN, 'an older save with a long act: the next one begins');
+    // the photo in the room she is in
+    const ph = put(koxa(4, t0), 'stroke'); E.act(ph, 'kidPhoto', { room: 'kitchen' }, ph.t); E.act(ph, 'kidPhoto', { room: 'roof' }, ph.t);
+    const L = ph.album.slice(-2).map(p => p.room); E.repair(ph);
+    ok(L.join() === 'kitchen,living' && ph.album[ph.album.length - 2].room === 'kitchen', 'her photo is of the room she is in');
+  }
+
+  // 7d. what a visit looks like: 100 house visits of an awake Koxa, watched
+  {
+    const T = {}, C = {}; let all = 0, visits = 0, laps = 0;
+    for (let s = 1; s <= 100; s++) {
+      const t = at(2026, 6, 1, 14), k = koxa(s, t, { friend: s % 4 });
+      k.kid.visit = { since: t, until: t + 45 * MIN, where: 'house', act: { kind: 'arrive', since: t, with: null }, fx: { love: 0, fun: 0, energy: 0 }, fg: 0, play: 0, talk: -1, noticed: t }; k.kid.visits = 1; k.kid.met = t; k.kid.day = 0; E.repair(k);
+      let last = 0, lap = false; visits++;
+      for (;;) {
+        E.advance(k, k.t + 5000); const i = E.kid(k); if (!i.here) break;
+        const id = i.act + (i.with ? '+' : ''); T[id] = (T[id] || 0) + 5; all += 5; if (i.actSince !== last) { last = i.actSince; C[id] = (C[id] || 0) + 1; }
+        if (i.act === 'lap') lap = true;
+      }
+      if (lap) laps++;
+    }
+    const J = ['stroke+', 'ribbon+', 'carry+', 'lap+'], j = J.reduce((a, x) => a + (C[x] || 0), 0), pc = (a, b) => Math.round(a / b * 100);
+    console.log(`  a house visit: ${Object.keys(T).sort((a, b) => T[b] - T[a]).map(x => `${x} ${pc(T[x], all)} % (${(C[x] / visits).toFixed(1)}×)`).join(', ')}; a lap in ${laps}/${visits}`);
+    ok(C['stroke+'] >= j * 0.32 && T['ribbon+'] <= all * 0.28 && laps > visits * 0.5, `she strokes her most, the ribbon is not the main thing (stroke ${pc(C['stroke+'], j)} % of the acts, ribbon ${pc(T['ribbon+'], all)} % of the time)`);
   }
 
   // 8. repair, the clock moved back, a long absence

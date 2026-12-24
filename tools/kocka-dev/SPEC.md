@@ -513,7 +513,7 @@ never `rnd(st)`: one long advance, many short ones, a reload and `advance` with 
   day (local day key of her last visit), owe (no longer used, 0, §8d), diary { kidFirst?, kidLap? } ('garden' | 'house': where it
   happened), visit }`; `visit = null | { since, until, where: 'garden' | 'house', act: { kind, since, with: 'koxa' |
   null, out? }, fx: { love, fun, energy } (what this visit changed so far, absolute), fg (liking gained this visit),
-  play (the last feather game, ms), talk (the last line, −1), noticed (ms, 0 = not yet) }`.
+  play (the last feather game, ms), talk (the last line, −1), noticed (ms, 0 = not yet), carried (when last in her arms, 0 = not this visit) }`.
 - **When:** 13:00–18:30 local time (`KID.from`, `last`), home by 19:00 (`home`), at most one visit a day. Every hour
   slot has a seeded moment (salt 100) and a seeded chance `KID.p` 0.042 (salt 101), ×6 while the player is there, ×0.25 while not (§8d). Never
   while a cat visits (also not before a cat that ended in the same step has gone) or a guest sleeps over, and no cat
@@ -522,7 +522,7 @@ never `rnd(st)`: one long advance, many short ones, a reload and `advance` with 
 - **Where:** rain, a storm, snow or a real frost (§12f): she rings and plays on the rug in the obývák (`'house'`);
   otherwise through the gate into the garden, or inside anyway with `KID.inside` 0.2 (salt 102). Measured: inside on
   20 of 82 fair days.
-- **How long:** 30–60 min (salt 103), cut at 19:00; the last 2 min (`KID.leave`) are `leave`, then she goes home
+- **How long:** 30–60 min (salt 103), cut at 19:00; the last 30 s (`KID.leave`) are `leave`, then she goes home
   (`kidLeave 'called'`: "Babička volá – Anička jde domů."). Rain on a garden visit sends her home (`'rain'`); a broken
   save at night ends it (`'called'`); an absence over 72 h ends it (`'away'`) and drops `st.due`.
 - **Koxa notices her:** at once when she is where Anička is and awake (in the garden with the player or alone there;
@@ -534,26 +534,32 @@ never `rnd(st)`: one long advance, many short ones, a reload and `advance` with 
 
   | Act | With | min / rate | Mood, fx | What |
   |---|---|---|---|---|
-  | `arrive` | — | 1 / 1 | | through the gate / at the door |
-  | `call` | — | 1 / 0.5 | | "Kočičko!": Koxa is not there |
-  | `ribbon` | either | 3 / 0.2 | +6, fun +30, energy −8 | the ribbon on a stick, alone or Koxa chases it |
-  | `stroke` | Koxa | 2 / 0.25 | +6, love +12 | she strokes her |
-  | `carry` | Koxa | 2 / 0.4 | +4, love +10 (`held`); −4, love −4 (`wriggle`) | she holds her; `out` drawn at the start (salt 106): Koxa wriggles free after 0.5 min |
-  | `lap` | Koxa | 8 / 0.05 | +8, love +6, energy +12 | sleepy Koxa on her lap (the bench, the rug), may fall asleep there |
+  | `arrive` | — | 0.25 / 6 | | through the gate / at the door |
+  | `call` | — | 0.4 / 2 | | "Kočičko!": Koxa is not there |
+  | `ribbon` | either | 0.6 / 2 | +6, fun +30, energy −8 | the ribbon on a stick, alone or Koxa chases it |
+  | `stroke` | Koxa | 0.5 / 2 | +6, love +12 | she strokes her |
+  | `carry` | Koxa | 0.4 / 2.5 | +4, love +10 (`held`); −4, love −4 (`wriggle`) | she holds her; `out` drawn at the start (salt 106): Koxa wriggles free after 12 s |
+  | `lap` | Koxa | 1.5 / 0.7 | +8, love +6, energy +12 | Koxa on her lap (the armchair, the bench, the floor), sleepy or not, may fall asleep there |
   | `wait` | Koxa | 4 / 0.15 | | Koxa sleeps: she whispers and waits, **never wakes her** |
-  | `hide` | Koxa | 4 / 0.15 | −8, love −4 | Koxa refused her: up the tree (garden) / under the armchair (house) |
-  | `leave` | — | 2 / – | | bye, out through the gate / the předsíň |
+  | `hide` | Koxa | 1 / 0.5 | −8, love −4 | Koxa refused her: up the tree (garden) / under the armchair (house) |
+  | `letBe` | — | 0.75 / 1.2 | | Koxa said no or wriggled out: Anička leaves her alone |
+  | `leave` | — | 0.5 / – | | bye, out through the gate / the předsíň |
 
   Together (`with: 'koxa'`) only while Koxa is where she is (`koxaPlace`: the garden with the player or alone there,
   the house; on a walk nowhere), not on the player's lap, not held and not hiding (hide and seek, §14.1: she does not start one while Anička is here); `hide` even up the tree, the rest not; `lap` and
   `wait` also asleep; `stroke`, `ribbon`, `carry` only awake and not sulking or cross. When that stops (Koxa went,
   fell asleep …) the act becomes `wait` (she sleeps there) or `call`.
   **The next act:** Koxa not there → `call` or `ribbon` alone (salt 108; never two calls); asleep → `wait`; after a
-  `hide` or a wriggle → `ribbon` alone (she lets her be); then Koxa may **refuse** (salt 109): chance `KID.refuse`
+  `hide` or a wriggle → `letBe`; then Koxa may **refuse** (salt 109): chance `KID.refuse`
   0.05 / 0.15 / 0.3 by temper (playful, huffy, touchy) + 0.25 grumpy / 0.35 sad − 0.04 × liking; sulking or cross
-  always. A refusal is `hide` when touchy, grumpy, sad or cross, else Anička plays alone (`ribbon`). Otherwise a joint
-  act by weight (salt 110): stroke 3, ribbon 3 (energy ≥ 20), carry 1.5 (liking ≥ 1, else 0.5), lap only when sleepy
-  (energy < 60 or her nap due within 30 min) 4 (liking ≥ 1, else 1.5); never the same joint act again. Wriggle chance
+  always. A refusal is `hide` when touchy, grumpy, sad or cross, else `letBe`; after a `letBe` Anička tries again.
+  Otherwise a joint act by weight (salt 110): stroke 3, ribbon 1.5 (energy ≥ 20), carry 2 (liking ≥ 1, else 0.7;
+  not again within `KID.carryGap` 5 min), lap
+  4 (liking ≥ 1, else 1.5) when sleepy (energy < 60 or her nap due within 30 min), else `KID.lapAwake` 0.8 (0.3); never
+  the same joint act again. The acts are short since 2026-12-24 (the user: "not machine-like"; before, a stroke took 6
+  and a ribbon 8 min). Measured on 45-min house visits: Koxa stroked 24 % of the time (about 11×), the ribbon 19 %, on
+  the lap 26 % (about 4×), carried 7 %, let be 12 %, hiding 11 %; a player who watches 10 min sees about two strokes, one
+  ribbon or carry and often a lap. Wriggle chance
   `KID.wriggle` 0.15 / 0.35 / 0.6 by temper + 0.3 grumpy or sad − 0.08 × liking.
 - **Caps:** each of Koxa's needs changes at most `KID.cap` (love 12, fun 20, energy 10) a visit (`V.fx`, the feather
   included). Her liking +¼ (`KID.step`) for each good act together (stroke, ribbon, carry held, lap, the feather), at
@@ -572,43 +578,83 @@ never `rnd(st)`: one long advance, many short ones, a reload and `advance` with 
   - `kidFeather { toy?: 'feather' | 'featherWand' }` → `kidPlay { toy, koxa }`: when Koxa can play along (`ribbon`
     rules, energy ≥ 10) fun +12 (+ the toy's bonus), energy −3, liking +¼, all within the caps; one game a minute, else
     `kidResting` ("Chvilku počkej, s peříčkem si teď hrály."); the wand only when owned (`toyNotOwned`).
-  - `kidPhoto { pose?, kpose?, nokoxa? }` → a photo record with `kid: true`, `kpose` (≤ 20 chars, her pose), `room`
+  - `kidPhoto { pose?, kpose?, room?, nokoxa? }` → a photo record with `kid: true`, `kpose` (≤ 20 chars, her pose), `room`
     garden or living, `nokoxa` when Koxa is not with her; it shares the album's 200 and `deletePhoto`.
 - **Album:** `album(st).photos` leaves her photos out; `album(st).kid = { met, visits, friend, hearts, photos }` (null
   until she first came). **Deníček** (after the cat entries, 25 entries in all): `kidFirst { where }` ("Poprvé přišla
   Anička, vnučka paní Novákové. …"), `kidLikes` (liking ≥ 3, `KID.likes`: "{n} má Aničku ráda."), `kidLap { where }`
-  (the first lap act: "{n} usnula Aničce na klíně na lavičce na zahradě / na koberci v obýváku."). Measured: kidLikes
-  after about 6 visits, kidLap after 2.
+  (the first lap act: "{n} usnula Aničce na klíně na lavičce na zahradě / u tebe doma."). Measured: kidLikes
+  after about 6 visits, kidLap after 4.
 - **Repair:** `fixKidVisit` keeps a visit only with valid times (`since ≤ t < …`, at most 60 min long) and a known
   place; an unknown act or one whose `with`/`out` does not fit becomes `call` alone; `fx`, `fg` clamped to the caps.
   No visit of hers next to a cat's visit or a guest; `visits` ≥ 1 and `met`, `day` consistent with a visit; `owe`
   0; the diary places only for found entries. `shiftTimes` moves her visit, `met`, `day`, `st.due`, `st.openAt`.
-  `E.kid(st)` = `{ here, where, act, with, out, since, until, actSince, koxa (together now), noticed, friend, hearts,
+  `E.kid(st)` = `{ here, where, act, with, out, since, until, actSince, actUntil (when the act ends), koxa (together now), noticed, friend, hearts,
   visits, met }` for the UI; `E.KID`, `E.KID_ACTS`.
 - **Art:** `A.girl(pose, opts)`, side view, the flat style of paní Nováková (two braids with bows, a dotted dress with
   a sash, puffed sleeves), viewBox 240 × 340 (`A.girlBox`), about twice a sitting Koxa, anchor between her soles
   (120, 330). Poses `stand`, `walk` (legs and arms by CSS, `--kx-step` = `A.girlStride` / speed: no gliding), `crouch`,
+  `bend` (half-way down, about 130 ms between a standing and a low pose), `back` (from behind, her hands clasped),
+  `front` (facing the player: turning round, `hug` = Koxa before her),
   `sit` (the bench; `o.floor` cross-legged on the rug; `o.lapCat` the arm round a cat), `hold`, `ribbon` (fluttering by
-  CSS), `wave`, `call`, `whisper`; `o.layer: 'body' | 'arm'` so a cat in her arms or on her lap sits between the two.
+  CSS), `wave`, `call`, `whisper`; options `nod` (-20..20°, + down), `tiptoe` (`stand`, `back`: once), `palm`, `grab`
+  (both at `reach`, never further than her arm), `rest` (`crouch`), `chair` (`sit`: the shins hang and swing, still with
+  `lapCat`), `hold` (`walk`, `bend`) and `hug` (`hold`): both arms round Koxa below her cheeks (plain `hold` puts the arm
+  over her face). In-betweens: `bend` `lift` 1, 2 (picking up), `sit` `hug: true` (Koxa upright before her knees), `'low'`
+  (just above the lap). `ribbon`: true (`walk`, dragged) or `'hide'` (`stand`, behind her back). `A.room({ open: true })` =
+  the hall door / the garden gate open. She sways and nods a little all the time (`--kx-sync`). `o.layer: 'body' | 'arm'` so a cat in her arms or on her lap sits between the two.
   `A.girlPoints(pose, opts)` = `{ anchor, head, mouth, hand, lap, hold, ribbon }`; `A.girlLapCat` = the curled cat's
   size on her lap. In `art.html`.
-- **UI:** one mover (`KZ`) in `#visitors` with two layers (her body; her near arm over a cat she holds or has on her
-  lap), scaled by `depth()`, walking at 95 room units a second; drawn in front of Koxa when her feet are nearer. She is
-  shown only in her place: the garden ((118, 505)) or the obývák rug ((140, 556)) for a house visit;
-  she walks in through the gate or from the předsíň side and out the same way. Each engine act is a scene (her place,
-  her pose and Koxa's part): arrive wave, call, ribbon (Koxa stalks the ribbon and pounces, again and again), stroke
-  (she crouches, Koxa loafs and purrs), carry (Koxa `carried` in her arms; `wriggle` grumpy), lap (the bench or
-  cross-legged on the rug, Koxa curled on her lap), wait (she crouches by the sleeping Koxa, a finger on her lips),
-  hide (by the tree calling; inside crouched by the armchair, Koxa under it), leave (waves and goes). Koxa's part is a
-  long `kid` act (`K.act`) taken only when she is free (no care, carrying, lap, laser, game or petting going on), so
-  anything the player does interrupts it and she goes back afterwards. The bell rings twice (`clink`) for a house
-  visit; arrivals are notified wherever the player is ("Crrr! Zvoní Anička…", "Na zahradu přišla Anička…"); Koxa awake
-  in the house who noticed her in the garden goes to the obývák window ("{n} slyší Aničku na zahradě a dívá se z
-  okna."). Each kind of act is toasted the first time it is seen (§11a); `kidLeave` and `kidUp` (hearts) too. A tap on her opens her menu: "Anička,
-  vnučka paní Novákové", Koxa's liking as hearts ("S Koxou"), Promluvit si (a speech bubble over her head), Dát jí
-  peříčko (the wand when owned; she waves it like her ribbon), Vyfotit. The camera button with her in view takes her
-  photo. Album card "Anička" (visits, hearts, her photos), a help row after the kittens. Test hook: `forceKid(where, kind,
-  out)`, `kidPoint()`, `openedNow()`, `get kid`.
+- **UI: a child, not a machine** (user's wish 2026-12-24; `KZ`, `KD`, `BEATS` in index.html). The engine says that she
+  is here, which act runs and whether Koxa is with her; the page makes a **beat** of it: a list of steps (walk, turn,
+  crouch, offer the hand …), cancelled as a whole. Nothing of it is saved.
+  - **She has a place** (`KD.room`, x, y) also while the player looks at another room; the mover only shows it. In the
+    house she walks through all three rooms: in at the předsíň door after the bell, to Koxa, and out the same way.
+    After the wave she goes
+    to Koxa and offers her hand. `KP` has her points, `KSEAT` the armchair and the bench, `kdFree` where she may stand (not on or behind a thing, not
+    at the bowls or the litter box, not under the camera button). She walks behind the cat bed and round Koxa (`kdGo`; planned again when Koxa has moved),
+    makes a step or two without turning (`KD.back`: the legs go backwards), and whoever's feet are lower is in front (`kdOrder`).
+    The door or the gate is ajar while she comes and goes (`roomOpts().open`).
+  - **With Koxa:** Anička finds the distance (`KOXA_D` 110 between their feet, `kdBeside`), Koxa stays as she sits; only
+    without room beside her does Koxa go a little further. The hand is held out: Koxa looks, leans to it, smells it and
+    blinks; not again within 30 s of having been together (`TOUCH_MS`). **Stroke:** Koxa lies down, the hand goes slowly
+    along her back, with rests in which she answers (`PURRS`); after about half a minute Anička only sits by her a while.
+    **Ribbon** in turns: Koxa stalks and pounces, Anička hides it behind her back, Koxa holds it; after about half a
+    minute they move to another place, the ribbon trailing; after a minute she puts it away and sits down by Koxa. **Carry:** a stroll to the window or a few steps, and again,
+    until the engine's next act wants Koxa on the floor (`kdDown`) or on the lap (straight from her arms); `wriggle`: down
+    at once, Koxa goes off and washes. **Lap:** the armchair in the obývák, the bench in the garden, else the floor; awake
+    Koxa does something small every few seconds (`LAP_LIFE`) and once a minute something bigger (`kdLapBig`); she falls asleep where she lies (`lapSleep`, no
+    `sleepShow`), awake she jumps off in front of Anička, in her own size, when the act ends. When the player sits down on
+    that seat, Anička gets up and steps aside (`kdAside`); Koxa dropped on it lands beside it.
+  - **In her arms nothing slides or pops:** `kdWith(pose, options, ms)` changes her pose and Koxa's place at the same
+    moment, both read from `girlPoints`: up `crouch grab` → `bend lift 1` → `bend lift 2` → `hold hug`, turning over
+    `front hug`, sitting down over `sit hug` and `sit hug low`; the same backwards.
+    **Hide:** Koxa runs to the armchair, Anička is sad for a moment and does not follow. **letBe:** Koxa goes and sits with
+    her back to her, Anička keeps 130 units away, or goes to another room.
+  - **Around:** she comes after Koxa to another room; while Koxa eats or drinks she crouches in the kitchen far from the
+    bowl; by a sleeping Koxa she whispers once in 150 s. **Alone:** the window, the Christmas tree, the rug, the armchair,
+    the bench, the pond, the ribbon; never the same twice running, never over Koxa (`kdFar`).
+  - **The player always wins:** `kdWatch` (every 250 ms and right after every refresh) sees when Koxa's `kid` act is gone or
+    she is not free (`kidKoxaFree`): `kdYield` takes the hand off at once, her eyes follow Koxa, a step back, and she watches until
+    Koxa has been free for 4 s. A stroke of the player takes away only the hand; in her arms and on her lap both may stroke her.
+  - **Koxa's part** is one `K.act` of kind `kid`; `releaseKidKoxa` is the only way out of it. `d.lift` moves her in
+    somebody's hands (`liftTo`: no steps, no jump of hers); `K.napPlace` is where she was laid down asleep.
+  - **The goodbye** starts at once (Koxa asleep on her lap: as late as there is time): a last stroke when there is time, one wave, out by the door or the gate; Koxa looks after her or
+    (liking ≥ 2, by chance) walks to the door. In the rain she runs. `kidTimer` ticks when an act ends, so nothing is late; the message comes with her wave.
+  - **The way in** is always shown to a player who is there, also when the engine's step came up to 30 s late (`kdEnter`; a
+    tick at the moment she is due after an opening). During Cukr, káva, limonáda she stays out of the room, or outside.
+  - **A gap, a reload, a page hidden for over 20 s:** `kdSettle` puts her at once where the act has her; a shorter look
+    elsewhere changes nothing; hidden on her way out: she is gone. A dialog stops her after the
+    running step. Reduced motion: she fades from place to place, no walk and no half-way pose.
+  - **Not done:** she does not cross from the house to the garden with Koxa, does not carry her to another room, and does
+    not walk round the pond.
+  - The bell rings twice (`clink`) for a house visit; arrivals are notified wherever the player is; Koxa awake in the house
+    who noticed her in the garden goes to the obývák window. Each kind of beat is toasted the first time it is seen
+    (§11a, `kidTip`), when it really happens; `kidLeave` and `kidUp` too. A tap on her opens her menu: Koxa's liking as
+    hearts, Promluvit si (a bubble; the lines by whether Koxa is with them or asleep), Dát jí peříčko, a bun, Vyfotit. The
+    camera button with her in view takes her photo (in the room she is in). Album card "Anička", a help row.
+  - **Test hooks:** `forceKid(where, kind, out)` (while she is here: her next act), `kidDemo({ where, kind, out, room, rate,
+    manual })`, `kidStep()`, `kidBeat(name)`, `get kid`, `kidPoint()`. Tests: `tools/kocka-kid-test.js`.
 
 ## 8d. A visit the player sees (Phase 4b, user's wish 2026-11-21, rebalanced 2026-11-25; numbers: `OPEN`, `VISIT.watch` / `VISIT.away`, `KID.watch` / `KID.away`)
 The user wanted a visit to come now and then just when the game is opened, so it is experienced at all, for the cats

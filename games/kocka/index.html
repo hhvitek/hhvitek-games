@@ -401,9 +401,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .vkid{position:absolute;left:0;top:0;z-index:19;pointer-events:none;will-change:transform;transform-origin:0 0;transition:opacity .6s}
 .vkid.away{opacity:0}
 .vkid > div{width:100%;height:100%}
-.vkid.karm.pet > div{animation:kid-pet 1.3s ease-in-out infinite}
-@keyframes kid-pet{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
-@media (prefers-reduced-motion:reduce){.vkid.karm.pet > div{animation:none}}
+.vkid.kback .kx-gwalk *{animation-direction:reverse!important}
 #kbubble{position:absolute;z-index:31;pointer-events:none;transform:translate(-50%,-100%);max-width:72%;width:max-content;background:#fffaf0;color:#2b1a0e;border:2px solid #2e2118;border-radius:14px;padding:5px 10px;font-size:15px;font-weight:700;line-height:1.25;text-align:center;transition:opacity .25s}
 #kbubble.hide{opacity:0}
 .hearts small{font-size:15px;letter-spacing:0;color:var(--psoft);font-weight:700;margin-right:4px}
@@ -637,7 +635,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 //   room(o) / room(phase, season)  <svg> viewBox 0 0 400 600, preserveAspectRatio xMidYMid slice.
 //                            o = { id: 'living'|'kitchen'|'hall'|'garden', phase: 'morning'|'day'|'evening'|'night',
 //                            season: 'spring'|'summer'|'autumn'|'winter', sunX: 0..1, holiday: null | id | [ids],
-//                            flap: bool (cat flap in the hall door), weather, temp, beds: 4|6 (garden: how many beds,
+//                            flap: bool (cat flap in the hall door), open: bool (the hall's door, the garden's gate
+//                            stand open while somebody walks through), weather, temp, beds: 4|6 (garden: how many beds,
 //                            see bedSpots), month: 1–12, day, week: 0–4 (of the month), year (optional), treeDecor:
 //                            'colour'|'white' }. Without a month the rooms have no seasonal decorations. Holiday ids: advent,
 //                            mikulas, vanoce, silvestr, masopust, velikonoce, carodejnice, dusicky, narozeniny.
@@ -3101,7 +3100,7 @@ function KockaArt() {
     if (place === 'living') return { s: garland(79, 68, 181, 68, 11, q.str, { fir: xmasTime(c), k: 0.95 }) + put(SHELF.x + 6, SHELF.y, q.shelf) + (c.hol.includes('mikulas') ? stocking() : ''),
       glow: (q.glow || []).map(([x, y]) => halo(SHELF.x + 6 + x, SHELF.y + y, c)).join('') };
     if (place === 'kitchen') return { s: [262, 312, 362].map((x, i) => `<path d="M${x} 193v3a3 3 0 1 0 3 3" fill="none"${ink('#3e3a36', 1.7)}/><path d="M${x} 201.6V207" fill="none"${ink('#6b4a26', 1.1)}/>${put(x, 218, symOf(q.hooks[i]), 1.32)}`).join('') + put(COUNTER.x, COUNTER.y, q.counter), glow: '' };
-    return { s: wreath(q.ring) + put(314, 170, q.hook), glow: '' };
+    return { s: (c.open ? '' : wreath(q.ring)) + put(314, 170, q.hook), glow: '' };
   }
   // a candle's flame at (x, y), with a soft shine in the evening and at night
   const halo = (x, y, c) => (c.ph === 'evening' || c.ph === 'night' ? `<circle cx="${r1(x)}" cy="${r1(y - 4)}" r="15" fill="#ffc94a" opacity=".22"/>` : '') + `<path d="M${r1(x)} ${r1(y + 1)}q-4-5.4 0-11q4 5.6 0 11z" fill="#ffb52e"/><path d="M${r1(x)} ${r1(y)}q-1.8-3 0-6q1.8 3 0 6z" fill="#fff0b0"/>`;
@@ -3181,6 +3180,10 @@ function KockaArt() {
       `<path d="M350 380C364 384 372 402 370 420H352C356 402 356 390 350 380Z" fill="${BL.line}" opacity=".22"/><path d="M286 404Q330 386 376 404" fill="none" stroke="${BL.stripe}" stroke-width="5"/><path d="M286 408Q330 390 376 408" fill="none" stroke="${BL.thin}" stroke-width="1.4"/>` +
       `<path d="M298 392Q302 372 316 370M334 380Q342 384 350 384" stroke="#fff" stroke-width="3" fill="none" opacity=".35" stroke-linecap="round"/></g><path d="${e}" fill="none" stroke="${BL.line}" stroke-width="2"/>` +
       `<path d="M330 376Q326 396 330 418" stroke="${BL.line}" stroke-width="1.3" fill="none" opacity=".4" stroke-linecap="round"/>`;
+  }
+  // the hall's garden door standing open: the garden in the doorway, the leaf seen nearly from its edge at the hinges
+  function hallOpen(c) {
+    return `<rect x="124" y="148" width="112" height="256" fill="#5a3a20"/>${view(c, 152, 156, 76, 242)}<g stroke="#3f5a3e" stroke-width="2" stroke-linejoin="round"><path d="M132 156L152 164V404H132Z" fill="#5d7f5a"/><path d="M136 178L147 182V262L136 260ZM136 276L147 278V388L136 384Z" fill="none"/><circle cx="148" cy="296" r="3" fill="#d9b24a" stroke="#7a5a1a"/></g><rect x="118" y="398" width="124" height="8" fill="#9a958a"/>`;
   }
   // the tall wardrobe in the hall, left of the door (one door hinged on the left, a hat box on top); ajar: the door
   // swung a little towards you and the dark gap HIDE_ROOM.wardrobe.gap open by its free edge
@@ -3284,12 +3287,13 @@ function KockaArt() {
       draw(c) {
         let s = wallFill('#e6d4b4') + panelling();
         // the garden door with a glass pane, a cat flap when there is one
-        s += `<rect x="124" y="148" width="112" height="256" fill="#5a3a20"/><rect x="132" y="156" width="96" height="248" fill="#5d7f5a"/>${view(c, 146, 174, 68, 84)}` +
+        if (c.open) s += hallOpen(c);
+        else s += `<rect x="124" y="148" width="112" height="256" fill="#5a3a20"/><rect x="132" y="156" width="96" height="248" fill="#5d7f5a"/>${view(c, 146, 174, 68, 84)}` +
           '<rect x="178" y="174" width="4" height="84" fill="#5d7f5a"/><rect x="146" y="214" width="68" height="4" fill="#5d7f5a"/><rect x="146" y="174" width="68" height="84" fill="none" stroke="#3f5a3e" stroke-width="3"/>' +
           '<rect x="146" y="276" width="68" height="104" rx="3" fill="none" stroke="#3f5a3e" stroke-width="3"/><circle cx="216" cy="292" r="5" fill="#d9b24a" stroke="#7a5a1a" stroke-width="1.5"/><rect x="118" y="398" width="124" height="8" fill="#9a958a"/>';
-        if (c.flap) s += '<rect x="162" y="356" width="36" height="40" rx="9" fill="#3f5a3e" stroke="#2a3a28" stroke-width="2"/><rect x="167" y="362" width="26" height="30" rx="6" fill="#a8b8a0" opacity=".6"/>';
+        if (c.flap && !c.open) s += '<rect x="162" y="356" width="36" height="40" rx="9" fill="#3f5a3e" stroke="#2a3a28" stroke-width="2"/><rect x="167" y="362" width="26" height="30" rx="6" fill="#a8b8a0" opacity=".6"/>';
         // coat rack with a coat, a scarf and a hat; a wall lamp; an umbrella
-        s += wallOf('M146 174H214V258H146Z') + '<rect x="262" y="148" width="126" height="12" rx="3" fill="#8a5a32" stroke="#5a3a20" stroke-width="2"/><g fill="#5a3a20"><circle cx="282" cy="166" r="4"/><circle cx="314" cy="166" r="4"/><circle cx="346" cy="166" r="4"/><circle cx="374" cy="166" r="4"/></g>' +
+        s += wallOf(c.open ? 'M152 156H228V398H152Z' : 'M146 174H214V258H146Z') + '<rect x="262" y="148" width="126" height="12" rx="3" fill="#8a5a32" stroke="#5a3a20" stroke-width="2"/><g fill="#5a3a20"><circle cx="282" cy="166" r="4"/><circle cx="314" cy="166" r="4"/><circle cx="346" cy="166" r="4"/><circle cx="374" cy="166" r="4"/></g>' +
           '<path d="M282 166L266 190L262 300H304L300 190Z" fill="#8a3a2a" stroke="#4a1a10" stroke-width="2" stroke-linejoin="round"/><path d="M282 170V298M274 200l8 12 8-12" stroke="#4a1a10" stroke-width="2" fill="none"/>' +
           '<path d="M346 166Q336 220 340 262H352Q350 220 346 166Z" fill="#3f78a8" stroke="#1f3a58" stroke-width="2"/><path d="M341 236h10M340 248h12" stroke="#f3e6d2" stroke-width="3"/>' +
           '<path d="M360 182Q362 162 374 162Q386 162 388 182Z" fill="#6b5a3a" stroke="#3a2a1a" stroke-width="2"/><path d="M354 184H394" stroke="#3a2a1a" stroke-width="3" stroke-linecap="round"/>';
@@ -3327,8 +3331,9 @@ function KockaArt() {
         const posts = [8, 60, 112, 164, 216, 320, 372].concat(...Array.from({ length: 15 }, (_, i) => [-44 - i * 52, 424 + i * 52]));
         s += `<g fill="#b08a5a" stroke="#6b4a2e" stroke-width="2"><rect x="-800" y="322" width="2000" height="9"/><rect x="-800" y="356" width="2000" height="9"/>${posts.map(x => `<rect x="${x}" y="300" width="14" height="92" rx="2"/>`).join('')}` +
           `<path d="${Array.from({ length: 100 }, (_, i) => i * 20 - 790).filter(x => x < 238 || x > 316).map(x => `M${x} 392V312l6-8 6 8V392Z`).join('')}"/></g>`;
-        s += '<g stroke="#5a3a20" stroke-width="2.5" stroke-linejoin="round"><rect x="240" y="306" width="10" height="88" fill="#8a5a32"/><rect x="306" y="306" width="10" height="88" fill="#8a5a32"/><rect x="252" y="316" width="52" height="72" fill="#c49a62"/><path d="M252 384L304 320M252 316H304M252 352H304M252 388H304" fill="none"/></g><circle cx="298" cy="352" r="3.5" fill="#3a3f44"/>';
-        if (snow) s += '<path d="M-800 320H1200v4H-800Z" fill="#fff"/>' + posts.map(x => `<ellipse cx="${x + 7}" cy="300" rx="9" ry="4" fill="#fff"/>`).join('');
+        if (c.open) s += `<rect x="250" y="306" width="56" height="84" fill="${HILL[se]}"/><g stroke="#5a3a20" stroke-width="2.5" stroke-linejoin="round"><path d="M250 316L264 322V396L250 388Z" fill="#c49a62"/><path d="M250 350L264 358" fill="none"/><rect x="240" y="306" width="10" height="88" fill="#8a5a32"/><rect x="306" y="306" width="10" height="88" fill="#8a5a32"/></g>`;
+        else s += '<g stroke="#5a3a20" stroke-width="2.5" stroke-linejoin="round"><rect x="240" y="306" width="10" height="88" fill="#8a5a32"/><rect x="306" y="306" width="10" height="88" fill="#8a5a32"/><rect x="252" y="316" width="52" height="72" fill="#c49a62"/><path d="M252 384L304 320M252 316H304M252 352H304M252 388H304" fill="none"/></g><circle cx="298" cy="352" r="3.5" fill="#3a3f44"/>';
+        if (snow) s += `<path d="${c.open ? 'M-800 320H250v4H-800ZM306 320H1200v4H306Z' : 'M-800 320H1200v4H-800Z'}" fill="#fff"/>` + posts.map(x => `<ellipse cx="${x + 7}" cy="300" rx="9" ry="4" fill="#fff"/>`).join('');
         if (fog) s += veil(-800, -400, 2000, 800, MIST[ph], 0.35);   // the fence and the gate softer
         // the house with the back door and a window
         s += `<rect x="0" y="118" width="88" height="292" fill="#efe2c8" stroke="#a8946a" stroke-width="2"/><path d="M-6 120L96 104V124L-6 136Z" fill="#a8513a" stroke="#6a2a1a" stroke-width="2"/>${snow ? '<path d="M-6 118L96 102V108L-6 124Z" fill="#fff"/>' : ''}` +
@@ -3394,7 +3399,7 @@ function KockaArt() {
       hol: [].concat(o.holiday || []), flap: !!o.flap, beds: o.beds === 6 ? 6 : 4, holes: [],
       month: Number(o.month) || 0, day: Number(o.day) || 1, year: Number(o.year) || 0, week: Math.max(0, Math.min(4, Number(o.week) || 0)), treeDecor: o.treeDecor === 'white' ? 'white' : 'colour',
       tree: Number(o.month) ? treeUp(o.month, o.day) : [].concat(o.holiday || []).includes('vanoce'),
-      hide: HIDE_ROOM[o.hide] && HIDE_ROOM[o.hide].room === (PLACES[o.id] ? o.id : 'living') ? o.hide : null, leafPile: !!o.leafPile, pawTrail: o.pawTrail !== false }, wxOf(o));
+      open: !!o.open, hide: HIDE_ROOM[o.hide] && HIDE_ROOM[o.hide].room === (PLACES[o.id] ? o.id : 'living') ? o.hide : null, leafPile: !!o.leafPile, pawTrail: o.pawTrail !== false }, wxOf(o));
     return `<svg class="kx-room" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${P.draw(c)}</svg>`;
   }
   const rooms = {};
@@ -3596,7 +3601,19 @@ function KockaArt() {
   // curled cat lies; opts.lapCat = the near arm round a cat lying there), hold (standing, both arms forward at chest
   // height: put Koxa's 'carried' anchor (ANCHORS.carried) on points.hold), ribbon (a short stick with a fluttering
   // ribbon, the arm sweeping, by CSS; points.ribbon = the ribbon's end), wave (the near hand waving by her head),
-  // call (hands cupped round the open mouth: "Kočičko!"), whisper (crouched, a finger on her lips).
+  // call (hands cupped round the open mouth: "Kočičko!"), whisper (crouched, a finger on her lips), bend (half-way down:
+  // shown about 130 ms between a standing and a low pose), back (seen from behind, her hands clasped: at a window; no
+  // food, no mouth point), front (facing the player, no food: the moment she turns round; with hug Koxa hangs before her).
+  // In-betweens with Koxa ('carried' at points.hold): bend + lift 1 (just off the floor, beside her face), bend + lift 2
+  // (half-way up), then hold + hug; sit + hug true (seated, Koxa upright before her knees), sit + hug 'low' (Koxa in her
+  // lap pose at points.lap, a little above the lap), then lapCat. ribbon: true (walk: dragged behind her on the floor) or
+  // 'hide' (stand: behind her back, its end peeking out).
+  // More options: nod = -20..20 degrees added to the head (+ down; 'back': half of it, a tilt), tiptoe (stand, back: up
+  // on her toes once, 1.6 s), palm (crouch: the near hand offered, the palm up), grab (crouch: both hands forward, before
+  // the lift), both at reach, moved nearer when it is further than her arm; rest (crouch: the forearms on her knees),
+  // chair (sit: the shins hang down and swing, still with lapCat), hug (hold: both arms round the cat BELOW her cheeks,
+  // points.hold lower; without it the arm crosses her face), hold (walk, bend: the same arms, the legs walk).
+  // She is never frozen: standing she sways round her soles (kx-gidle), her head nods (kx-gnodl), both from --kx-sync.
   // opts = { mood: 'happy'|'calm'|'sad' (the mouth and brows), flip, floor (sit), lapCat (sit), layer, winter, food }.
   // winter: a coat with fur, a knitted hat, a scarf, mittens and boots over the same poses (outdoors in winter).
   // food: 'bun' | 'braid' in her far hand in any pose, so the near one keeps holding or stroking the cat; bite = how much
@@ -3609,9 +3626,9 @@ function KockaArt() {
   // goes there, see GIRL_LAP_CAT for the box size), hold = where the carried cat's anchor goes. The values (facing right):
   //   crouch hand (204, 284) = 46 above the floor, 84 ahead of the anchor: a loafing cat's back (her box ~ (198, 330));
   //   sit lap (146, 278), anchor = the seat (110, 300); sit floor lap (144, 292), anchor (120, 330);
-  //   hold (168, 142); ribbon end (256, 298); mouth (150, 77) standing; whisper / crouch: see girlPoints.
+  //   hold (168, 142), with hug or walking (173, 153), bend (184, 182); palm (193, 277), grab (194, 266); ribbon end (256, 298); mouth (150, 77) standing.
   const GIRL_BOX = { w: 240, h: 340, ax: 120, ay: 330 };
-  const GIRL_POSES = ['stand', 'walk', 'crouch', 'sit', 'hold', 'ribbon', 'wave', 'call', 'whisper'];
+  const GIRL_POSES = ['stand', 'walk', 'crouch', 'sit', 'hold', 'ribbon', 'wave', 'call', 'whisper', 'bend', 'back', 'front'];
   const GIRL_STRIDE = 144;                 // room units she moves per leg cycle at scale 1 (kx-gstride ±20°, hip to sole 126)
   const GIRL_LAP_CAT = 130;                // a small cat's box (room units) for lapCurl on her lap (the dev sheet); the game keeps Koxa's own size
   const GC = {
@@ -3672,11 +3689,39 @@ function KockaArt() {
     const standLegs = { near: { k: [124, 262], f: [124, 318] }, far: { k: [114, 262], f: [112, 318] } };
     if (pose === 'stand' || pose === 'walk' || pose === 'hold' || pose === 'ribbon' || pose === 'wave' || pose === 'call') S.legs = standLegs;
     if (pose === 'walk') S.walk = true;
+    if (pose === 'bend') {   // half-way down, both ways: the knees give, the back leans
+      S.H = [106, 240]; S.a = 24; S.hr = -10; S.skirt = 'bend';
+      S.legs = { near: { k: [150, 274], f: [126, 317], s: 0 }, far: { k: [142, 270], f: [115, 317], s: 0 } };
+      S.arms = { near: { h: [168, 236], side: 1 }, far: { h: [162, 228], side: 1 } };
+      if (o.lift === 1) { S.hold = [233, 182]; S.arms = { near: { h: [201, 206], side: -1 }, far: { h: [208, 200], side: -1 } }; }   // Koxa just off the floor, beside her face
+      else if (o.lift === 2) {   // half-way up with her
+        S.H = [117, 216]; S.a = 13; S.hr = -2; S.hold = [206, 166];
+        S.legs = { near: { k: [144, 266], f: [125, 318], s: 0 }, far: { k: [135, 264], f: [114, 318], s: 0 } };
+        S.arms = { near: { h: [180, 191], side: -1 }, far: { h: [188, 186], side: -1 } };
+      } else if (o.hold) { S.hold = [184, 182]; S.arms = { near: { h: [160, 215], side: -1 }, far: { h: [170, 210], side: -1 } }; }
+    }
+    if (pose === 'back') {
+      S.legs = { near: { k: [129, 262], f: [129, 318] }, far: { k: [111, 262], f: [111, 318] } };
+      S.arms = { near: { h: [125, 183], side: 1 }, far: { h: [115, 181], side: -1 } };
+    }
+    if (pose === 'front') {
+      S.legs = { near: { k: [129, 262], f: [129, 318] }, far: { k: [111, 262], f: [111, 318] } };
+      S.arms = o.hug ? { near: { h: [155, 187], side: -1 }, far: { h: [85, 187], side: 1 } } : { near: { h: [150, 182], side: 1 }, far: { h: [90, 182], side: -1 } };
+      if (o.hug) S.hold = [120, 153];
+    }
     if (pose === 'stand' || pose === 'walk') S.arms = { near: { h: [126, 184], side: 1 }, far: { h: [112, 184], side: 1 } };
+    if (pose === 'walk' && o.ribbon && !o.hold) {   // the ribbon dragged behind her along the floor
+      S.arms.near = { h: [92, 174], side: -1, stick: [52, 238], trail: true }; S.ribbon = [[52, 238], [36, 284], [8, 322], [-38, 325]];
+    }
+    if (pose === 'stand' && o.ribbon === 'hide') { S.arms.near = { h: [94, 172], side: -1 }; S.ribbon = [[90, 176], [79, 188], [75, 202], [79, 216], [75, 230], [66, 240]]; }   // behind her back
     if (pose === 'hold') {
       S.hold = [168, 142];
       S.arms = { near: { h: [152, 174], side: 1 }, far: { h: [166, 166], side: 1 } };
       S.hr = 8;
+    }
+    if (pose === 'hold' && o.hug || pose === 'walk' && o.hold) {   // both arms round a big cat, below her cheeks
+      S.still = true; S.hold = [173, 153]; S.hr = 10;
+      S.arms = { near: { h: [150, 184], side: -1 }, far: { h: [160, 180], side: -1 } };
     }
     if (pose === 'wave') S.arms = { near: { h: [174, 66], side: -1, kind: 'open', wave: true }, far: { h: [112, 184], side: 1 } };
     if (pose === 'call') { S.hr = -8; S.mouth = 'call'; S.arms = { near: { h: [163, 84], side: -1, kind: 'cup' }, far: { h: [166, 74], side: -1, kind: 'cup' } }; }
@@ -3688,9 +3733,12 @@ function KockaArt() {
     if (pose === 'crouch' || pose === 'whisper') {
       S.H = [100, 292]; S.a = 30; S.hr = -18; S.skirt = 'crouch';
       S.legs = { near: { k: [152, 266], f: [128, 316], s: -12 }, far: { k: [144, 262], f: [118, 316], s: -12 } };
-      if (pose === 'crouch') S.arms = { near: { h: o.reach ? [o.reach.x, o.reach.y] : [186, 272], side: 1 }, far: { h: [158, 252], side: 1 } };
+      if (pose === 'crouch' && o.rest) S.arms = { near: { h: [167, 264], side: -1 }, far: { h: [173, 258], side: -1 } };   // the forearms on her knees
+      else if (pose === 'crouch') S.arms = { near: { h: o.reach ? [o.reach.x, o.reach.y] : [186, 272], side: 1 }, far: { h: [158, 252], side: 1 } };
       else { S.hr = -8; S.mouth = 'whisper'; S.arms = { near: { h: [0, 0], side: -1, kind: 'finger', toMouth: true }, far: { h: [158, 252], side: 1 } }; }
     }
+    if (pose === 'crouch' && o.palm) { S.arms.near = { h: o.reach ? S.arms.near.h : [193, 277], side: -1, kind: 'palm' }; if (!o.rest) S.arms.far = { h: [170, 260], side: -1 }; }
+    if (pose === 'crouch' && o.grab) { const h = o.reach ? S.arms.near.h : [194, 266]; S.arms = { near: { h, side: -1 }, far: { h: [h[0] + 7, h[1] - 6], side: -1 } }; }
     if (pose === 'sit') {
       S.hr = 12;
       if (o.floor) {
@@ -3701,8 +3749,11 @@ function KockaArt() {
         S.H = [110, 290]; S.a = -4; S.skirt = 'sit'; S.anchor = [110, 300];
         S.legs = { near: { k: [168, 288], f: [200, 328], s: -10 }, far: { k: [160, 284], f: [190, 326], s: -10 } };
         S.lap = [146, 278];
+        if (o.chair) S.legs = { near: { k: [166, 289], f: [167, 340], dangle: true }, far: { k: [158, 286], f: [157, 337], dangle: true } };   // the shins hang down
       }
-      S.arms = o.lapCat
+      if (o.hug === 'low') { S.lap = [S.lap[0] + 8, S.lap[1] - 15]; S.hr = 8; }          // Koxa just above her lap, already lying
+      else if (o.hug) { S.hold = o.floor ? [201, 184] : [186, 226]; S.hr = 4; }            // Koxa still upright, in front of her knees
+      S.arms = S.hold ? { near: { h: [S.hold[0] - 30, S.hold[1] + (o.floor ? 62 : 30)], side: -1 }, far: { h: [S.hold[0] - 24, S.hold[1] + (o.floor ? 56 : 26)], side: -1 } } : o.lapCat || o.hug
         ? { near: { h: [S.lap[0] + 22, S.lap[1] - 30], side: 1 }, far: { h: [S.lap[0] + 16, S.lap[1] - 40], side: 1 } }
         : { near: { h: [S.lap[0] - 2, S.lap[1] - 12], side: 1 }, far: { h: [S.lap[0] + 2, S.lap[1] - 10], side: 1 } };
     }
@@ -3713,17 +3764,24 @@ function KockaArt() {
       if (S.arms.near.toMouth) S.arms.near = { h: [160, 262], side: 1 };
       if (S.arms.near.kind === 'cup') { S.arms.near = { h: [126, 184], side: 1 }; S.hr = 0; }
       // the near hand when it is free, over the dress; else the far one, reaching round from behind
-      const A0 = o.layered || o.lapCat || pose === 'hold' || pose === 'ribbon' || o.layer ? 'far' : 'near';
+      const A0 = o.layered || o.lapCat || S.hold || pose === 'ribbon' || o.layer ? 'far' : 'near';
       S.arms[A0] = { h: [0, 0], side: -1, food: true }; S.eats = A0;
     }
+    if (+o.nod) S.hr += Math.max(-20, Math.min(20, +o.nod)) * (pose === 'back' || pose === 'front' ? 0.5 : 1);
     // the transforms: standing coordinates → the pose (torso round the waist, head round the neck)
     S.W = gTurn([S.H[0], S.H[1] - 40], S.H, S.a);
     S.body = p => { const q = gTurn(p, G_WAIST, S.a); return [q[0] - G_WAIST[0] + S.W[0], q[1] - G_WAIST[1] + S.W[1]]; };
     S.head = p => S.body(gTurn(p, G_NECK, S.hr));
     S.bodyTf = `translate(${r1(S.W[0] - G_WAIST[0])} ${r1(S.W[1] - G_WAIST[1])}) rotate(${S.a} ${G_WAIST[0]} ${G_WAIST[1]})`;
     S.headTf = S.bodyTf + ` rotate(${S.hr} ${G_NECK[0]} ${G_NECK[1]})`;
-    S.mouthPt = S.head([150, 77]);
-    if (o.food) S.arms[S.eats].h = o.eat ? [S.mouthPt[0] + 17, S.mouthPt[1] + 7] : [S.mouthPt[0] + 21, S.mouthPt[1] + (pose === 'hold' ? 10 : 24)];
+    S.mouthPt = S.head(pose === 'front' ? [120, 78] : [150, 77]);
+    if (pose === 'crouch' && (o.palm || o.grab)) for (const [A, sh] of [[S.arms.near, [121, 115]], [S.arms.far, [114, 114]]]) {   // never a stretched arm
+      const c = S.body(sh), dx = A.h[0] - c[0], dy = A.h[1] - c[1], d = Math.hypot(dx, dy), m = G_ARM[0] + G_ARM[1] - 1;
+      if (d > m) A.h = [c[0] + dx * m / d, c[1] + dy * m / d];
+    }
+    S.idle = ['stand', 'back', 'front', 'hold', 'wave', 'call'].includes(pose);
+    S.tip = !!o.tiptoe && (pose === 'stand' || pose === 'back');
+    if (o.food) S.arms[S.eats].h = o.eat ? [S.mouthPt[0] + 17, S.mouthPt[1] + 7] : [S.mouthPt[0] + 21, S.mouthPt[1] + (S.hold ? 10 : 24)];
     if (S.arms.near.toMouth) { const m = S.mouthPt; S.arms.near.h = [m[0] + 3, m[1] + 21]; }
     return S;
   }
@@ -3754,6 +3812,20 @@ function KockaArt() {
       G.close(); G.close();
       return;
     }
+    if (S.skirt === 'crouch') { hip[0] += (L.k[0] - hip[0]) * 0.4; hip[1] += (L.k[1] - hip[1]) * 0.4; }   // squatting, the thigh starts under the skirt, not behind it
+    if (L.dangle) {   // the shin and the shoe swing at the knee (kx-gdangle), still under a cat
+      G.limb([hip, L.k], 15, fill, GC.tightsOl);
+      G.open('', S.dangle ? 'kx-gdangle' + (far ? ' kx-gdangle2' : '') : '', L.k[0], L.k[1]);
+      G.limb([L.k, L.f], 14.4, fill, GC.tightsOl);
+      shoe(G, L.f[0], L.f[1], 6);
+      G.close();
+      return;
+    }
+    if (S.tip) {   // on tiptoe: the leg goes up with her, the shoe turns round its toe
+      G.open('', 'kx-gtip'); G.limb([hip, L.k, L.f], 15, fill, GC.tightsOl); G.close();
+      G.open('', 'kx-gtips', L.f[0] + 17, L.f[1] + 12); shoe(G, L.f[0], L.f[1], 0); G.close();
+      return;
+    }
     G.limb([hip, L.k, L.f], 15, fill, GC.tightsOl);
     shoe(G, L.f[0], L.f[1], L.s || 0);
   }
@@ -3763,6 +3835,11 @@ function KockaArt() {
     if (kind === 'finger') {   // a fist with the forefinger up across the lips
       G.part(ellR(p[0], p[1], 6.5, 6), skin, skinOl);
       G.limb([[p[0] - 1, p[1] - 3], [p[0] - 3, p[1] - 16]], 4.2, skin, skinOl);   // its tip ends on the lips, below the nose
+      return;
+    }
+    if (kind === 'palm') {     // offered to the cat: flat, the palm up, the thumb along its near side
+      G.part(ellR(r1(p[0] + 1), r1(p[1] - 4.6), 3, 4.6, 24), skin, skinOl);
+      G.part(ellR(r1(p[0] + 4), r1(p[1] + 0.6), 10, 4.8, -10), skin, skinOl);
       return;
     }
     if (kind === 'open') {     // an open palm with the thumb
@@ -3776,7 +3853,7 @@ function KockaArt() {
     const sh = S.body(far ? [A.food ? 129 : 114, 114] : [121, 115]), warm = G.winter, fill = warm ? (far ? GC.coat2 : GC.coat) : far ? GC.skin2 : GC.skin, ol = warm ? GC.coatOl : GC.skinOl, fat = warm ? 2.5 : 0;
     const el = ik(sh, A.h, G_ARM[0], G_ARM[1], A.side);
     const hand = A.h;
-    const swing = S.walk && !A.food;
+    const swing = S.walk && !S.still && !A.food && !A.trail;
     if (swing) G.open('', 'kx-garm' + ph, sh[0], sh[1]);
     if (A.wave) {
       G.limb([sh, el], 11 + fat, fill, ol);
@@ -3785,7 +3862,7 @@ function KockaArt() {
       girlHand(G, hand, 'open');
       G.close();
     } else if (A.stick) {
-      G.open('', 'kx-gsweep', sh[0], sh[1]);
+      G.open('', A.trail ? '' : 'kx-gsweep', sh[0], sh[1]);
       G.limb([sh, el, hand], 10.5 + fat, fill, ol);
       // the stick from the fist, the ribbon flutters from its tip in three linked pieces (kx-gfl)
       const tip = A.stick, R = S.ribbon;
@@ -3793,7 +3870,7 @@ function KockaArt() {
       girlHand(G, hand);
       for (let i = 0; i < 3; i++) {
         const a = R[i], b = R[i + 1], m = [(a[0] + b[0]) / 2 + (i % 2 ? -6 : 6), (a[1] + b[1]) / 2];
-        G.open('', 'kx-gfl kx-gfl' + i, a[0], a[1]);
+        G.open('', A.trail ? 'kx-gtrail kx-gfl' + i : 'kx-gfl kx-gfl' + i, a[0], a[1]);
         G.raw(`<path d="M${r1(a[0])} ${r1(a[1])}Q${r1(m[0])} ${r1(m[1])} ${r1(b[0])} ${r1(b[1])}" fill="none" stroke="${GC.bowOl}" stroke-width="9.4" stroke-linecap="round"/><path d="M${r1(a[0])} ${r1(a[1])}Q${r1(m[0])} ${r1(m[1])} ${r1(b[0])} ${r1(b[1])}" fill="none" stroke="${GC.bow}" stroke-width="6" stroke-linecap="round"/>`);
       }
       for (let i = 0; i < 3; i++) G.close();
@@ -3833,7 +3910,7 @@ function KockaArt() {
   }
   function girlHead(G, S, o, part) {
     // in standing coordinates (the head round (126, 60)), turned by S.headTf; part 'far' = only the far braid
-    G.open(S.headTf);
+    G.open(S.headTf, S.walk ? '' : 'kx-gnodl', G_NECK[0], G_NECK[1]);
     if (part === 'far') { braid(G, [104, 52, 92, 56, 82, 66, 78, 86], true); G.close(); return; }
     braid(G, [106, 74, 102, 90, 96, 102, 92, 120], false);
     G.part(ellR(126, 60, 32, 31), GC.skin, GC.skinOl);
@@ -3908,7 +3985,7 @@ function KockaArt() {
     else {
       // crouching or sitting: over the bottom and along the thigh (t of its length: the knees and shins show), the
       // hem hanging a little below the thigh; on the floor it rests on the floor
-      const H = S.H, k = S.legs.near.k, t = { crouch: 0.72, sit: 0.86, floor: 0.7 }[S.skirt];
+      const H = S.H, k = S.legs.near.k, t = { crouch: 0.72, sit: 0.86, floor: 0.7, bend: 0.74 }[S.skirt];
       const L = Math.hypot(k[0] - H[0], k[1] - H[1]), u = [(k[0] - H[0]) / L, (k[1] - H[1]) / L], n = [u[1], -u[0]];   // n = the thigh's top side
       const at = (a, b) => [H[0] + u[0] * a + n[0] * b, H[1] + u[1] * a + n[1] * b], fy = q => S.skirt === 'floor' ? [q[0], Math.min(q[1], 330)] : q;
       const back = fy(at(-12, -16)), under = fy(at(t * L * 0.5, -17)), hemB = fy(at(t * L, -13)), hemT = at(t * L + 3, 12), top = at(t * L * 0.45, 14);
@@ -3934,25 +4011,159 @@ function KockaArt() {
     G.part(ellR(104, 162, 4.4, 4.6), GC.dress2, GC.dressOl);
     G.close();
   }
+  // seen from behind (pose 'back'): legs, dress, hands clasped behind her, the hair with its parting and the two braids
+  // lying on her back; drawn round x = 120
+  function girlBack(G, S, dotsId, cls) {
+    const warm = G.winter, fill = warm ? GC.coat : `url(#${dotsId})`, ol = warm ? GC.coatOl : GC.dressOl;
+    for (const [L, x0] of [[S.legs.far, 113], [S.legs.near, 127]]) {
+      const [x, y] = L.f;
+      G.part(ellR(x, y + 7, 9.6, 5), warm ? GC.boot : GC.shoe, warm ? GC.bootOl : GC.shoeOl);          // the toe stays down
+      G.open('', cls);
+      G.limb([[x0, 210], L.k, L.f], 15, GC.tights, GC.tightsOl);
+      if (warm) {
+        G.part(`M${x - 9} ${y - 17}L${x - 10} ${y + 6}Q${x - 9} ${y + 12} ${x} ${y + 12}Q${x + 9} ${y + 12} ${x + 10} ${y + 6}L${x + 9} ${y - 17}Z`, GC.boot, GC.bootOl);
+        G.part(`M${x - 11} ${y - 21}Q${x} ${y - 24} ${x + 11} ${y - 21}Q${x + 13} ${y - 17} ${x + 11} ${y - 13}Q${x} ${y - 10} ${x - 11} ${y - 13}Q${x - 13} ${y - 17} ${x - 11} ${y - 21}Z`, GC.fur, GC.furOl);
+      } else {
+        G.part(`M${x - 9} ${y - 3}Q${x} ${y - 7} ${x + 9} ${y - 3}L${x + 10} ${y + 6}Q${x + 9} ${y + 12} ${x} ${y + 12}Q${x - 9} ${y + 12} ${x - 10} ${y + 6}Z`, GC.shoe, GC.shoeOl);
+        G.raw(`<path d="M${x - 9} ${y + 7}Q${x} ${y + 10} ${x + 9} ${y + 7}" fill="none" stroke="${GC.shoeOl}" stroke-width="1.6" opacity=".7"/>`);
+      }
+      G.close();
+    }
+    G.flush();
+    G.open('', cls);
+    G.part('M114 86H126V106H114Z', GC.skin, GC.skinOl);
+    G.part('M102 158L138 158Q149 194 160 230Q120 242 80 230Q91 196 102 158Z', fill, ol);
+    if (warm) G.raw(`<path d="M82 229.5Q120 241 158 229.5" fill="none" stroke="${GC.furOl}" stroke-width="11" stroke-linecap="round"/><path d="M82 229.5Q120 241 158 229.5" fill="none" stroke="${GC.fur}" stroke-width="8" stroke-linecap="round"/>`);
+    G.part('M100 104Q120 95 140 104Q144 132 139 166L101 166Q96 132 100 104Z', fill, ol);
+    if (warm) {
+      G.part('M101 157H139V165H101Z', GC.coat2, GC.coatOl);
+      G.part('M112 104L108 136L122 138L126 104Z', GC.wool2, GC.woolOl);
+      G.raw(`<path d="M109.4 130L122.4 132M109.6 136.6l-.8 5M114 137.4l-.4 5M118.6 137.8l.2 5" stroke="${GC.fur}" stroke-width="2" stroke-linecap="round"/>`);
+      G.part('M100 95Q120 88 140 95Q145 102 139 109Q120 116 101 109Q95 102 100 95Z', GC.wool, GC.woolOl);
+    } else {
+      G.part('M106 100Q120 97 134 100Q134 111 120 110Q106 111 106 100Z', GC.collar, GC.collarOl);
+      G.part('M101 157H139V166H101Z', GC.dress2, GC.dressOl);
+      G.part('M117 164L107 190L117 192L121 167Z', GC.dress2, GC.dressOl); G.part('M123 164L133 190L123 192L119 167Z', GC.dress2, GC.dressOl);
+      G.part('M120 161L101 150Q96 161 101 172Z', GC.dress2, GC.dressOl); G.part('M120 161L139 150Q144 161 139 172Z', GC.dress2, GC.dressOl);
+      G.part(ellR(120, 161, 5, 5.4), GC.dress2, GC.dressOl);
+    }
+    G.close(); G.flush();
+    // the arms from the shoulders, the elbows a little out, one hand in the other
+    G.open('', cls);
+    for (const [sx, d, A] of [[137, 1, S.arms.near], [103, -1, S.arms.far]]) {
+      const sh = [sx, 114], el = ik(sh, A.h, G_ARM[0], G_ARM[1], A.side), fat = warm ? 2.5 : 0;
+      G.limb([sh, el, A.h], 10.5 + fat, warm ? GC.coat : GC.skin, warm ? GC.coatOl : GC.skinOl);
+      if (!warm) G.part(ellR(sx + d, 117, 10, 11.4, d * -14), GC.dress, GC.dressOl);
+      else { const q = Math.atan2(A.h[1] - el[1], A.h[0] - el[0]); G.part(ellR(r1(A.h[0] - Math.cos(q) * 7), r1(A.h[1] - Math.sin(q) * 7), 3.6, 8, r1(q * 180 / Math.PI)), GC.fur, GC.furOl); }
+    }
+    girlHand(G, S.arms.far.h); girlHand(G, S.arms.near.h);
+    G.close(); G.flush();
+    G.open('', cls);
+    G.open(S.headTf, 'kx-gnodl', 120, G_NECK[1]);
+    for (const d of [-1, 1]) G.part(ellR(120 + d * 30.5, 66, 4.4, 7, d * -6), GC.skin, GC.skinOl);
+    G.part('M120 27C98 27 87 42 87.6 62C88 78 96 90 108 94Q120 97 132 94C144 90 152 78 152.4 62C153 42 142 27 120 27Z', GC.hair, GC.hairOl);
+    G.raw(`<path d="M120 28Q118.6 60 120 95" fill="none" stroke="${GC.hairOl}" stroke-width="1.8" stroke-linecap="round"/><path d="M99 42Q105 34 113 32" fill="none" stroke="${GC.hairHi}" stroke-width="3" stroke-linecap="round"/><path d="M116 50Q108 72 100 82M124 50Q132 72 140 82" fill="none" stroke="${GC.hair2}" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>`);
+    braid(G, [101, 84, 97, 96, 98, 110, 103, 126], false);
+    braid(G, [139, 84, 143, 96, 142, 110, 137, 126], false);
+    if (warm) {
+      G.part('M87 50C84 20 104 7 120 7C136 7 156 20 153 50Z', GC.wool, GC.woolOl);
+      G.raw(`<path d="M102 44Q100 24 110 11M120 44V9M138 44Q140 24 130 11" fill="none" stroke="${GC.wool2}" stroke-width="2.2" stroke-linecap="round"/>`);
+      G.part('M86 45Q120 36 154 45Q158 51 154 57Q120 48 86 57Q82 51 86 45Z', GC.fur, GC.furOl);
+      G.part(ellR(120, 4, 10, 9.4), GC.fur, GC.furOl);
+    }
+    G.close(); G.close(); G.flush();
+  }
+  // facing the player (pose 'front'): the moment she turns round, above all with Koxa in her arms: Koxa hangs before her
+  // middle, below her face, the arms reach round from behind and only the hands (layer 'arm') lie over her sides
+  function girlFront(G, S, o, dotsId) {
+    const warm = G.winter, fill = warm ? GC.coat : `url(#${dotsId})`, ol = warm ? GC.coatOl : GC.dressOl;
+    G.open(S.headTf, 'kx-gnodl', 120, G_NECK[1]);
+    braid(G, [99, 80, 92, 92, 90, 106, 91, 120], true);
+    braid(G, [141, 80, 148, 92, 150, 106, 149, 120], true);
+    G.close(); G.flush();
+    for (const [L, x0] of [[S.legs.far, 113], [S.legs.near, 127]]) {
+      const [x, y] = L.f;
+      G.limb([[x0, 210], L.k, L.f], 15, GC.tights, GC.tightsOl);
+      if (warm) {
+        G.part(`M${x - 9} ${y - 17}L${x - 11} ${y + 5}Q${x - 11} ${y + 13} ${x} ${y + 13}Q${x + 11} ${y + 13} ${x + 11} ${y + 5}L${x + 9} ${y - 17}Z`, GC.boot, GC.bootOl);
+        G.part(`M${x - 11} ${y - 21}Q${x} ${y - 24} ${x + 11} ${y - 21}Q${x + 13} ${y - 17} ${x + 11} ${y - 13}Q${x} ${y - 10} ${x - 11} ${y - 13}Q${x - 13} ${y - 17} ${x - 11} ${y - 21}Z`, GC.fur, GC.furOl);
+      } else {
+        G.part(`M${x - 8} ${y - 2}Q${x - 12} ${y + 13} ${x} ${y + 13}Q${x + 12} ${y + 13} ${x + 8} ${y - 2}Q${x} ${y + 2} ${x - 8} ${y - 2}Z`, GC.shoe, GC.shoeOl);
+        G.raw(`<path d="M${x - 5} ${y + 8}Q${x} ${y + 4.6} ${x + 5} ${y + 8}" fill="none" stroke="#c4584a" stroke-width="1.6" stroke-linecap="round"/>`);
+      }
+    }
+    G.flush();
+    G.part('M114 86H126V106H114Z', GC.skin, GC.skinOl);
+    G.part('M102 158L138 158Q149 194 160 230Q120 242 80 230Q91 196 102 158Z', fill, ol);
+    if (warm) G.raw(`<path d="M82 229.5Q120 241 158 229.5" fill="none" stroke="${GC.furOl}" stroke-width="11" stroke-linecap="round"/><path d="M82 229.5Q120 241 158 229.5" fill="none" stroke="${GC.fur}" stroke-width="8" stroke-linecap="round"/>`);
+    G.part('M100 104Q120 95 140 104Q144 132 139 166L101 166Q96 132 100 104Z', fill, ol);
+    if (warm) {
+      G.part('M101 157H139V165H101Z', GC.coat2, GC.coatOl);
+      G.raw(`<path d="M120 112V228" stroke="${GC.coatOl}" stroke-width="1.3"/><g fill="#e6bf5a" stroke="${GC.coatOl}" stroke-width="1.2"><circle cx="125" cy="128" r="2.7"/><circle cx="125" cy="143" r="2.7"/><circle cx="125" cy="161" r="3"/></g>`);
+      G.part('M100 95Q120 104 140 95Q145 102 139 109Q120 118 101 109Q95 102 100 95Z', GC.wool, GC.woolOl);
+    } else {
+      G.part('M120 101Q111 97 104 100Q103 112 112 113Q119 112 120 101Z', GC.collar, GC.collarOl); G.part('M120 101Q129 97 136 100Q137 112 128 113Q121 112 120 101Z', GC.collar, GC.collarOl);
+      G.part('M101 157H139V166H101Z', GC.dress2, GC.dressOl);
+    }
+    G.flush();
+    for (const [sx, d, A] of [[137, 1, S.arms.near], [103, -1, S.arms.far]]) {
+      const sh = [sx, 114], el = ik(sh, A.h, G_ARM[0], G_ARM[1], A.side);
+      G.limb([sh, el, A.h], warm ? 13 : 10.5, warm ? GC.coat : GC.skin, warm ? GC.coatOl : GC.skinOl);
+      girlHand(G, A.h);
+      if (warm) { const q = Math.atan2(A.h[1] - el[1], A.h[0] - el[0]); G.part(ellR(r1(A.h[0] - Math.cos(q) * 7), r1(A.h[1] - Math.sin(q) * 7), 3.6, 8, r1(q * 180 / Math.PI)), GC.fur, GC.furOl); }
+      else G.part(ellR(sx + d, 117, 10, 11.4, d * -14), GC.dress, GC.dressOl);
+    }
+    G.flush();
+    G.open(S.headTf, 'kx-gnodl', 120, G_NECK[1]);
+    for (const d of [-1, 1]) G.part(ellR(120 + d * 31, 66, 5, 7.4, d * -6), GC.skin, GC.skinOl);
+    G.part(ellR(120, 60, 32, 31.5), GC.skin, GC.skinOl);
+    G.part('M88 66C84 40 98 27 120 27C142 27 156 40 152 66C151 72 150 76 147.6 79C149 66 146 56 140 48Q134 53 128 47Q121 53 114 47Q107 53 100 48C94 56 91 66 92.4 79C90 76 89 72 88 66Z', GC.hair, GC.hairOl);
+    G.raw(`<path d="M99 41Q105 33 114 31.6" fill="none" stroke="${GC.hairHi}" stroke-width="3" stroke-linecap="round"/>`);
+    const mood = o.mood;
+    let f = `<g class="kx-geyes" style="transform-origin:120px 62px"><circle cx="109" cy="62" r="3.6" fill="${GC.eye}"/><circle cx="131" cy="62" r="3.6" fill="${GC.eye}"/><circle cx="110.2" cy="60.7" r="1.1" fill="#fff"/><circle cx="132.2" cy="60.7" r="1.1" fill="#fff"/></g>`;
+    if (mood === 'sad') f += `<path d="M103 53Q107 49.6 112 50M137 53Q133 49.6 128 50" fill="none" stroke="${GC.hairOl}" stroke-width="1.6" stroke-linecap="round"/>`;
+    f += `<path d="M117.6 69Q120 71.4 122.4 69" fill="none" stroke="${GC.skinOl}" stroke-width="1.6" stroke-linecap="round"/><g fill="${GC.blush}" opacity=".55"><ellipse cx="102.5" cy="72.5" rx="6" ry="3.8"/><ellipse cx="137.5" cy="72.5" rx="6" ry="3.8"/></g>`;
+    if (mood === 'happy') f += `<path d="M113 75.4Q120 77.6 127 75.4Q126 84 120 84Q114 84 113 75.4Z" fill="${GC.inMouth}" stroke="${GC.mouth}" stroke-width="1.4" stroke-linejoin="round"/><path d="M114 76Q120 78 126 76L125.4 77.8Q120 79.6 114.6 77.8Z" fill="#fff"/>`;
+    else f += `<path d="${mood === 'sad' ? 'M114.6 80.6Q120 76 125.4 80.6' : 'M114 77Q120 81.6 126 77'}" fill="none" stroke="${GC.mouth}" stroke-width="1.8" stroke-linecap="round"/>`;
+    G.raw(f);
+    if (warm) {
+      G.part('M87 47C84 20 104 7 120 7C136 7 156 20 153 47Z', GC.wool, GC.woolOl);
+      G.raw(`<path d="M102 41Q100 24 110 11M120 40V9M138 41Q140 24 130 11" fill="none" stroke="${GC.wool2}" stroke-width="2.2" stroke-linecap="round"/>`);
+      G.part('M86 41Q120 32 154 41Q158 47 154 53Q120 43 86 53Q82 47 86 41Z', GC.fur, GC.furOl);
+      G.part(ellR(120, 4, 10, 9.4), GC.fur, GC.furOl);
+    }
+    G.close(); G.flush();
+  }
   function girl(pose, x) {
     const o = typeof x === 'string' ? { mood: x } : Object.assign({}, x);
     if (!['happy', 'calm', 'sad'].includes(o.mood)) o.mood = 'calm';
     if (!GIRL_POSES.includes(pose)) pose = 'stand';
+    if (pose === 'back' || pose === 'front') o.food = null;
     const S = girlSpec(pose, o), G = GRig(), dots = nid();
     G.winter = !!o.winter;
     G.defs.push(`<pattern id="${dots}" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="${GC.dress}"/><circle cx="3.5" cy="3.5" r="2" fill="${GC.dot}"/><circle cx="10.5" cy="10.5" r="2" fill="${GC.dot}"/></pattern>`);
-    const body = o.layer !== 'arm', arm = o.layer !== 'body';
-    if (body) {
-      girlArm(G, S, S.arms.far, true, ' kx-gB'); G.flush();
-      G.open('', S.walk ? 'kx-gbob' : '', 120, 330); girlHead(G, S, o, 'far'); G.close(); G.flush();
+    S.dangle = !!o.chair && !o.lapCat && !o.hug;
+    const body = o.layer !== 'arm', arm = o.layer !== 'body', bob = S.walk && !S.still ? 'kx-gbob' : S.tip ? 'kx-gtip' : '';
+    if (body && pose === 'stand' && S.ribbon) {   // the end of the ribbon peeks out behind her
+      G.limb(S.ribbon, 6, GC.bow, GC.bowOl); G.flush();
+    }
+    if (pose === 'back') { if (body) girlBack(G, S, dots, bob); }
+    else if (pose === 'front') { if (body) girlFront(G, S, o, dots); if (arm && o.hug) for (const A of [S.arms.far, S.arms.near]) girlHand(G, A.h); }
+    else if (body) {
+      if (S.tip) G.open('', bob);
+      girlArm(G, S, S.arms.far, true, ' kx-gB');
+      if (S.tip) G.close();
+      G.flush();
+      G.open('', bob, 120, 330); girlHead(G, S, o, 'far'); G.close(); G.flush();
       girlLeg(G, S, S.legs.far, true, ' kx-gB'); G.flush();
       girlLeg(G, S, S.legs.near, false, ''); G.flush();
-      G.open('', S.walk ? 'kx-gbob' : '', 120, 330); girlDress(G, S, dots); G.close(); G.flush();
-      G.open('', S.walk ? 'kx-gbob' : '', 120, 330); girlHead(G, S, o); G.close(); G.flush();
+      G.open('', bob, 120, 330); girlDress(G, S, dots); G.close(); G.flush();
+      G.open('', bob, 120, 330); girlHead(G, S, o); G.close(); G.flush();
     }
-    if (arm) { G.open('', S.walk ? 'kx-gbob' : '', 120, 330); girlArm(G, S, S.arms.near, false, ''); G.close(); }
-    if (o.food && (S.eats === 'near' || pose === 'hold' ? arm : body)) girlFood(G, S, o);   // over the head of a cat in her arms
+    if (arm && pose !== 'back' && pose !== 'front') { G.open('', bob, 120, 330); girlArm(G, S, S.arms.near, false, ''); G.close(); }
+    if (o.food && (S.eats === 'near' || S.hold ? arm : body)) girlFood(G, S, o);   // over the head of a cat in her arms
     let inner = G.svg();
+    if (S.idle && inner) inner = `<g class="kx-gidle" style="transform-origin:120px 330px">${inner}</g>`;
     if (body && (pose !== 'sit' || o.floor)) inner = `<ellipse cx="${pose === 'crouch' || pose === 'whisper' ? 126 : 120}" cy="331" rx="${pose === 'sit' ? 62 : 40}" ry="5" fill="#000" opacity=".18"/>` + inner;
     if (o.flip) inner = `<g transform="translate(240 0) scale(-1 1)">${inner}</g>`;
     const cls = ['kx-girl', 'kx-g-' + pose, 'kx-gm-' + o.mood, S.walk ? 'kx-gwalk' : ''].filter(Boolean).join(' ');
@@ -3963,7 +4174,7 @@ function KockaArt() {
     if (!GIRL_POSES.includes(pose)) pose = 'stand';
     const S = girlSpec(pose, o), f = o.flip ? p => ({ x: r1(240 - p[0]), y: r1(p[1]) }) : p => ({ x: r1(p[0]), y: r1(p[1]) });
     const near = S.arms.near;
-    return { anchor: f(S.anchor), head: f(S.head([126, 60])), mouth: f(S.mouthPt), hand: f(near.h),
+    return { anchor: f(S.anchor), head: f(S.head([pose === 'back' || pose === 'front' ? 120 : 126, 60])), mouth: pose === 'back' ? null : f(S.mouthPt), hand: f(near.h),
       lap: S.lap ? f(S.lap) : null, hold: S.hold ? f(S.hold) : null, ribbon: S.ribbon ? f(S.ribbon[3]) : null };
   }
 
@@ -4274,16 +4485,33 @@ function KockaArt() {
 .kx-gwalk .kx-garm{animation:kx-garm var(--kx-step,1.2s) ease-in-out infinite}
 .kx-gwalk .kx-gB{animation-delay:calc(var(--kx-step,1.2s) * -.5)}
 .kx-gwalk .kx-gbob{animation:kx-gbob calc(var(--kx-step,1.2s) / 2) ease-in-out infinite alternate}
+.kx-girl .kx-gidle{animation:kx-gidle 5.2s ease-in-out var(--kx-sync,0s) infinite}
+.kx-g-hold .kx-gidle,.kx-g-front .kx-gidle{animation-name:kx-gidleh}
+.kx-girl .kx-gnodl{animation:kx-gnodl 6.3s ease-in-out var(--kx-sync,0s) infinite}
+.kx-girl .kx-gdangle{animation:kx-gdangle 2.4s ease-in-out infinite}
+.kx-girl .kx-gdangle2{animation-delay:-1.2s}
+.kx-girl .kx-gtip{animation:kx-gtip 1.6s ease-in-out .3s 1}
+.kx-girl .kx-gtips{animation:kx-gtips 1.6s ease-in-out .3s 1}
+.kx-g-back .kx-gtip{animation-name:kx-gtipb}
 .kx-girl .kx-gchew{animation:kx-gchew .5s ease-in-out infinite}
 .kx-girl .kx-gwave{animation:kx-gwave .9s ease-in-out infinite}
 .kx-girl .kx-gsweep{animation:kx-gsweep 1.8s ease-in-out infinite}
 .kx-girl .kx-gfl{animation:kx-gfl .9s ease-in-out infinite}
+.kx-girl .kx-gtrail{animation:kx-gtrail 1.2s ease-in-out infinite}
 .kx-girl .kx-gfl1{animation-delay:-.2s}
 .kx-girl .kx-gfl2{animation-delay:-.4s}
 @keyframes kx-gstride{0%{transform:rotate(-20deg)}60%{transform:rotate(20deg)}80%{transform:rotate(0deg)}100%{transform:rotate(-20deg)}}
 @keyframes kx-gbend{0%,58%{transform:rotate(0deg)}75%{transform:rotate(55deg)}95%,100%{transform:rotate(0deg)}}
 @keyframes kx-garm{0%,100%{transform:rotate(14deg)}60%{transform:rotate(-14deg)}}
 @keyframes kx-gbob{0%{transform:translate(0,0)}100%{transform:translate(0,-3px)}}
+@keyframes kx-gtrail{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes kx-gidle{0%,50%,100%{transform:none}25%{transform:rotate(.7deg)}75%{transform:rotate(-.7deg)}}
+@keyframes kx-gidleh{0%,50%,100%{transform:none}25%{transform:rotate(.35deg)}75%{transform:rotate(-.35deg)}}
+@keyframes kx-gnodl{0%,46%,100%{transform:none}23%{transform:rotate(1.5deg)}73%{transform:rotate(-1.5deg)}}
+@keyframes kx-gdangle{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes kx-gtip{0%,100%{transform:none}30%,70%{transform:translate(4.5px,-5px)}}
+@keyframes kx-gtips{0%,100%{transform:none}30%,70%{transform:rotate(18deg)}}
+@keyframes kx-gtipb{0%,100%{transform:none}30%,70%{transform:translate(0,-6px)}}
 @keyframes kx-gchew{0%,100%{transform:none}50%{transform:translate(.8px,1.4px) scale(1.05,.95)}}
 @keyframes kx-gwave{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(14deg)}}
 @keyframes kx-gsweep{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
@@ -10111,7 +10339,7 @@ function KockaEngine() {
   //   st.kid.visit = null | { since, until, where: 'garden' | 'house', act: { kind, since, with: 'koxa' | null, out? },
   //     fx: { love, fun, energy } (how much this visit changed Koxa's needs so far, absolute), fg (Koxa's liking gained
   //     this visit), play (the last feather game, ms), talk (the last line, -1 = none), noticed (when Koxa knew she was
-  //     here, 0 = not yet) }
+  //     here, 0 = not yet), carried (her last time in Anička's arms, 0 = not this visit: not again for KID.carryGap min) }
   //   st.due = null | { who: 'kid' | a visitor id, at } (Phase 4b: a guest due after the game was opened, at most 5 min
   //     ahead); st.openAt = the last opening that drew for a guest (ms, 0); st.owe = 0 (no longer used, OWE)
   // When: KID.from–KID.last local time (home by KID.home), one visit a day, about 1–2 a week: each hour slot has a seeded
@@ -10125,12 +10353,12 @@ function KockaEngine() {
   //   held; awake and not sulking for stroke, ribbon and carry):
   //   arrive (through the gate / at the door) | call ("Kočičko!": Koxa is not there) | ribbon (the ribbon on a stick:
   //   alone, or with Koxa: fun +, energy −) | stroke (love +) | carry (she holds Koxa: out 'held' love +, or 'wriggle':
-  //   Koxa wriggles free after half a minute, love −) | lap (sleepy Koxa on her lap: love +, energy +; she may fall
+  //   Koxa wriggles free after 12 s, love −) | lap (Koxa on her lap, mostly a sleepy one: love +, energy +; she may fall
   //   asleep there) | wait (Koxa sleeps: she whispers and waits, never wakes her) | hide (Koxa refused her: up the tree
   //   in the garden, under the armchair inside; in the garden with the player she really is up the tree, climbStuck) |
-  //   leave (bye, and away through the gate / the předsíň)
+  //   letBe (Koxa said no or wriggled out: Anička leaves her alone a while) | leave (bye, and away through the gate / the předsíň)
   //   A touchy temper, a grumpy or sad mood, a sulk or a cross and little liking make Koxa refuse (KID.refuse): she
-  //   hides (touchy, grumpy, sad, cross), else walks off (Anička plays alone). Koxa's needs change only while they are
+  //   hides (touchy, grumpy, sad, cross), else walks off (letBe). Koxa's needs change only while they are
   //   together, each need by at most KID.cap a visit; her liking +¼ for each good act together (stroke, ribbon, carry
   //   held, lap, the feather), at most +½ a visit.
   // Events: kidArrive { where, bell, noticed } (always; bell: she rang at the door; noticed: Koxa knew at once)
@@ -10144,30 +10372,32 @@ function KockaEngine() {
   //     liking + within the visit's caps; one game a minute, else refused 'kidResting'; featherWand only when owned,
   //     'toyNotOwned'); why when Koxa did not join: 'away' | 'elsewhere' | 'asleep' | 'busy' | 'noMood'
   //   Koxa at the bowl (st.meal, st.drink) is never with Anička; the Deníček's kidLap only when she sleeps on her lap
-  //   kidPhoto { pose?, kpose?, nokoxa? } → photo { n, kid: true } (in st.album with kid: true; album(st).kid)
+  //   kidPhoto { pose?, kpose?, room?, nokoxa? } → photo { n, kid: true } (in st.album with kid: true; album(st).kid)
   // Phase 4b, opened (the UI: at start, and when shown again after more than 10 min away): when no visit, guest or
   //   Anička is here and the day, the weather or her window allow a guest, at most once in OPEN.gap hours: with OPEN.p a
   //   guest is due OPEN.delay (30 s – 3 min) later (st.due; a cat by pickVisitor, Anička with OPEN.kid when both can come), seeded on the
   //   moment (salts 112–115); no event (it simply comes)
   const KID = deep({
-    from: 13, last: 18.5, home: 19, p: 0.042, watch: 6, away: 0.25, stay: [30, 60], inside: 0.2, leave: 2, hear: 5,
+    from: 13, last: 18.5, home: 19, p: 0.042, watch: 6, away: 0.25, stay: [30, 60], inside: 0.2, leave: 0.5, hear: 5,
     cap: { love: 12, fun: 20, energy: 10 }, step: 0.25, perVisit: 0.5, likes: 3,
     refuse: [0.05, 0.15, 0.3], refuseMood: { grumpy: 0.25, sad: 0.35 }, refuseFriend: 0.04,   // by TEMPERS index
-    wriggle: [0.15, 0.35, 0.6], wriggleMood: 0.3, wriggleFriend: 0.08, wriggleMin: 0.5,
+    wriggle: [0.15, 0.35, 0.6], wriggleMood: 0.3, wriggleFriend: 0.08, wriggleMin: 0.2,
+    carryGap: 5, lapAwake: [0.8, 0.3],   // the lap's weight for a Koxa who is not sleepy (liking >= 1, else)
     sleepy: 60, talk: 6, feather: { fun: 12, energy: 3 },
   });
   // with: 'koxa' (together), null (alone), 'any' (ribbon: either); min minutes, then an exponential time with `rate` per
   // minute (0: until the visit ends); fx = Koxa's needs per hour while together; mood = her mood meanwhile
   const KID_ACTS = deep({
-    arrive: { with: null, min: 1, rate: 1 },
-    call: { with: null, min: 1, rate: 0.5 },
-    ribbon: { with: 'any', min: 3, rate: 0.2, mood: 6, fx: { fun: 30, energy: -8 } },
-    stroke: { with: 'koxa', min: 2, rate: 0.25, mood: 6, fx: { love: 12 } },
-    carry: { with: 'koxa', min: 2, rate: 0.4, mood: 4, fx: { love: 10 } },
-    lap: { with: 'koxa', min: 8, rate: 0.05, mood: 8, fx: { love: 6, energy: 12 } },
+    arrive: { with: null, min: 0.25, rate: 6 },
+    call: { with: null, min: 0.4, rate: 2 },
+    ribbon: { with: 'any', min: 0.6, rate: 2, mood: 6, fx: { fun: 30, energy: -8 } },
+    stroke: { with: 'koxa', min: 0.5, rate: 2, mood: 6, fx: { love: 12 } },
+    carry: { with: 'koxa', min: 0.4, rate: 2.5, mood: 4, fx: { love: 10 } },
+    lap: { with: 'koxa', min: 1.5, rate: 0.7, mood: 8, fx: { love: 6, energy: 12 } },
     wait: { with: 'koxa', min: 4, rate: 0.15 },
-    hide: { with: 'koxa', min: 4, rate: 0.15, mood: -8, fx: { love: -4 } },
-    leave: { with: null, min: 2, rate: 0 },
+    hide: { with: 'koxa', min: 1, rate: 0.5, mood: -8, fx: { love: -4 } },
+    letBe: { with: null, min: 0.75, rate: 1.2 },
+    leave: { with: null, min: 0.5, rate: 0 },
   });
   const CARRY_WRIGGLE = deep({ mood: -4, fx: { love: -4 } });   // a carry that ended in a wriggle
   const KID_GOOD = ['stroke', 'ribbon', 'carry', 'lap'];
@@ -10223,7 +10453,7 @@ function KockaEngine() {
     const [y, m, d] = ymd(a), stay = KID.stay[0] + Math.floor(rndSeed(st.seed, k, 103) * (KID.stay[1] - KID.stay[0] + 1));
     const until = Math.min(a + stay * MIN, new Date(y, m, d, KID.home).getTime());
     const noticed = koxaPlace(st) === where && !st.asleep ? a : 0;   // with her in the garden, or the bell at home
-    K.visit = { since: a, until, where, act: { kind: 'arrive', since: a, with: null }, fx: { love: 0, fun: 0, energy: 0 }, fg: 0, play: 0, talk: -1, noticed };
+    K.visit = { since: a, until, where, act: { kind: 'arrive', since: a, with: null }, fx: { love: 0, fun: 0, energy: 0 }, fg: 0, play: 0, talk: -1, noticed, carried: 0 };
     K.visits = Math.min(CMAX, K.visits + 1); K.day = dkey(a);
     if (!K.met) K.met = a;
     ev.push({ type: 'kidArrive', where, bell: where === 'house', noticed: !!noticed });
@@ -10273,7 +10503,7 @@ function KockaEngine() {
     const V = st.kid.visit, end = t + dt, leaveAt = V.until - KID.leave * MIN;
     if (V.act.with && !kidOk(st, V.act.kind)) setKidAct(st, kidOk(st, 'wait') ? { kind: 'wait', with: 'koxa' } : { kind: 'call', with: null }, t, watching, ev);   // Koxa went away, fell asleep…
     let cur = t;
-    for (let guard = 0; guard < 100; guard++) {
+    for (let guard = 0; guard < 400; guard++) {   // a whole visit in one advance may hold more than 100 acts
       const A = V.act;
       if (A.kind === 'leave') break;
       let at = kidActEnd(st.seed, A), next = null;
@@ -10302,13 +10532,14 @@ function KockaEngine() {
     const r = salt => rndSeed(st.seed, Math.floor(A.since / 1000), salt);
     if (!kidOk(st, 'wait')) return { kind: A.kind === 'call' ? 'ribbon' : r(108) < 0.6 ? 'call' : 'ribbon', with: null };
     if (st.asleep) return { kind: 'wait', with: 'koxa' };                                  // never wakes her
-    if (A.kind === 'hide' || A.out === 'wriggle') return { kind: 'ribbon', with: null };   // she lets her be a while
+    if (A.kind === 'hide' || A.out === 'wriggle') return { kind: 'letBe', with: null };
     const nm = mood(st), tp = Math.max(0, TEMPERS.indexOf(st.traits.temper)), cross = teasing(st);
     const refuse = cross ? 1 : KID.refuse[tp] + (KID.refuseMood[nm] || 0) - KID.refuseFriend * st.kid.friend;
-    if (r(109) < refuse) return tp === 2 || nm === 'grumpy' || nm === 'sad' || cross ? { kind: 'hide', with: 'koxa' } : { kind: 'ribbon', with: null };
+    if (r(109) < refuse) return tp === 2 || nm === 'grumpy' || nm === 'sad' || cross ? { kind: 'hide', with: 'koxa' } : { kind: 'letBe', with: null };
     const N = st.needs, F = st.kid.friend, sleepy = N.energy < KID.sleepy || (!!st.napAt && st.napAt - at <= LAP.napSoon * MIN);
     const W = {}, add = (k, w) => { if (w > 0 && !(k === A.kind && A.with)) W[k] = w; };
-    add('stroke', 3); add('ribbon', N.energy >= 20 ? 3 : 0); add('carry', F >= 1 ? 1.5 : 0.5); add('lap', sleepy ? (F >= 1 ? 4 : 1.5) : 0);
+    add('stroke', 3); add('ribbon', N.energy >= 20 ? 1.5 : 0); add('carry', at - st.kid.visit.carried < KID.carryGap * MIN ? 0 : F >= 1 ? 2 : 0.7);
+    add('lap', sleepy ? (F >= 1 ? 4 : 1.5) : KID.lapAwake[F >= 1 ? 0 : 1]);
     return { kind: pickW(W, r(110)), with: 'koxa' };
   }
   function setKidAct(st, p, at, watching, ev) {
@@ -10319,6 +10550,7 @@ function KockaEngine() {
       A.out = rndSeed(st.seed, Math.floor(at / 1000), 106) < w ? 'wriggle' : 'held';
     }
     V.act = A;
+    if (p.kind === 'carry') V.carried = at;
     const hide = p.kind === 'hide' ? (V.where === 'garden' ? 'tree' : 'chair') : null;
     if (watching) ev.push(Object.assign({ type: 'kidAct', kind: A.kind, with: A.with }, A.out ? { out: A.out } : {}, hide ? { hide } : {}));
     if (hide === 'tree' && st.yard && !st.yard.tree) { st.yard.tree = { since: at, calls: 0 }; ev.push({ type: 'climbStuck', kid: true }); }
@@ -10349,7 +10581,7 @@ function KockaEngine() {
     }
     if (action === 'kidPhoto') {
       if (st.album.length >= ALBUM_MAX) return refusal('albumFull', { max: ALBUM_MAX });
-      const p = { id: ++st.photoN, t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room: V.where === 'garden' ? 'garden' : 'living', mood: mood(st),
+      const p = { id: ++st.photoN, t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room: V.where === 'garden' ? 'garden' : ['living', 'kitchen', 'hall'].includes(a.room) ? a.room : 'living', mood: mood(st),
         phase: dayPhase(t), season: season(t), note: '', visitor: null, kid: true, kpose: str(a.kpose, 20) || V.act.kind };
       if (!here || a.nokoxa === true) p.nokoxa = true;
       else photoClothes(p, st.clothes);
@@ -10403,7 +10635,7 @@ function KockaEngine() {
     for (const n of ['love', 'fun', 'energy']) fx[n] = typeof F[n] === 'number' && Number.isFinite(F[n]) ? clamp(F[n], 0, KID.cap[n]) : 0;
     const fg = typeof S.fg === 'number' && Number.isFinite(S.fg) ? Math.round(clamp(S.fg, 0, KID.perVisit) * 4) / 4 : 0;
     return { since: S.since, until: S.until, where: S.where, act, fx, fg, play: when(S.play),
-      talk: Number.isInteger(S.talk) && S.talk >= -1 && S.talk < KID.talk ? S.talk : -1, noticed: when(S.noticed) };
+      talk: Number.isInteger(S.talk) && S.talk >= -1 && S.talk < KID.talk ? S.talk : -1, noticed: when(S.noticed), carried: when(S.carried) };
   }
   // st.kid, st.due, st.owe, st.openAt (after repairSocial: no visit of hers next to a cat's visit or a guest)
   function repairKid(st, t) {
@@ -10432,7 +10664,7 @@ function KockaEngine() {
     if (K.day > dkey(now)) K.day = dkey(now);
     if (K.visit) {
       const V = K.visit, mv = v => (v ? v + d : 0);
-      K.visit = fixKidVisit(Object.assign({}, V, { since: V.since + d, until: V.until + d, act: Object.assign({}, V.act, { since: V.act.since + d }), play: mv(V.play), noticed: mv(V.noticed) }), now);
+      K.visit = fixKidVisit(Object.assign({}, V, { since: V.since + d, until: V.until + d, act: Object.assign({}, V.act, { since: V.act.since + d }), play: mv(V.play), noticed: mv(V.noticed), carried: mv(V.carried) }), now);
       if (K.visit) { K.day = dkey(K.visit.since); if (K.met > K.visit.since) K.met = K.visit.since; }
     }
     if (st.due) st.due = okT(st.due.at + d) ? { who: st.due.who, at: st.due.at + d } : null;
@@ -10443,7 +10675,8 @@ function KockaEngine() {
     const K = st.kid, V = K.visit;
     return {
       here: !!V, where: V ? V.where : null, act: V ? V.act.kind : null, with: V ? V.act.with : null, out: V && V.act.out ? V.act.out : null,
-      since: V ? V.since : 0, until: V ? V.until : 0, actSince: V ? V.act.since : 0, koxa: !!kidJoint(st), noticed: !!(V && V.noticed),
+      since: V ? V.since : 0, until: V ? V.until : 0, actSince: V ? V.act.since : 0,
+      actUntil: V ? (V.act.kind === 'leave' ? V.until : Math.min(kidActEnd(st.seed, V.act), V.until - KID.leave * MIN)) : 0, koxa: !!kidJoint(st), noticed: !!(V && V.noticed),
       friend: K.friend, hearts: Math.floor(K.friend), visits: K.visits, met: K.met,
     };
   }
@@ -10683,7 +10916,7 @@ const NEWS = {
     } },
   kittens: { ms: 4200, still: ev => stays(G.st.visit, ev.alone ? ev.ids[0] : ev.mother), text: ev => I18N.t('kocka.ev.kittens', { vname: VIS(ev.mother).name, n: ev.n }),
     first: V => I18N.t('kocka.ev.kitFirst', { vname: V.name, fem: !!V.fem, mother: V.mother }) },
-  kidArrive: { p: 4, ms: 3800, still: () => stays(G.st.kid.visit), text: ev => I18N.t(ev.bell ? 'kocka.kid.bell' : 'kocka.kid.arrive', { here: G.view === kidRoom(ev.where) }),
+  kidArrive: { p: 4, ms: 3800, still: () => stays(G.st.kid.visit), text: ev => I18N.t(ev.bell ? 'kocka.kid.bell' : 'kocka.kid.arrive', { here: kidThere(ev.where) }),
     gap: ev => I18N.t('kocka.kid.here', { where: ev.where }) },
   levelUp: { p: 5, ms: 4200, still: ev => G.st.lvl === ev.level, text: ev => I18N.t('kocka.ev.levelUp', { name: nm(), level: levelLow(ev) }) },
   birthday: { p: 5, ms: 4200, still: () => E.holiday(now(), G.st).includes('birthday'), text: ev => I18N.t('kocka.ev.birthday', { name: nm(), age: ev.age }) },
@@ -10860,8 +11093,8 @@ function gapEvent(ev, events) {
     case 'visitor': K.visReact = { id: ev.id, reaction: ev.reaction }; break;
     case 'visitorLeave': dropVisitor(); break;
     case 'guestOut': dropGuest(); break;
-    case 'kidArrive': KZ.arrive = false; KZ.where = ev.where; break;
-    case 'kidLeave': dropKidMover(); releaseKidKoxa(); break;
+    case 'kidArrive': KZ.arrive = false; break;
+    case 'kidLeave': KD.told = 0; kdReset(); break;
   }
 }
 function tellGap(L) {
@@ -11026,6 +11259,7 @@ function roomOpts(p) {
     if (LV.hold || (typeof E.leafPile === 'function' && E.leafPile(G.st, t))) o.leafPile = true;   // the autumn pile (SPEC §14)
     if (PRINTS.length) o.pawTrail = false;   // her own prints in the snow instead of the drawn trail
   }
+  if (KD.door > perf() && KD.doorIn === p) o.open = true;   // Anička comes or goes: the door to the garden, the gate
   if (K.cover && K.cover.room === p) o.hide = K.cover.hide;   // she hides: the room draws the cover over her
   return o;
 }
@@ -11298,6 +11532,7 @@ const K = { bx: 105, by: 340, sc: 1, pose: '', key: '', flip: false, walking: fa
   // where she sulks (p null: the player put her somewhere); welcomeAt = when the page opened or came back
   teaseLock: 0, boopUntil: 0, squintUntil: 0, openUntil: 0, warnUntil: 0, face: null, sulkPlace: null, sulkBlinks: 0, welcomeAt: 0, patN: 0,
   lapPaw: null,   // in the lap: where her paw lies over the finger, [u, v] of her drawing
+  napPlace: null,   // where Anička laid her down asleep
   micro: null, sleepLook: null,   // a micro-act's options { o, until, pose }; how she lies in this sleep (sleepAs)
   boxPeekUntil: 0 };   // asleep in her box: a tap makes her peek out (one eye open, ears up) until then
 const HEAD = { sit: [100, 64], loaf: [72, 126], sleep: [64, 146], eat: [66, 146], drink: [58, 154], groom: [100, 64], sulk: [100, 72],
@@ -11335,7 +11570,7 @@ const floorAt = (p, x, y) => ({ room: p, pose: 'sit', fx: x, fy: y });
 function decide() {
   if (SK.steps && (!(K.act && K.act.kind === 'skit' && K.act.id === SK.id) || !skitStill())) skitDone(K.act && K.act.kind === 'skit' ? 'state' : 'taken');
   const st = G.st, h = E.health(st), t = perf();
-  if (!h.asleep) K.sleepLook = null;
+  if (!h.asleep) K.sleepLook = K.napPlace = null;
   if (!st.jealous && (K.jealousPlace || (K.act && K.act.kind === 'jealous'))) {   // it passed without an event (asleep, out, inside)
     if (K.place === K.jealousPlace) K.place = null;
     if (K.act && K.act.kind === 'jealous') K.act = null;
@@ -11390,6 +11625,7 @@ function decide() {
 // where she sleeps (SPEC §6a, health().sleepPlace): her box, the sill cushion, the sun patch (a clear day, the bed in
 // the obývák), else her bed; a nap in the garden: on the lawn or a garden cushion, in the rain under the door roof
 function sleepSpot(h) {
+  if (K.napPlace && (K.napPlace.room === 'garden') === !!(h.garden || h.gardenAlone)) return Object.assign({}, K.napPlace);   // Anička laid her down there
   if (h.garden) { if (rainy()) return rainNap(); const g = gardenNap(); return g.lawn ? sleepAs(g) : g; }
   const bedRoom = placeOf('bed') || 'living', bd = spot(bedRoom, 'bed') || { x: 316, y: 562 };
   const F = G.st.furniture || {}, home = id => (F[id] && F[id].room !== 'garden' && places().includes(F[id].room) ? F[id] : null);
@@ -11645,7 +11881,14 @@ function update(now0) {
   if (K.walking && K.goal && Math.hypot(K.goal.bx - b.bx, K.goal.by - b.by) < 2) return;
   const c = curBox();
   if (Math.hypot(b.bx - c.bx, b.by - c.by) < 3) { if (!K.walking) { setBox(b.bx, b.by, b.sc, 0); drawCat(d.pose, o, d.flip); arrived(d); } return; }
-  walkTo(d, () => update(), d.fast);
+  if (d.lift) liftTo(d, b, c, o); else walkTo(d, () => update(), d.fast);
+}
+// somebody holds her: she is moved to d in d.lift seconds in that pose, without a step or a jump of her own
+function liftTo(d, b, c, o) {
+  setBox(c.bx, c.by, c.sc, 0); catEl.getBoundingClientRect(); drawCat(d.pose, o, d.flip);
+  const s = reducedMotion() || d.lift <= 0.02 ? 0 : d.lift; setBox(b.bx, b.by, b.sc, s);   // 0.01 = there at once, with the new pose of the one who holds her
+  K.micro = null; K.walking = true; K.goal = b; K.walkEnd = perf() + s * 1000 + 20;
+  clearTimeout(walkT); walkT = setTimeout(() => { K.walking = false; K.goal = null; update(); }, s * 1000 + 20);
 }
 // she walks (or trots, or jumps up/down to a raised place) to d, then calls then()
 function walkTo(d, then, fast) {
@@ -11691,7 +11934,7 @@ function arrived(d) {
   if (d.bowlWait && !d.meowed) { d.meowed = true; if (G.her === G.view) { say('bowl'); moodFor('meowUntil', 900); } }
   if (d.counter && G.view === G.her) tip('counter', I18N.t('kocka.tip.counter', { name: nm(), voc: voc(nm()) }), 'day');
 }
-function placeCatNow() { if (K.carry) placeCarry(K.carry); else if (!K.lapView) update(true); }
+function placeCatNow() { if (K.carry) placeCarry(K.carry); else if (!K.lapView) { update(true); kdCarryOn(); } }
 // a short act: she eats, drinks, pounces, comes … for ms, counted from when she gets there
 function busy(kind, p, ms, end) { K.act = { kind, p, ms, until: 0, started: perf(), end }; update(); }
 // the litter box (SPEC §6a): she walks there, sniffs, crouches in it, scratches the litter over, then steps out; the
@@ -11719,7 +11962,7 @@ function gardenDig() {
 // falling asleep: at her place she turns round once and lies down for a moment before she sleeps (SPEC §6a)
 function sleepShow() {
   const h = E.health(G.st);
-  if (!h.asleep || K.carry || K.lapView) return;
+  if (!h.asleep || K.carry || K.lapView || kidHasKoxa()) return;   // on Anička's lap she falls asleep there (BEATS.lapSleep)
   const p = sleepSpot(h);
   if (p.box) { busy('settle', Object.assign({}, p, { pose: pose('inBox', p.pose), o: Object.assign({}, p.o, { eyes: 'squint' }) }), 1800); return; }   // in her box: a look over the rim, then sleep
   const ax = p.ax == null ? 108 : p.ax;
@@ -11728,7 +11971,7 @@ function sleepShow() {
 // waking up: a long stretch where she slept, then a short wash, before she goes anywhere (not when food is waiting)
 function wakeShow(stroll) {
   const h = E.health(G.st);
-  if (h.out || h.lap || h.scared || K.carry || K.lapView) return;   // woken by the vacuum: she hides, no stretch
+  if (h.out || h.lap || h.scared || K.carry || K.lapView || kidHasKoxa()) return;   // woken by the vacuum: she hides, no stretch
   if (stroll) { actHere('wake', 'stretch', {}, 1100, () => { K.idle = null; }); return; }   // a night stroll (round 2): a short quiet stretch, then she wanders off; no greeting, no wash
   actHere('wake', 'stretch', {}, 1800, () => {
     const h2 = E.health(G.st);
@@ -12319,7 +12562,7 @@ function helloSoon() {
 SKITS.hello = () => {
   const sad = E.mood(G.st) === 'sad', x = kPos().x < 200 ? 176 : 224, low = !!E.wants(G.st);
   const front = o => ({ room: G.view, pose: 'sit', fx: x, fy: G.view === 'garden' ? offPond(x, 560) : 586, o });
-  const stayHere = () => { K.welcomeAt = perf(); K.place = { p: front(), until: perf() + (low ? 2500 : 10000) }; };
+  const stayHere = () => { K.welcomeAt = perf(); K.place = { p: front(), until: perf() + (low ? 2500 : 10000), soft: true }; };   // soft: Anička may come to her meanwhile
   K.greet = false;
   if (reducedMotion()) { K.place = { p: front(), until: perf() + 10000 }; update(true); popFx('heart'); return null; }
   const first = LAND.has(K.pose) && !K.walking ? K.pose : 'sit', here = Object.assign({}, K.idle && K.idle.p.pose === first ? K.idle.p : { room: G.view, fx: kPos().x, fy: kPos().y, flip: K.flip });
@@ -14624,8 +14867,9 @@ function placeCarry(w) {
   drawCat('carried', baseOpts({ mood: 'happy' }), false);
 }
 function dropCat(target, w) {
-  K.carry = null; targets([], null);
+  K.carry = K.napPlace = null; targets([], null);
   { const h = E.health(G.st); if (h.sulk || h.cross) K.sulkPlace = { p: null, room: G.view === 'garden' && !h.garden ? 'hall' : G.view, until: perf() + Math.max(0, h.teaseUntil - now()) }; }   // she sulks where she is put
+  if ((target === 'chair' || target === 'bench') && KD.seat && KD.room === G.view) { target = null; w = Object.assign({}, w, { r: { x: G.view === 'garden' ? 100 : 206, y: 430 } }); }   // Anička sits there: beside it
   if ((target === 'chair' || target === 'bench') && can('lapOn')) {
     if (G.seat !== target) G.seat = target;
     doAct('putDown', target);
@@ -14666,7 +14910,8 @@ function dropCat(target, w) {
     doAct('letOut');   // the old single room: its door lets her out
     return;
   } else {
-    const fx = clamp(w.r.x, 70, 330), fy = clamp(w.r.y + 120, 470, 585);
+    let fx = clamp(w.r.x, 70, 330); const fy = clamp(w.r.y + 120, 470, 585);
+    if (KZ.m && KD.room === v && Math.abs(fx - KD.x) < 88 && (KD.seat || Math.abs(fy - KD.y) < 70)) fx = [KD.x - 125, KD.x + 125].find(q => kdFree(v, q, v === 'garden' ? 495 : 545)) || (KD.x < 200 ? 300 : 100);   // never on Anička: beside her
     K.place = { p: { room: v, pose: 'sit', fx, fy: v === 'garden' ? offPond(fx, fy) : fy }, until: t + 20000 };
   }
   G.her = v; K.idle = null;
@@ -16810,225 +17055,857 @@ function palText(n, V, p) {
 
 /* ---------- Anička (Phase 4): paní Nováková's granddaughter comes to see Koxa (engine: st.kid, E.kid) ---------- */
 // One mover for her in #visitors with two layers: her body (under Koxa, or in front of her when nearer), her near arm
-// over a cat in her arms or on her lap. A.girl is 240 × 340 room units at scale 1 with the anchor between her soles,
-// scaled by depth() like the cats. The engine's act is staged as a scene: where she is, her pose, and Koxa's part (a
-// long 'kid' act, so care, carrying her and the lap interrupt it, as with the cats' visits). Koxa takes part only when
-// the engine says they are together (E.kid().koxa) and nobody else wants her.
-const KZ = { m: null, key: '', gen: 0, t: 0, s: 0, leaving: false, kAct: null, want: null, arrive: false, where: '', over: null, play: 0 };
+// over a cat in her arms or on her lap. A.girl is 240 × 340 room units at scale 1 with the anchor between her soles (on a
+// seat: the seat), scaled by depth() like the cats.
+// Who decides what (SPEC §8c): the engine says that she is here, which act runs and whether Koxa is with her; the director
+// KD makes a beat of it (BEATS: a list of steps, one after another, cancelled as a whole by KD.gen). She has a place (room,
+// x, y) also while the player looks elsewhere; the mover KZ.m only shows it. Nothing here is saved: after a reload or a gap
+// kdSettle() puts her where the engine's act has her. Koxa's part is one 'kid' act (K.act) that is ended in one place
+// (releaseKidKoxa); one watcher (kdWatch) sees whatever takes Koxa from her, so the player always wins at once.
+const KZ = { m: null, leaving: false, kAct: null, arrive: false, late: false };
+const KD = { room: '', since: 0, x: 0, y: 0, flip: false, pose: 'stand', o: {}, seat: null, from: null,   // seat: her size on a seat; from: the floor before it
+  seg: null,                                    // on her way: { x0, y0, s0, x1, y1, s1, t0, dur }
+  q: [], gen: 0, t: 0, pend: null, step: 0, began: 0,
+  beat: '', key: '', her: '',                   // the running beat; the engine's act and Koxa's room it was planned for
+  S: null, kNeed: null, hold: false, onLap: false, lock: false,   // kNeed: where she has Koxa: hand | arms | lap; lock: not cut by the engine's next act
+  last: '', shy: 0, peekAt: -1e9, touchAt: -1e9, under: 0, door: 0, doorIn: '', drag: false, back: false, lapBig: 0, tog: 0, waved: 0, told: 0, restUntil: 0, pauseUntil: 0, seenAt: 0, busy: false, away: false, hidAt: 0, gone: false, fade: false, speed: 95, rate: 1, manual: false };
 const GB = () => A.girlBox || { w: 240, h: 340, ax: 120, ay: 330 };
 const kidDepth = y => depth(y) * 0.9;                            // a small girl: a little smaller than drawn, Koxa keeps her own depth()
-const KID_SPEED = 95;                                            // room units a second (at scale 1)
-const kidRoom = where => (where === 'garden' ? 'garden' : 'living');
-const KID_AT = { garden: { x: 118, y: 505 }, house: { x: 140, y: 556 } };   // her place in the scene (a house visit: the obývák rug)
-// the way in and out: the garden gate, or from the předsíň side of the obývák
-function kidEntry(where) {
-  if (where !== 'garden') return { x: 470, y: 556 };
-  const g = spot('garden', 'gate'); return g ? { x: g.x, y: g.y + 16 } : { x: 300, y: 410 };
-}
+const KID_SPEED = 95, KID_RUN = 150;                             // room units a second (at scale 1)
+const kidThere = where => (where === 'garden') === (G.view === 'garden');   // the player is in the garden / in the house like her
 const kidInfo = () => (typeof E.kid === 'function' && G && G.st && G.st.kid ? E.kid(G.st) : { here: false });
-const kidShown = k => !!(k.here && !K.lapView && typeof A.girl === 'function' && G.view === kidRoom(k.where));
+const kidShown = k => !!((k.here || KZ.leaving) && KD.room && !KD.gone && !K.lapView && typeof A.girl === 'function' && G.view === KD.room);
 function kidMover() {
   const mk = cls => { const e = document.createElement('div'); e.className = 'vkid' + cls; e.innerHTML = '<div></div>'; $('#visitors').appendChild(e); return e; };
-  return { el: mk(''), arm: mk(' karm'), x: 0, y: 0, sc: 1, ax: 120, ay: 330, pose: '', o: {}, key: '', walking: false, t: 0, gen: 0, layered: false };
+  return { el: mk(''), arm: mk(' karm'), x: 0, y: 0, sc: 1, ax: 120, ay: 330, pose: '', o: {}, key: '', layered: false, seg: null, at: '' };
 }
-// her anchor (ax, ay: a point of her picture; the soles by default, the seat on the bench) at room (x, y), size sc
+// her anchor (ax, ay: a point of her picture) at room (x, y), size sc
 function kSet(m, x, y, sc, dur, ax, ay) {
-  const B = GB(); m.x = x; m.y = y; m.sc = sc; m.ax = ax == null ? B.ax : ax; m.ay = ay == null ? B.ay : ay;
-  const p = toPx(x, y), tf = `translate(${(p.x - m.ax * V.s * sc).toFixed(1)}px,${(p.y - m.ay * V.s * sc).toFixed(1)}px) scale(${sc.toFixed(3)})`;
+  const B = GB(); Object.assign(m, { x, y, sc, ax, ay });
+  const p = toPx(x, y), tf = `translate(${(p.x - ax * V.s * sc).toFixed(1)}px,${(p.y - ay * V.s * sc).toFixed(1)}px) scale(${sc.toFixed(3)})`;
   for (const e of [m.el, m.arm]) Object.assign(e.style, { width: B.w * V.s + 'px', height: B.h * V.s + 'px', transition: dur ? `transform ${dur}s linear,opacity .6s` : 'opacity .6s', transform: tf });
-}
-// where her anchor is drawn right now (also in the middle of a walk)
-function kCur(m) {
-  try { const t = new DOMMatrixReadOnly(getComputedStyle(m.el).transform), sc = t.a || m.sc, r = toRoom(t.e + m.ax * V.s * sc, t.f + m.ay * V.s * sc); return { x: r.x, y: r.y, sc }; } catch (e) { return { x: m.x, y: m.y, sc: m.sc }; }
 }
 function kDraw(m, ps, o) {
   m.pose = ps; m.o = o;
   kPaint(m, ps, m.offer ? Object.assign({}, o, m.offer) : o);   // the food in her free hand, the pose stays
 }
 function kPaint(m, ps, o) {
-  if (KZ.where === 'garden' && E.season(now()) === 'winter') o = Object.assign({}, o, { winter: true });   // a coat, a hat and boots outdoors
+  if (KD.room === 'garden' && E.season(now()) === 'winter') o = Object.assign({}, o, { winter: true });   // a coat, a hat and boots outdoors
+  o = kEase(m, ps, o);
   const key = ps + JSON.stringify(o);
   if (key === m.key) return;
   m.key = key; m.drawnPose = ps; m.drawnOptions = o;
   const q = Object.assign({}, o); delete q.layered; m.layered = !!o.layered;
-  m.el.firstChild.innerHTML = A.girl(ps, m.layered ? Object.assign({}, q, { layer: 'body' }) : q);
+  const body = m.layered && ps === 'crouch' && !q.grab ? ps + JSON.stringify(Object.assign({}, q, { reach: 0 })) : '';   // a hand that strokes moves only her arm
+  syncLoops(m.arm);   // both layers sway together, and go on where they were
+  if (!body || body !== m.body) { syncLoops(m.el); m.el.firstChild.innerHTML = A.girl(ps, m.layered ? Object.assign({}, q, { layer: 'body' }) : q); }
+  m.body = body;
   m.arm.firstChild.innerHTML = m.layered ? A.girl(ps, Object.assign({}, q, { layer: 'arm' })) : '';
   zKid();
 }
-// she walks to the points one after another (the legs' cycle follows the speed: no gliding), then done()
-function kPath(m, pts, done) {
-  m.gen++; clearTimeout(m.t);
-  const gen = m.gen; let i = 0;
-  const next = () => {
-    if (gen !== m.gen) return;
-    if (i >= pts.length) { m.walking = false; if (done) done(); return; }
-    const q = pts[i++], c = kCur(m), dist = Math.hypot(q.x - c.x, q.y - c.y);
-    if (dist < 3) { next(); return; }
-    const sc = kidDepth(q.y), dur = clamp(dist / (KID_SPEED * sc), 0.3, 8);
-    kSet(m, c.x, c.y, c.sc, 0); m.el.getBoundingClientRect();
-    const step = ((A.girlStride || 144) / KID_SPEED).toFixed(2) + 's';
-    for (const e of [m.el, m.arm]) e.style.setProperty('--kx-step', step);
-    kDraw(m, 'walk', { mood: 'happy', flip: q.x < c.x });
-    kSet(m, q.x, q.y, sc, dur);
-    m.walking = true; m.t = setTimeout(next, dur * 1000 + 40);
-  };
-  next();
+// within a pose her head and, crouched, her hand go to where the new options have them in a few small steps, not at once
+function kEase(m, ps, o) {
+  clearTimeout(m.et);
+  const same = m.drawnPose === ps && !reducedMotion() && !o.food, nod = o.nod || 0, to = ps === 'crouch' ? A.girlPoints(ps, Object.assign({}, o, { flip: false })).hand : null;
+  const d = nod - (m.nod || 0), far = to && m.hand ? Math.hypot(to.x - m.hand.x, to.y - m.hand.y) : 0, turn = same && Math.abs(d) > 3, move = same && far > (KD.pet ? 5 : 16), step = KD.pet ? 4 : 15;   // stroking is slow
+  m.nod = turn ? m.nod + clamp(d, -3, 3) : nod;
+  m.hand = move ? { x: Math.round(m.hand.x + (to.x - m.hand.x) * step / far), y: Math.round(m.hand.y + (to.y - m.hand.y) * step / far) } : to;
+  if (turn || move) m.et = setTimeout(() => { if (KZ.m === m) kDraw(m, m.pose, m.o); }, 45);
+  return Object.assign({}, o, m.nod ? { nod: m.nod } : { nod: undefined }, move ? { reach: m.hand, palm: undefined, grab: undefined, rest: undefined } : null);
 }
 // in front of Koxa when her feet are nearer the player; her near arm over a cat she holds or has on her lap
 function zKid() {
   const m = KZ.m; if (!m) return;
-  const front = !m.layered && !K.gone && m.y > feetY(curBox()) + 1;   // a cat in her arms or on her lap is always between her body and her arm
+  const front = !m.layered && !K.gone && !K.carry && perf() > KD.under && kdPos().y > feetY(curBox()) + 1;   // a cat in her arms or on her lap is always between her body and her arm
   m.el.style.zIndex = front ? 21 : 19;
   m.arm.style.zIndex = m.layered ? 22 : front ? 21 : 19;
 }
-setInterval(() => { if (KZ.m) zKid(); }, 500);
 function dropKidMover() {
   const m = KZ.m; if (!m) return;
-  m.gen++; clearTimeout(m.t); m.el.remove(); m.arm.remove();
-  KZ.m = null; KZ.leaving = false; KZ.key = ''; KZ.gen++; clearTimeout(KZ.t); kidBubble(null);
+  m.el.remove(); m.arm.remove(); KZ.m = null; kidBubble(null);
 }
-// she goes home: out through the gate or the předsíň, then gone
-function kidLeaveShow() {
-  const m = KZ.m; releaseKidKoxa(); KZ.key = '';
-  if (!m || KZ.leaving) return;
-  KZ.leaving = true; m.offer = null; KZ.gen++; clearTimeout(KZ.t); kidBubble(null);
-  kPath(m, [kidEntry(KZ.where)], () => {
-    m.el.classList.add('away'); m.arm.classList.add('away');
-    setTimeout(() => { m.gen++; m.el.remove(); m.arm.remove(); if (KZ.m === m) { KZ.m = null; KZ.leaving = false; } }, 700);
+
+/* The director: where she is and the running beat */
+function kdPos() {
+  const s = KD.seg; if (!s) return { x: KD.x, y: KD.y, sc: KD.seat || kidDepth(KD.y) };
+  const u = clamp((perf() - s.t0) / s.dur, 0, 1), at = (a, b) => a + (b - a) * u;
+  return { x: at(s.x0, s.x1), y: at(s.y0, s.y1), sc: at(s.s0, s.s1) };
+}
+function kdMove(x, y, ms, s1) {   // on her way to (x, y) for ms; KD.x, KD.y = where it ends
+  const P = kdPos(); KD.seg = { x0: P.x, y0: P.y, s0: P.sc, x1: x, y1: y, s1, t0: perf(), dur: Math.max(1, ms / KD.rate) };
+  KD.x = x; KD.y = y; return ms;
+}
+const HUG = { layered: true, hug: true };
+const kdUpright = () => { KD.pose = KD.hold ? 'hold' : 'stand'; KD.o = KD.hold ? HUG : {}; };
+function kdStop() {   // she stops where she is now
+  const P = kdPos(); if (!KD.seg) return;
+  KD.seg = null;
+  if (KD.seat) return;   // a hop onto a seat ends on it
+  KD.x = P.x; KD.y = P.y;
+  if (KD.pose === 'walk') kdUpright();
+}
+// the picture follows: she is shown where she is, or not at all
+function kdRender(force) {
+  if (!kidShown(kidInfo())) { dropKidMover(); return; }
+  let m = KZ.m; const fresh = !m;
+  if (fresh) {
+    m = KZ.m = kidMover();
+    if (KD.fade) for (const e of [m.el, m.arm]) { e.classList.add('away'); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.remove('away'))); }
+  }
+  KD.fade = false;
+  const ps = A.girlPoses.includes(KD.pose) ? KD.pose : 'stand', o = Object.assign({ mood: 'happy' }, KD.o, KD.flip ? { flip: true } : null);
+  const a = A.girlPoints(ps, o).anchor, at = [V.s, V.ox, V.oy, KD.x, KD.y, KD.seat, a.x, a.y].join(), s = KD.seg;
+  if (force || fresh || m.at !== at || m.seg !== s) {
+    const P = kdPos(), left = s ? s.t0 + s.dur - perf() : 0;
+    kSet(m, P.x, P.y, P.sc, 0, a.x, a.y);
+    if (left > 20) {
+      m.el.getBoundingClientRect();
+      const step = ((A.girlStride || 144) / (KD.speed * KD.rate)).toFixed(2) + 's';   // the legs follow the speed: no gliding
+      for (const e of [m.el, m.arm]) e.style.setProperty('--kx-step', step);
+      kSet(m, s.x1, s.y1, s.s1, left / 1000, a.x, a.y);
+    }
+    m.at = at; m.seg = s; kdOrder();
+  }
+  for (const e of [m.el, m.arm]) e.classList.toggle('kback', !!(KD.back && KD.seg));
+  kDraw(m, ps, o);
+}
+// after a resize or a change of place (placeCatNow has put Koxa where she is going) while she carries her: Koxa goes on beside her
+function kdCarryOn() {
+  const s = KD.seg; if (!s || !KD.hold || !kidHasKoxa()) return;
+  const P = kdPos(), b = boxOf(kArms(P.x, P.y, P.sc)), left = (s.t0 + s.dur - perf()) / 1000; if (left < 0.05) return;
+  setBox(b.bx, b.by, b.sc, 0); KZ.kAct.p.lift = left; update();
+}
+// while she walks, who is nearer the player may change on the way
+let orderT = 0;
+function kdOrder() { clearTimeout(orderT); zKid(); if (KD.seg && KZ.m) orderT = setTimeout(kdOrder, 60); }
+function kdHalt() { KD.gen++; clearTimeout(KD.t); KD.q = []; KD.pend = null; KD.beat = ''; KD.lock = false; }
+function kdRun(name, steps) {
+  kdHalt(); Object.assign(KD, { beat: name, q: steps.flat().filter(Boolean), step: 0, began: perf() });
+  kdNext(KD.gen);
+}
+function kdLater(fn, ms) {
+  const g = KD.gen, run = () => { if (g === KD.gen) fn(); };
+  if (KD.manual) KD.pend = run; else { clearTimeout(KD.t); KD.t = setTimeout(run, ms / KD.rate); }
+}
+// drawing Koxa draws the visitors too: the watcher does not look while the director is in the middle of a change
+const kdQuiet = fn => (...a) => { const was = KD.busy; KD.busy = true; try { return fn(...a); } finally { KD.busy = was; } };
+// one step after another. A step returns how long it takes (ms; 0: the next one at once) or false: the world is not what
+// the beat was planned for, plan again. It may put steps of its own before the rest (kdSub).
+const kdNext = kdQuiet(g => {
+  for (let i = 0; i < 80 && g === KD.gen; i++) {
+    if (KD.seg && perf() >= KD.seg.t0 + KD.seg.dur - 2) { KD.seg = null; if (KD.pose === 'walk') kdUpright(); }
+    if (!KD.lock && (perf() < KD.pauseUntil || !nothingOpen())) { kdRender(); kdLater(() => kdNext(g), 300); return; }
+    const s = KD.q.shift();
+    if (!s) { if (perf() - KD.began < 100) kdLater(kdPlan, 600); else kdPlan(); return; }
+    KD.step++;
+    const ms = s();
+    if (g !== KD.gen) return;
+    if (ms === false) { kdRender(); kdLater(kdPlan, 500); return; }
+    if (ms > 0) { kdRender(); kdLater(() => kdNext(g), ms); return; }
+  }
+});
+const kdSub = (...L) => { KD.q.unshift(...L.flat().filter(Boolean)); return 0; };
+
+/* Steps */
+const kdLow = ps => /^(crouch|whisper|sit)$/.test(ps);
+const kdWait = ms => () => ms;
+const kdDo = fn => () => { fn(); return 0; };
+// a pose; between standing and a low one she is half-way for a moment (never a jump)
+const kdPose = (ps, o = {}, ms = 0) => () => {
+  if (kdLow(KD.pose) !== kdLow(ps) && KD.pose !== 'bend' && !reducedMotion()) {
+    KD.o = o.mood ? { mood: o.mood } : {}; KD.pose = 'bend';
+    kdSub(kdPose(ps, o, ms)); return 130;
+  }
+  KD.pose = ps; KD.o = o; return ms;
+};
+// where the seat of her sitting picture is while she still stands bent at (x, y): the hop starts and ends there
+const kdHip = (x, y) => ({ x: x - (KD.flip ? -8 : 8) * kidDepth(y), y: y - 70 * kidDepth(y) });
+const bare = o => Object.assign({}, o, { lapCat: undefined, layered: undefined });
+// up from whatever she sits or crouches on; from a seat a small hop to the floor before it
+const kdUp = () => () => {
+  if (!KD.seat) return !/^(stand|walk|hold)$/.test(KD.pose) || KD.o.ribbon ? kdSub(kdPose(KD.hold ? 'hold' : 'stand', KD.hold ? HUG : {}, 120)) : 0;
+  const f = KD.from, land = () => { Object.assign(KD, { seg: null, seat: null, x: f.x, y: f.y }); };
+  if (reducedMotion()) { land(); kdUpright(); return 200; }
+  const e = kdHip(f.x, f.y); KD.o = bare(KD.o);
+  kdSub(() => { land(); KD.pose = 'bend'; KD.o = {}; return 130; }, () => { kdUpright(); return 200; });
+  return kdMove(e.x, e.y, 220, kidDepth(f.y));
+};
+const kdSeat = (at, o) => () => {   // o.lapCat: with Koxa: seated she still has her against her, then lets her down onto her lap
+  const f = KD.from = { x: KD.x, y: KD.y }, cat = !!o.lapCat, sit = o2 => { KD.pose = 'sit'; KD.o = Object.assign({ chair: true }, o2); };
+  if (reducedMotion()) { sit(o); KD.seat = at.sc; KD.x = at.x; KD.y = at.y; if (cat) kdLapKoxa(at, NOW); return 200; }
+  const hug = { chair: true, hug: true };
+  kdSub(() => {
+    const e = kdHip(f.x, f.y); KD.x = e.x; KD.y = e.y; sit(cat ? { hug: true, layered: true } : o);
+    if (cat) { kdKoxa(Object.assign(kArms(e.x, e.y, kidDepth(f.y), 'sit', hug), { lift: NOW })); update(true); kdKoxa(Object.assign(kArms(at.x, at.y, at.sc, 'sit', hug), { lift: 0.22 / KD.rate })); }
+    const d = kdMove(at.x, at.y, 220, at.sc); KD.seat = at.sc; return d + 30;
+  }, cat && kdWait(260), cat && kdLowered(at));
+  if (cat) return kdSub(kdWith('bend', BEND, STEP));
+  KD.pose = 'bend'; KD.o = {}; return 130;
+};
+// from against her down onto her lap
+const kdLowered = at => () => kdSub(() => {   // up a little first, so she comes down onto the lap
+  const p = KZ.kAct && KZ.kAct.p; if (!p || p.pose !== 'carried' || reducedMotion()) return 0; kdKoxa(Object.assign({}, p, { fy: p.fy - 34, lift: 0.17 / KD.rate })); return 180;
+}, () => { KD.o = Object.assign(at ? { chair: true } : { floor: true }, { hug: 'low', layered: true }); kdLapKoxa(at, NOW, true); return STEP; }, () => { KD.o = Object.assign(at ? { chair: true } : { floor: true }, { lapCat: true, layered: true }); kdLapKoxa(at, NOW); return 200; });
+// she turns to x, only standing: for a moment she faces the player, with Koxa in her arms too
+const kdFace = x => () => {
+  const to = typeof x === 'function' ? x() : x, f = to < KD.x;
+  if (f === KD.flip || Math.abs(to - KD.x) < 8) return 0;
+  if (kdLow(KD.pose) || KD.seat) return kdSub(kdUp(), kdFace(to));
+  const done = () => { KD.flip = f; if (KD.hold) return kdSub(kdWith('hold', { hug: true }, 160)); KD.pose = 'stand'; KD.o = {}; return 120; };
+  if (reducedMotion()) return kdSub(done);
+  if (KD.hold) return kdSub(kdWith('front', { hug: true }, 150), done);
+  KD.pose = 'front'; KD.o = {}; kdSub(done); return 130;
+};
+// a walk in her room; the bed in the obývák is walked round
+const kdGo = (x, y, speed = KID_SPEED, straight) => () => {
+  if (!KD.seat && Math.hypot(x - KD.x, y - KD.y) < 6) return 0;
+  if (KD.seat || kdLow(KD.pose) || KD.pose === 'bend') return kdSub(kdUp(), kdGo(x, y, speed, straight));
+  const dist = Math.hypot(x - KD.x, y - KD.y), at = (a, b) => Math.abs(a - b) < 6;
+  if (dist < 4) return 0;
+  if (!straight && KD.room === 'living' && (KD.x > 242 || x > 242) && Math.max(KD.y, y) > 500 && !(at(KD.x, 236) && at(KD.y, 494)) && !(at(x, 236) && at(y, 494))) return kdSub(kdGo(236, 494, speed), kdGo(x, y, speed));
+  if (!straight && KD.room === G.her && !KD.hold && !K.gone) {   // round Koxa: behind her, or before her when there is no room
+    const k = K.walking && K.goal ? anchorOf(K.goal) : kPos(), dir = Math.sign(x - KD.x), lo = Math.min(KD.x, x), hi = Math.max(KD.x, x);
+    if (k.y >= RAISED_Y && lo < k.x - 4 && hi > k.x + 4 && hi - lo > 54) {
+      const garden = KD.room === 'garden', past = KD.room === 'living' && hi > 242, yb = past ? Math.min(k.y - 44, 494) : k.y - 44 > (garden ? 440 : 470) ? k.y - 44 : k.y + 24,   // behind the bed too
+        a = dir > 0 ? Math.min(Math.max(k.x - 64, Math.min(KD.x, 56)), KD.x) : Math.max(k.x + 64, KD.x), b = dir > 0 ? Math.min(k.x + 64, x) : Math.max(k.x - 64, x);
+      const clear = Math.abs(KD.y - k.y) >= 18 && (KD.y < k.y) === (yb < k.y);   // already behind her (or before her): no step back first
+      let anew = false;   // Koxa went elsewhere meanwhile: the rest of the way is planned again
+      const leg = (lx, ly) => () => {
+        if (anew) return 0;
+        const n = K.walking && K.goal ? anchorOf(K.goal) : kPos();
+        if (KD.room === G.her && Math.hypot(n.x - k.x, n.y - k.y) > 24) { anew = true; return kdSub(kdGo(x, y, speed)); }
+        return kdSub(kdGo(lx, ly, speed, true));
+      };
+      return kdSub(!clear && leg(a, yb), leg(b, yb), leg(x, y));
+    }
+  }
+  if (reducedMotion()) {   // no walk: she fades out here and in there
+    kdFade(true);
+    kdSub(() => { KD.x = x; KD.y = y; kdRender(); if (KD.hold) kdKoxa(kArms(x, y, kidDepth(y))); kdFade(false); return 600; });
+    return 600;
+  }
+  const turns = Math.abs(x - KD.x) > 6 && (x < KD.x) !== KD.flip;   // a step or two back or aside is made without turning, longer when she faces Koxa
+  KD.back = turns && !KD.drag && dist < (KD.room === G.her && !K.gone && (kPos().x < KD.x) === KD.flip ? 85 : 42);
+  if (turns && !KD.back) return kdSub(kdFace(x), kdGo(x, y, speed, straight));
+  if (Math.abs(x - KD.x) > 6 && !turns) KD.flip = x < KD.x;
+  if (KD.back) speed *= 0.7;
+  KD.speed = speed; KD.pose = 'walk'; KD.o = KD.hold ? { hold: true, layered: true } : KD.drag ? { ribbon: true } : {};
+  const ms = kdMove(x, y, Math.max(300, dist / (speed * kidDepth((KD.y + y) / 2)) * 1000), kidDepth(y));
+  if (KD.hold) kdKoxa(Object.assign(kArms(x, y, kidDepth(y)), { lift: ms / 1000 / KD.rate }));
+  return ms + 30;
+};
+function kdFade(out) { const m = KZ.m; if (m) for (const e of [m.el, m.arm]) e.classList.toggle('away', out); }
+// the way out of a room of the house: a side of the picture (further when a short screen shows more of the wall)
+function kdEdge(room, right) {
+  return { x: right ? Math.max(470, toRoom(V.W, 0).x + 70) : Math.min(-70, toRoom(0, 0).x - 70), y: room === 'living' && right ? 494 : room === 'hall' ? 500 : 540 };
+}
+const kdRoom = (to, speed) => () => {
+  const i = ORDER.indexOf(KD.room), j = ORDER.indexOf(to);
+  if (i === j || j < 0 || (to === 'garden') !== (KD.room === 'garden')) return 0;
+  const right = j > i, next = ORDER[i + (right ? 1 : -1)], a = kdEdge(KD.room, right), b = kdEdge(next, !right);
+  return kdSub(kdGo(a.x, a.y, speed), kdDo(() => { KD.room = next; KD.x = b.x; KD.y = b.y; kdRender(); }), kdRoom(to, speed));
+};
+// a pose kept for ms; her head never stays the same for more than 10 s
+const kdStay = (ps, o, ms, nods = [0, 7]) => {
+  const L = [kdPose(ps, Object.assign({}, o, { nod: nods[0] }))]; let i = 0;
+  for (let left = ms; left > 0;) { const d = Math.min(left, rnd(6000, 9500)), n = nods[i++ % nods.length]; left -= d; L.push(() => { KD.o = Object.assign({}, KD.o, { nod: n }); return d; }); }
+  return L;
+};
+
+/* Places */
+// where she stands, looks out and sits (room units, checked on pictures)
+const KP = {
+  living: { stand: [[140, 556], [214, 548], [84, 520], [286, 492]], window: [180, 446], tree: [172, 490], rug: [[150, 552], [214, 552]] },
+  kitchen: { stand: [[300, 520], [232, 548], [180, 556], [144, 510]], window: [150, 438], rug: [[262, 552], [200, 556]], eat: [292, 508] },
+  hall: { stand: [[214, 548], [152, 556], [180, 500], [92, 492], [250, 530]], window: [180, 440], rug: [[196, 552], [228, 546]], door: [180, 440] },
+  garden: { stand: [[118, 505], [168, 492], [80, 498], [204, 500]], window: [148, 462], pond: [200, 502], gate: [278, 406] },
+};
+// the seats: her anchor in the armchair and on the bench, which way she faces, and the floor before them
+const KSEAT = { living: { x: 356, y: 410, flip: true, floor: [318, 490] }, garden: { x: 184, y: 420, flip: false, floor: [190, 472] } };
+// may she (or Koxa beside her) stay there: never on or right behind a thing, at the bowls or the litter box, nor under the camera button
+function kdFree(room, x, y) {
+  if (x < (room === 'garden' ? 46 : 56) || x > 344 || y < 430 || y > 590 || (x > 330 && y > 535)) return false;
+  const near = (k, dx, dy) => { const s = spot(room, k); return !!s && Math.abs(s.x - x) < dx && Math.abs(s.y - y) < dy; };
+  if (room === 'hall' && x < 136 && y > 512) return false;   // the boot
+  if (near('bowl', 78, 70) || near('water', 78, 60) || near('litter', 76, 62)) return false;
+  if (room === 'living' && ((x > 236 && y > 500) || (x > 250 && y < 486))) return false;   // the bed, the armchair
+  if (room === 'garden' && (y > 507 || (x > POND.l - 8 && y > POND.t - 14) || x > 300)) return false;
+  const F = G.st.furniture || {};
+  return !Object.keys(F).some(id => {
+    const f = F[id]; if (f.room !== room || !FURN_ART[id] || id === 'catFlap' || id === 'rug') return false;
+    const w = furnSize(id), fy = f.y * 600; return Math.abs(f.x * 400 - x) < w * 0.35 + 24 && y > fy - w * 0.85 && y < fy + 14;
   });
 }
-// a point of her picture (pose, opts) in the room, for her anchor at g with size sc
-function gPt(ps, o, name, g, sc) {
-  const P = A.girlPoints(ps, o), a = P.anchor, q = P[name] || a;
-  return { x: g.x + (q.x - a.x) * sc, y: g.y + (q.y - a.y) * sc };
+const kdStand = room => { const L = KP[room].stand.filter(p => kdFree(room, ...p)); return L.find(p => kdFar(p, room)) || L.sort((a, b) => Math.abs(b[0] - kPos().x) - Math.abs(a[0] - kPos().x))[0] || KP[room].stand[0]; };
+const treeUpNow = () => { const d = new Date(now()); return typeof A.treeUp === 'function' && A.treeUp(d.getMonth() + 1, d.getDate()); };
+function seatFree(room) {
+  const s = KSEAT[room]; if (!s || G.seat || K.cover || (room === 'living' && !kdFree(room, ...s.floor))) return false;
+  const c = spot(room, room === 'garden' ? 'bench' : 'chair'), k = kPos();
+  return KD.hold || G.her !== room || Math.abs(k.x - c.x) > 72 || k.y > c.y + 30;   // Koxa sits there herself
 }
-// Koxa free for Anička: not held, not on the lap, not up the tree, nothing of the player's going on with her
-function kidKoxaFree() {
+const seatAt = room => Object.assign({ sc: kidDepth(room === 'garden' ? 480 : 470) }, KSEAT[room]);
+// a place beside Koxa on the floor, dist apart, rather on the side she comes from and near where Koxa is (Koxa comes the
+// rest): { side: 1 = Koxa is to her right, x, y: Anička, kx, ky: Koxa }
+function kdBeside(dist, pref) {
+  const room = G.her, k = kPos(), garden = room === 'garden', ky = k.y < RAISED_Y ? (garden ? 490 : 545) : clamp(k.y, garden ? 476 : 520, garden ? 495 : 560), y = ky + 10;
+  const from = KD.room === room ? KD.x : KD.room === 'hall' || room === 'kitchen' ? 470 : -70;
+  let best = null, cost = 1e9;
+  for (let kx = 60; kx <= 340; kx += 8) for (const side of [1, -1]) {
+    const c = Math.abs(kx - k.x) + ((from <= k.x ? 1 : -1) === side ? 0 : 40) + (pref && pref !== side ? 200 : 0) + ((K.flip ? -1 : 1) === side ? 0 : K.pose === 'loaf' ? 70 : 20);   // rather at her head than at her tail
+    if (c < cost && kdFree(room, kx - side * dist, y) && kdFree(room, kx, ky)) { cost = c; best = { side, x: kx - side * dist, y, kx, ky }; }
+  }
+  const d = Math.abs(k.x - KD.x), dy = KD.y - k.y;
+  if (best && KD.room === room && k.y >= RAISED_Y && d > dist - 10 && d < dist + 12 && dy > -4 && dy < 22) return { side: KD.x < k.x ? 1 : -1, x: KD.x, y: KD.y, kx: k.x, ky: k.y };   // near enough: no shuffling
+  return best;
+}
+// another place in the room for the two of them with the ribbon, or null
+function kdElsewhere() {
+  const r = KD.room, L = [];
+  for (const [x, y] of [...KP[r].stand, ...(KP[r].rug || [])]) for (const side of [1, -1]) for (const d of [RIBBON_D, 150, 130])
+    if (Math.abs(x - KD.x) > 60 && kdFree(r, x, y) && kdFree(r, x + side * d, y - 10)) { L.push({ side, x, y, kx: x + side * d, ky: y - 10 }); break; }
+  return L.length ? pick(L) : null;
+}
+// a place to stand and look at Koxa from
+function kdNear(dist) {
+  const k = kPos(), room = KD.room, s0 = KD.x <= k.x ? -1 : 1;
+  for (const y of room === 'garden' ? [498, 470] : [clamp(k.y, 505, 556), 494]) for (const d of [dist, dist + 30, dist - 20, 110, 92]) for (const s of [s0, -s0]) if (kdFree(room, k.x + s * d, y)) return [k.x + s * d, y];
+  return kdStand(room);
+}
+const kdLook = (dist = 150) => () => {   // to a place near Koxa (when she is not at one already), facing her
+  if (KD.room !== G.her) return 0;
+  const d = Math.abs(kPos().x - KD.x), p = d > 105 && d < 200 && kdFree(KD.room, KD.x, KD.y) ? null : kdNear(dist);
+  return kdSub(p && kdGo(...p), kdFace(() => kPos().x));
+};
+
+/* Koxa's part */
+// Koxa free for Anička: not held, not on the lap, not up the tree, nothing of the player's going on with her. kept: she has
+// her in her arms or on her lap already; the player may stroke her there
+function kidKoxaFree(kept) {
   const h = E.health(G.st), t = perf();
-  return !h.out && !h.lap && !h.held && !h.tree && !h.eating && !h.coming && !h.drinking && !K.carry && !K.lapView && !K.chase && !busyMode() && !laser.on &&
-    (!K.act || K.act.kind === 'kid') && !(K.place && K.place.until > t) && !(K.petAt && t - K.petAt < 4000);
+  return !h.out && !h.lap && !h.held && !h.tree && !h.eating && !h.coming && !h.drinking && !h.hiding && !!(h.garden || h.gardenAlone) === (KD.room === 'garden') &&
+    !K.carry && !K.lapView && !K.chase && !busyMode() && !laser.on && (!K.act || K.act.kind === 'kid') && !(K.place && !K.place.kid && !K.place.soft && K.place.until > t) && (kept || !(K.petAt && t - K.petAt < 4000));
 }
-function kidKoxa() {
-  const w = KZ.want; if (!w || !kidKoxaFree()) return;
-  K.act = { kind: 'kid', p: Object.assign({}, w), ms: 600000, until: 0, started: perf() };
-  KZ.kAct = K.act; K.idle = null;
+// what Koxa does in the scene; the act and its place stay the same objects, only their contents change
+function kdKoxa(p) {
+  p = Object.assign({ room: KD.room, kid: true }, p);
+  if (KZ.kAct && K.act === KZ.kAct) {
+    const q = K.act.p; for (const key of Object.keys(q)) delete q[key]; Object.assign(q, p);
+    if (K.act.until) K.act.until = perf() + 600000;
+  } else {
+    if (!kidKoxaFree(true)) return false;
+    if (K.place && K.place.kid) K.place = null;
+    K.act = KZ.kAct = { kind: 'kid', p, ms: 600000, until: 0, started: perf() }; K.idle = null;
+  }
+  update();
+  return true;
+}
+// the one way out of a scene for Koxa: she stays by p (else where she is, on the floor) for ms, unless she has something better to do
+function releaseKidKoxa(p, ms = 12000) {
+  const had = KZ.kAct && K.act === KZ.kAct, k = kPos(), arms = KD.hold || KD.onLap, lap = KD.onLap;
+  if (had && KD.kNeed) KD.touchAt = perf();
+  const hop = KD.hold || !!KD.seat;
+  KZ.kAct = null; KD.kNeed = null; KD.S = null; KD.hold = KD.onLap = false; KD.pet = false;
+  if (!had) return;
+  const was = K.act.p; K.act = null;
+  if (K.carry || K.lapView) return;
+  if (!laser.on && !busyMode() && !(K.place && K.place.until > perf())) {
+    const x = clamp(k.x + (arms ? (KD.flip ? -46 : 46) : 0), 66, 334), y = clamp(arms ? (KD.seat ? KD.from.y + 14 : KD.y + 6) : k.y, 470, 575);
+    K.place = { p: p || { room: G.her, pose: /^(sit|loaf)$/.test(K.pose) ? K.pose : 'sit', fx: x, fy: G.her === 'garden' ? offPond(x, Math.min(y, 500)) : y, flip: K.flip, hop }, until: perf() + ms, kid: true };
+    if (lap && !E.health(G.st).asleep && /^lap/.test(was.pose)) {   // on the lap she was drawn as if further away: her own size at once, round her middle, and before Anička's arm
+      const c = curBox(), sc = depth(K.place.p.fy), u = KC * (c.sc * 1.2 - sc);
+      clearTimeout(walkT); K.walking = false; setBox(c.bx + 100 * KC * (c.sc - sc) + (KD.flip ? -1 : 1) * (hop ? 44 : 68), c.by + 18 + 186 * KC * c.sc - 40 * u - 186 * KC * sc, sc, 0); KD.under = perf() + 600; zKid();
+    }
+  }
   update();
 }
-function releaseKidKoxa() {
-  KZ.want = null;
-  const had = K.act && K.act.kind === 'kid';
-  KZ.kAct = null;
-  if (had) { K.act = null; if (!K.carry && !K.lapView) update(); }
+function placeKoxa(p, ms) {
+  if (!kidKoxaFree(true)) return;
+  if (KZ.kAct) { releaseKidKoxa(p, ms); return; }
+  K.place = { p, until: perf() + ms, kid: true }; K.idle = null; update();
 }
-// the engine's act as a scene: her place and pose (g), Koxa's part (KZ.want)
-function kidStage(k, show) {
-  KZ.gen++; clearTimeout(KZ.t);
-  const gen = KZ.gen, room = kidRoom(k.where), B = KID_AT[k.where] || KID_AT.garden, H = E.health(G.st), sc = kidDepth(B.y), joint = k.koxa;
-  const g = { x: B.x, y: B.y, pose: 'stand', o: { mood: 'happy' }, seat: false };
-  let kp = null;
-  switch (k.act) {
-    case 'arrive': g.pose = joint ? 'wave' : 'stand'; break;
-    case 'call': g.pose = 'call'; break;
-    case 'leave': g.pose = 'wave'; break;
-    case 'ribbon': {
-      g.pose = 'ribbon';
-      if (joint) { const r = gPt('ribbon', g.o, 'ribbon', g, sc); kp = { pose: 'stalk', fx: clamp(r.x + 30, 60, 285), fy: B.y + 6, o: { mood: 'happy' }, ribbon: true }; }
-      break;
-    }
-    case 'stroke': {   // Koxa in her own size beside her, the head turned away from her, and the hand on Koxa's back
-      g.pose = 'crouch'; g.o.layered = joint;
-      if (joint) {
-        const ks = KC * depth(B.y), ax = 100, back = { x: 92, y: 118 };   // the spot on her back in the flipped loaf drawing
-        kp = { pose: 'loaf', fx: B.x + 26 + 66 * ks, fy: B.y, ax, flip: true, o: { mood: 'happy', purring: true } };
-        const P = A.girlPoints('crouch', g.o).anchor;
-        g.o.reach = { x: Math.round(P.x + (kp.fx + (back.x - ax) * ks - g.x) / sc), y: Math.round(P.y + ((back.y - 186) * ks) / sc) };
-      }
-      break;
-    }
-    case 'carry': {
-      g.pose = 'hold'; g.o = { mood: k.out === 'wriggle' ? 'sad' : 'happy', layered: joint };
-      if (joint) { const h = gPt('hold', g.o, 'hold', g, sc), w = k.out === 'wriggle'; kp = { pose: w ? pose('wriggle', 'carried') : 'carried', fx: h.x, fy: h.y, ax: 100, ay: 60, sc: depth(B.y), raised: true, o: { mood: w ? 'grumpy' : 'happy', purring: w ? undefined : true, ears: w ? 'back' : undefined } }; }
-      break;
-    }
-    case 'lap': {
-      const floor = k.where !== 'garden', bn = spot('garden', 'bench');
-      g.pose = 'sit'; g.o = { mood: 'happy', floor, lapCat: joint, layered: joint };
-      if (!floor && bn) { g.x = bn.x; g.y = bn.y; g.seat = true; }
-      if (joint) {
-        const s2 = g.seat ? kidDepth(g.y + 60) : sc, lp = gPt('sit', g.o, 'lap', g, s2);
-        kp = { pose: pose('lapCurl', 'sleep'), fx: lp.x + (floor ? 34 : 14), fy: lp.y + (floor ? 14 : 8), flip: true, sc: depth(g.seat ? g.y + 60 : B.y) / 1.2, raised: lp.y < RAISED_Y, o: { mood: 'happy', asleep: H.asleep || undefined, purring: H.asleep ? undefined : true } };
-      }
-      break;
-    }
-    case 'wait': {   // Koxa sleeps where she sleeps: Anička crouches beside her, a finger on her lips
-      g.pose = 'whisper';
-      if (G.her === room && !K.gone) { const p = kPos(); g.x = clamp(p.x - 105 * sc, 50, 330); g.y = clamp(p.y, 470, 590); }
-      break;
-    }
-    case 'hide': {
-      if (k.where === 'garden') { const tr = spot('garden', 'tree'); g.pose = 'call'; g.x = tr ? tr.x - 90 : 255; g.y = 505; }
-      else { g.pose = 'crouch'; g.x = 236; g.y = 520; if (joint) kp = { pose: 'loaf', fx: 338, fy: 456, ax: 115, o: { ears: 'back', mood: 'grumpy' } }; }
-      break;
-    }
-  }
-  // Výcvik: she watches from the side, never in front of Koxa
-  if (MODE.train && show) {
-    const vl = toRoom(0, 0).x, vr = toRoom(V.W, 0).x;
-    Object.assign(g, { x: clamp(kPos().x > 205 ? 70 : 330, Math.min(200, vl + 62), Math.max(200, vr - 62)), y: 548, pose: 'stand', o: { mood: 'happy' }, seat: false }); kp = null;
-  }
-  KZ.want = kp ? Object.assign({ room, kid: true }, kp) : null;
-  if (kp) {
-    if (K.act && K.act.kind === 'kid' && KZ.kAct === K.act && K.act.p.pose === kp.pose && Math.abs(K.act.p.fx - kp.fx) < 2) { K.act.p.o = kp.o; update(); }   // the same place: only how she looks (asleep on the lap)
-    else kidKoxa();
-  }
-  else releaseKidKoxa();
-  // the ribbon: Koxa stalks it and pounces, again and again
-  if (kp && kp.ribbon) {
-    const tog = () => {
-      if (gen !== KZ.gen) return;
-      if (KZ.kAct && K.act === KZ.kAct) { const p = K.act.p; p.pose = p.pose === 'stalk' ? pose('pounce', 'stalk') : 'stalk'; update(); }
-      KZ.t = setTimeout(tog, 1300 + Math.random() * 600);
-    };
-    KZ.t = setTimeout(tog, 1500);
-  }
-  const m = KZ.m;
-  if (!show || !m || KZ.leaving) return;
-  m.arm.classList.toggle('pet', k.act === 'stroke' && joint);
-  const put = () => {
-    if (gen !== KZ.gen) return;
-    if (g.seat) { const P = A.girlPoints(g.pose, g.o); kSet(m, g.x, g.y, kidDepth(g.y + 60), 0, P.anchor.x, P.anchor.y); }
-    else kSet(m, g.x, g.y, kidDepth(g.y), 0);
-    kDraw(m, g.pose, g.o);
+const kdKoxaThere = () => (K.walking ? kdSub(kdWait(120), kdKoxaThere) : 0);
+// Koxa in her arms, she standing at (x, y) in size sc
+function kArms(x, y, sc, ps = 'hold', o = { hug: true }) {
+  const P = A.girlPoints(ps, Object.assign({}, o, KD.flip ? { flip: true } : null));
+  return { pose: 'carried', fx: x + (P.hold.x - P.anchor.x) * sc, fy: y + (P.hold.y - P.anchor.y) * sc, ax: 100, ay: 60, sc: sc / 0.9, raised: true, flip: KD.flip, o: { mood: 'happy', purring: true } };
+}
+const kdNow = () => { const P = kdPos(); return [P.x, P.y, P.sc]; };
+// a pose of hers with Koxa in her arms for ms: both change at the same moment, never one sliding along the other
+const NOW = 0.01, kdWith = (ps, o, ms) => () => { KD.pose = ps; KD.o = Object.assign({ layered: true }, o); kdKoxa(Object.assign(kArms(...kdNow(), ps, o), { lift: NOW })); return ms; };
+const BEND = { hold: true, lift: 2 }, BEND_LOW = { hold: true, lift: 1 }, STEP = 140;
+// Koxa curled up on her lap; at: the seat, or null = the floor
+function kdLapKoxa(at, lift, low) {   // low: on the way there, still in both her hands
+  const o = Object.assign(low ? { hug: 'low' } : { lapCat: true }, at ? { chair: true } : { floor: true }, KD.flip ? { flip: true } : null), P = A.girlPoints('sit', o), s = at ? at.sc : kidDepth(KD.y), d = KD.flip ? -1 : 1, asleep = E.health(G.st).asleep;
+  KD.hold = false; KD.onLap = true; KD.kNeed = 'lap';
+  return kdKoxa({ pose: asleep ? pose('lapCurl', 'sleep') : pose('lapLoaf', 'loaf'), fx: (at ? at.x : KD.x) + (P.lap.x - P.anchor.x) * s + d * (at ? 8 : 30), fy: (at ? at.y : KD.y) + (P.lap.y - P.anchor.y) * s + (at ? 8 : 14), flip: d > 0, sc: s / 0.9 / 1.2, raised: true, lift,
+    o: { mood: 'happy', asleep: asleep || undefined, purring: asleep ? undefined : true } });
+}
+// a point of the room in her picture's units, for a hand (the art keeps it within her arm's length); and back
+const kReach = (px, py) => { const s = kidDepth(KD.y); return { x: Math.round(120 + Math.abs(px - KD.x) / s), y: Math.round(330 + (py - KD.y) / s) }; };
+function kdHand() { const s = kidDepth(KD.y), h = A.girlPoints('crouch', { palm: true }).hand; return { x: KD.x + (KD.flip ? -1 : 1) * (h.x - 120) * s, y: KD.y + (h.y - 330) * s, s }; }
+const kidHasKoxa = () => !!KZ.kAct && K.act === KZ.kAct && (KD.hold || KD.onLap);   // in her arms or on her lap
+const kidTip = what => { const k = kidInfo(); if (k.here && kidShown(k)) tip('kid:' + what, I18N.t('kocka.kid.act', { what, name: nm() }), 'ever'); };
+const kdLeft = () => { const k = kidInfo(); return k.here ? k.actUntil - now() : 0; };
+
+/* Beats */
+const KOXA_D = 110, RIBBON_D = 176;   // between their feet: her hand on Koxa (and the lift), the ribbon's end before Koxa's nose
+const TOUCH_MS = 30000;               // so long after they were together there is no greeting again
+// to Koxa and down to her: Anička finds the distance, Koxa stays as she is (only when there is no room beside her, or from
+// the sill or her box, she comes). The first time the hand is held out: Koxa looks at it, leans to it and smells it.
+function kdApproach() {
+  if (KD.hold) return [];
+  const touch = !!(KD.kNeed === 'hand' && KZ.kAct), greet = !touch && perf() - KD.touchAt > TOUCH_MS, gone = () => KD.room !== G.her || (KD.kNeed ? !KZ.kAct : !kidKoxaFree());
+  const at = { x: 0, y: 0 };
+  return [
+    touch && kdDo(() => { const p = KZ.kAct && KZ.kAct.p; if (p && /^(stalk|pounce)$/.test(p.pose)) kdKoxa(Object.assign({}, p, { pose: 'sit', o: { mood: 'happy' } })); }),   // the ribbon is away
+    () => (greet && KD.room === G.her ? kdSub(kdUp(), kdFace(() => kPos().x), kdPose('stand', { nod: 8 }, 500)) : 0),
+    () => kdSub(kdRoom(G.her)),
+    () => {
+      const S = gone() ? null : kdBeside(KOXA_D) || kdBeside(130), k = kPos(); if (!S) return false;
+      KD.S = S; KD.tog = 0; at.x = k.x; at.y = k.y;
+      if (K.idle) K.idle.until = Math.max(K.idle.until, perf() + 9000);   // she waits for her, with her own small acts
+      if (!touch && Math.hypot(S.kx - k.x, S.ky - k.y) > 26) { if (!kdKoxa({ pose: 'sit', fx: S.kx, fy: S.ky, flip: S.side < 0 })) return false; KD.kNeed = 'hand'; }   // no room beside her: Koxa goes a little further while she comes
+      return Math.hypot(S.x - KD.x, S.y - KD.y) < 3 && KD.pose === 'crouch' ? 0 : kdSub(kdGo(S.x, S.y), kdFace(S.kx));
+    },
+    () => { const k = kPos(); return gone() || !KD.kNeed && Math.hypot(k.x - at.x, k.y - at.y) > 50 ? false : kdSub(kdPose('crouch', greet ? { palm: true } : { rest: true }, 400)); },
+    () => {
+      if (gone()) return false;
+      const k = kPos(), S = KD.S, stays = k.y >= RAISED_Y && Math.hypot(k.x - S.kx, k.y - S.ky) < 26 && /^(sit|loaf|window|groom|belly|stretch)$/.test(K.pose);
+      if (stays) { S.kx = k.x; S.ky = k.y; }
+      const here = { pose: K.pose === 'loaf' ? 'loaf' : 'sit', fx: S.kx, fy: S.ky, ax: 100, ay: 186, flip: stays ? K.flip : S.side < 0 }, by = o => Object.assign({}, here, { o });
+      if (!kdKoxa(by({ mood: 'happy' }))) return false;
+      KD.kNeed = 'hand';
+      if (!greet) return kdSub(kdKoxaThere, kdWait(250));
+      const look = { gaze: [(here.flip ? 1 : -1) * S.side * 3.5, 2] }, lean = Object.assign({ ears: 'up', tilt: (here.flip ? 1 : -1) * S.side * 9 }, look);
+      return kdSub(kdKoxaThere, () => { kdKoxa(by(look)); return 800; }, () => { kdKoxa(by(lean)); return 600; },
+        () => { kdKoxa(by(Object.assign({ nose: true }, lean))); if (KZ.m && !K.gone && !document.hidden) I.sound.fx('sniff'); return 1000; }, () => { kdKoxa(by({ mood: 'happy', slowBlink: true })); return 1700; }, () => { kdKoxa(by({ mood: 'happy' })); return 200; });
+    },
+  ];
+}
+// crouched by a sitting Koxa until the engine's next act: they look at each other
+const kdTogether = () => {
+  const p = KZ.kAct && KZ.kAct.p; if (!p) return false;
+  const o = pick([{ gaze: [(p.flip ? 1 : -1) * KD.S.side * 3, -1] }, { slowBlink: true }, { earTurn: 'L' }, { tilt: (p.flip ? 1 : -1) * KD.S.side * 8 }, {}]);
+  const back = KD.pose === 'crouch' && ++KD.tog > 2;   // nobody crouches for long: she sits back on the floor
+  KD.o = KD.pose === 'sit' ? { floor: true, nod: pick([10, 0, -7]) } : { rest: true, nod: pick([10, 5, -3, 0]) };
+  p.o = Object.assign({ mood: 'happy' }, o); update();
+  return kdSub(back && kdPose('sit', { floor: true, nod: 6 }, 700), kdWait(rnd(1800, 3400)), kdTogether);
+};
+// Koxa lies beside her, the head turned away, and the hand goes along her back
+const strokeKoxa = o => ({ pose: 'loaf', fx: KD.S.kx, fy: KD.S.ky, ax: 100, flip: KD.S.side > 0, o: Object.assign({ mood: 'happy', purring: true }, o) });
+const petOn = on => { KD.pet = on; };
+const PURRS = [{ slowBlink: true }, { earTurn: 'L' }, { content: true }, { tilt: 8 }, { yawn: true }, { knead: true }];
+function kdStroking(left) {   // while left() ms: along her back, a rest in which Koxa answers; after a while she only sits by her
+  let n = 0, since = perf(), last = -1;
+  const hand = (back, nod) => { const u = KC * depth(KD.S.ky), r = kReach(KD.S.kx - KD.S.side * (back ? 42 : 27) * u, KD.S.ky - (back ? 60 : 68) * u); return { layered: true, reach: r, nod }; };
+  const pet = () => {
+    if (left() < 1400) { petOn(false); return 0; }
+    if (n-- > 0) { petOn(true); KD.o = hand(n % 2, 4); kdSub(pet); return n % 2 ? 820 : 520; }
+    petOn(false); kdSub(perf() - since > rnd(24000, 34000) / KD.rate ? by : rest); return 0;
   };
-  const c = kCur(m), to = g.seat ? { x: g.x + 6, y: 470 } : { x: g.x, y: g.y };
-  if (Math.hypot(c.x - to.x, c.y - to.y) < 4 || reducedMotion()) put(); else kPath(m, [to], put);
+  const rest = () => {
+    KD.o = hand(0, 10); n = 2 * Math.floor(rnd(3, 7)); let i = Math.floor(Math.random() * PURRS.length); if (i === last) i = (i + 1) % PURRS.length; last = i;
+    kdKoxa(strokeKoxa(PURRS[i])); kdSub(() => { if (KZ.kAct) kdKoxa(strokeKoxa()); return 0; }, pet); return Math.min(rnd(1700, 3200), Math.max(300, left() - 500));
+  };
+  const by = () => { since = perf() + 12000 / KD.rate; n = 2 * Math.floor(rnd(3, 6)); return kdSub(kdPose('sit', { floor: true, nod: 9 }, rnd(3500, 6000)), kdPose('sit', { floor: true, nod: 0 }, rnd(2500, 4500)), kdPose('sit', { floor: true, nod: 11 }, 1500), kdPose('crouch', { rest: true }, 500), pet); };
+  return [() => { n = 2 * Math.floor(rnd(3, 6)); return kdSub(kdPose('crouch', { rest: true }, 250)); }, () => { if (!KZ.kAct) return false; if (KZ.kAct.p.pose === 'loaf' && KZ.kAct.p.flip === (KD.S.side > 0)) return 0; kdKoxa(Object.assign(strokeKoxa(), { pose: pose('crouch', 'loaf'), ay: 186 })); return kdSub(kdWait(170), () => { kdKoxa(strokeKoxa()); return 800; }); }, pet];
 }
-// a trick worked: she waves
-function kidCheer() {
-  const m = KZ.m, gen = KZ.gen; if (!m || KZ.leaving || m.walking) return;
-  kDraw(m, 'wave', { mood: 'happy' });
-  clearTimeout(KZ.t); KZ.t = setTimeout(() => { if (gen === KZ.gen && KZ.m === m && m.pose === 'wave') kDraw(m, 'stand', { mood: 'happy' }); }, 1200);
+// she holds Koxa for ms(): looks at her, out of the window, at her again; Koxa blinks and turns an ear
+function kdCuddle(ms) {
+  let left = null, i = Math.floor(Math.random() * 4);
+  const s = () => {
+    if (left === null) left = ms();
+    if (left < 300) return 0;
+    const d = Math.min(left, rnd(1700, 3300)), p = KZ.kAct && KZ.kAct.p; left -= d;
+    KD.o = Object.assign({}, KD.o, { nod: [10, -6, 12, 0][i % 4] });
+    if (p) { p.o = Object.assign({ mood: 'happy', purring: true }, [null, { slowBlink: true }, null, { earTurn: 'L' }][i % 4]); update(); }
+    i++; kdSub(s); return d;
+  };
+  return s;
 }
-// every refresh: she is shown where she is (or not), the scene follows the engine's act
+// Koxa awake on her lap: something small every few seconds, never the same twice running
+const LAP_LIFE = [[12, { eyes: 'closed' }], [6, { slowBlink: true }], [-7, { earTurn: 'L' }], [0, { yawn: true }], [13, { knead: true }], [9, { tilt: 9, gaze: [0, -3] }], [3, { content: true }], [-4, { tip: true }]];
+let lapI = 0;
+function kdLapLife() {
+  const p = KZ.kAct && KZ.kAct.p; if (!p) return false;
+  if (!KD.lapBig) KD.lapBig = perf() + 25000 / KD.rate;
+  if (perf() > KD.lapBig && !E.health(G.st).asleep) { KD.lapBig = perf() + rnd(45000, 65000) / KD.rate; return kdSub(...kdLapBig()); }
+  lapI = (lapI + 1 + Math.floor(Math.random() * (LAP_LIFE.length - 1))) % LAP_LIFE.length;
+  const [nod, o] = LAP_LIFE[lapI], rest = { mood: 'happy', purring: true };
+  KD.o = Object.assign({}, KD.o, { nod }); p.o = Object.assign({}, rest, o); update();
+  return kdSub(kdWait(o.yawn || o.slowBlink ? 1700 : rnd(2500, 5000)), () => { if (KZ.kAct) { KZ.kAct.p.o = rest; update(); } return rnd(1500, 4500); }, kdLapLife);
+}
+// once a minute something bigger: Koxa treads and purrs, or they both look out (never a roll onto her back: the belly
+// drawing has another size and no in-between, so she would shrink in one frame)
+let lapBigI = -1;
+function kdLapBig() {
+  const set = (o, nod) => () => { const p = KZ.kAct && KZ.kAct.p; if (!p) return false; p.o = Object.assign({ mood: 'happy', purring: true }, o); KD.o = Object.assign({}, KD.o, { nod }); update(); return 0; };
+  const end = [set({}, 6), kdWait(1500), kdLapLife], seen = () => KZ.m && !K.gone;
+  if (lapBigI < 0) lapBigI = Math.floor(Math.random() * 2);
+  if (lapBigI++ % 2) return [set({ knead: true, eyes: 'closed' }, 12), kdDo(() => { if (seen()) popFx('heart'); }), kdWait(3000), kdDo(() => { if (seen()) popFx('heart', 14); }), kdWait(3500), ...end];
+  return [set({ ears: 'up', gaze: [KD.flip ? -3 : 3, -3], purring: undefined }, -14), kdWait(3500), set({ ears: 'up', gaze: [KD.flip ? -4 : 4, -1], purring: undefined }, -11), kdWait(2500), ...end];
+}
+const kdRestOut = () => (kdLeft() > 300 ? kdSub(kdWait(Math.min(1000, kdLeft())), kdRestOut) : 0);   // they stay as they are until the engine's act ends
+// up into her arms
+function kdLift() {
+  if (KD.hold) return [];
+  const sit = () => ({ pose: 'sit', fx: KD.S.kx, fy: KD.S.ky, flip: KD.S.side < 0, o: { mood: 'happy' } });
+  return [
+    () => { if (!KD.S || !KZ.kAct) return false; KD.lock = true; petOn(false); kdKoxa(sit()); return kdSub(kdPose('crouch', { rest: true }, 300)); }, kdKoxaThere, kdPose('crouch', { grab: true, layered: true }, 450),
+    () => { KD.hold = true; KD.kNeed = 'arms'; return reducedMotion() ? 0 : kdSub(kdWith('bend', BEND_LOW, STEP), kdWith('bend', BEND, STEP)); }, kdWith('hold', { hug: true }, 450),
+    kdDo(() => { KD.lock = false; }),
+  ];
+}
+// down on the floor before her; then Koxa is free, unless she stays by her (keep)
+function kdDown(keep) {
+  return [
+    () => {
+      if (!KZ.kAct || !KD.hold) return 0;
+      KD.lock = true;
+      const s = KD.flip ? -1 : 1; let to = [KD.x, s], cost = 1e9;   // where there is room for Koxa before her, the nearest
+      for (let x = 60; x <= 340; x += 10) for (const d of [s, -s]) { const c = Math.abs(x - KD.x) + (d === s ? 0 : 30); if (c < cost && (Math.abs(x - KD.x) < 10 || kdFree(KD.room, x, KD.y)) && kdFree(KD.room, x + d * KOXA_D, KD.y - 10)) { cost = c; to = [Math.abs(x - KD.x) < 10 ? KD.x : x, d]; } }
+      kdSub(kdGo(to[0], KD.y), () => kdSub(kdFace(KD.x + to[1] * 60)), () => {
+        const s2 = KD.flip ? -1 : 1; KD.S = { side: s2, x: KD.x, y: KD.y, kx: clamp(KD.x + s2 * KOXA_D, 60, 340), ky: KD.y - 10 };
+        const calm = reducedMotion();
+        return kdSub(!calm && kdWith('bend', BEND, STEP), !calm && kdWith('bend', BEND_LOW, STEP), () => { KD.hold = false; KD.kNeed = 'hand'; const S = KD.S; KD.pose = 'crouch'; KD.o = { grab: true, layered: true }; kdKoxa({ pose: 'sit', fx: S.kx, fy: S.ky, flip: S.side < 0, lift: NOW, o: { mood: 'happy' } }); return 450; },
+          () => { KD.o = { rest: true }; KD.lock = false; if (!keep) releaseKidKoxa(); return 600; });
+      });
+      return 0;
+    },
+  ];
+}
+// down on the floor with Koxa from her arms onto her lap
+const kdFloorLap = () => kdSub(
+  () => { const x = KD.flip ? clamp(KD.x, 170, 300) : clamp(KD.x, 100, 230); return Math.abs(x - KD.x) > 8 ? kdSub(kdGo(x, clamp(KD.y, KD.room === 'garden' ? 480 : 520, KD.room === 'garden' ? 505 : 552))) : 0; },   // the whole of her in the picture
+  () => { KD.lock = true; return reducedMotion() ? 0 : kdSub(kdWith('bend', BEND, STEP), kdWith('sit', { floor: true, hug: true }, 260)); },
+  () => { KD.pose = 'sit'; return kdSub(kdLowered(null)); }, kdDo(() => { KD.lock = false; }));
+// Koxa jumps off her lap by herself, she stays sitting a while
+const kdLapOff = ms => () => {
+  const s = KD.flip ? -1 : 1, k = kPos(), garden = KD.room === 'garden', y = garden ? 498 : KD.seat ? 545 : KD.y + 4, seat = !!KD.seat;
+  const x = [k.x + s * 122, k.x + s * 96, k.x + s * 70, k.x + s * 45].find(v => kdFree(KD.room, v, y)) || clamp(k.x + s * 60, 66, 334);   // away from her, the way she faces
+  const off = () => { releaseKidKoxa({ room: KD.room, pose: 'sit', fx: x, fy: garden ? offPond(x, y) : y, flip: s > 0, hop: seat }, 9000); return ms || rnd(4000, 8000); };
+  KD.o = bare(KD.o); if (reducedMotion() || !KZ.kAct) return off();
+  KD.under = perf() + 900;   // before Anička's arm; in her own size at once, not in the smaller one of the lap
+  kdKoxa({ pose: pose('crouch', 'sit'), fx: k.x + s * (seat ? 30 : 44), fy: seat ? k.y + 6 : KD.y + 4, flip: s > 0, raised: seat, sc: depth(y), lift: NOW, o: { mood: 'happy' } }); KD.onLap = false; KD.kNeed = 'lap';
+  kdSub(off); return 190;
+};
+// she has to go and Koxa sleeps on her lap: she slips from under her, Koxa sleeps on where they sat
+const kdLayDown = floor => () => {   // floor: before the seat, which the player wants
+  const r = KD.room, c = !floor && KD.seat && spot(r, r === 'garden' ? 'bench' : 'chair'), d = KD.flip ? -1 : 1;
+  KD.lock = true; KD.kNeed = null; KD.onLap = false; KD.o = bare(KD.o);
+  K.napPlace = { room: r, pose: 'sleep', fx: c ? c.x : floor ? (r === 'garden' ? 110 : 206) : clamp(KD.x + d * 60, 80, 320), fy: c ? c.y : floor ? (r === 'garden' ? 500 : 552) : KD.y + 6, ax: 108, flip: d > 0, raised: c ? c.y < RAISED_Y : undefined };
+  kdKoxa(Object.assign({}, K.napPlace, { lift: 0.4 / KD.rate, o: { asleep: true } }));
+  return kdSub(kdUp(), kdWait(500), kdDo(() => { KD.lock = false; if (KZ.kAct && K.act === KZ.kAct) K.act = null; KZ.kAct = null; update(); }));
+};
+const BEATS = {
+  // Výcvik: she watches from the side, never in front of Koxa
+  train: () => { const x = kPos().x > 205 ? 70 : 330, y = KD.room === 'garden' ? 498 : 548; return [kdGo(kdFree(KD.room, x, y) ? x : 70, y), kdFace(() => kPos().x), ...kdStay('stand', {}, 30000)]; },
+  arrive: k => [
+    () => kdSub(kdRoom(k.where === 'garden' ? 'garden' : E.health(G.st).out || G.her === 'garden' ? 'living' : G.her)),
+    () => (KD.room === G.her ? kdSub(kdLook()) : kdSub(kdGo(...kdStand(KD.room)))),
+    () => { if (KD.waved === k.since) return 0; KD.waved = k.since; if (KD.room === G.her) lookAt(KD.x, KD.y - 150); return kdSub(kdPose('wave', {}, 1800), kdPose('stand', { nod: 6 }, 900)); },
+    function hand() {   // her hand as soon as Koxa is free for it
+      if (kidInfo().act !== 'arrive') return 0;
+      if (KD.room === G.her && !E.health(G.st).asleep && kidKoxaFree()) return kdSub(kdApproach(), kdTogether);
+      if (KD.room === G.her && KD.step % 3 === 0) kdSub(kdLook()); KD.o = { nod: KD.o.nod ? 0 : 7 }; kdSub(kdWait(1800), hand); return 0;
+    },
+  ],
+  // she lets Koxa eat in peace, from a way off
+  watchEat: () => [kdRoom('kitchen'), kdGo(...KP.kitchen.eat), kdFace(60), ...kdStay('crouch', { rest: true }, 120000, [8, 2, 11])],
+  // Koxa has fallen asleep on her lap: her eyes close, then she curls up; out of her arms she comes onto her lap first
+  lapSleep: () => [KD.hold && kdFloorLap,
+    () => { const p = KZ.kAct && KZ.kAct.p; if (!p || p.pose !== 'lapLoaf') return 0; p.o = Object.assign({}, p.o, { eyes: 'closed', purring: undefined }); update(); return 1600; },
+    () => { if (!KZ.kAct) return false; kdLapKoxa(KD.seat ? seatAt(KD.room) : null); return kdSub(kdStay('sit', KD.o, 60000, [14, 4])); }],
+  peek: () => [
+    () => kdSub(kdRoom(G.her)),
+    () => {
+      if (KD.room !== G.her) return false;
+      const k = kPos(), y = KD.room === 'garden' ? 500 : clamp(k.y, 505, 560), s = KD.x <= k.x ? -1 : 1, p = [s * 112, -s * 112, s * 140, -s * 140].map(d => [k.x + d, y]).find(q => kdFree(KD.room, ...q)) || kdStand(KD.room);
+      KD.peekAt = perf(); return kdSub(kdGo(...p, 55), kdFace(k.x));
+    },
+    () => { kidTip('wait'); return 0; }, kdPose('whisper', {}, rnd(5000, 8000)), kdPose('stand', { nod: 6 }, 900),
+  ],
+  watch: k => {
+    const h = E.health(G.st), with_ = !h.hiding && !h.out && (G.her === 'garden') === (KD.room === 'garden');
+    return [with_ ? kdRoom(G.her) : kdGo(...kdStand(KD.room)), with_ && kdLook(), kdPose('stand', { nod: 5 }),
+      ...Array.from({ length: 24 }, (_, i) => () => { if (i % 6 === 5) KD.o = { nod: i % 12 === 5 ? 0 : 7 }; return k.koxa && i > 3 && kidKoxaFree() && perf() > KD.restUntil ? false : 1000; })];
+  },
+  stroke: k => [
+    ...kdApproach(),
+    () => { kidTip('stroke'); return 0; }, ...kdStroking(kdLeft), kdRestOut,
+  ],
+  // the ribbon in turns: Koxa stalks and pounces, she hides it behind her back, Koxa holds it; then they move to another place
+  ribbon: () => {
+    const at = o => { const r = kdRibbonPt(); return Object.assign({ pose: 'stalk', fx: clamp(r.x + KD.S.side * 64, 64, 336), fy: KD.S.ky, flip: KD.S.side < 0, o: { mood: 'happy' } }, o); }, sit = o => at({ pose: 'sit', o: Object.assign({ mood: 'happy', ears: 'up' }, o) });
+    let since = 0, last = ''; const began = perf();
+    const T = {
+      dangle: () => { const L = []; for (let i = Math.floor(rnd(2, 4)); i > 0; i--) L.push(() => { kdKoxa(at()); return rnd(1100, 3400); }, () => { kdKoxa(at({ pose: pose('pounce', 'stalk') })); return 850; }); return L; },
+      hide: () => [() => { kdKoxa(sit()); return kdSub(kdPose('stand', { nod: 9, ribbon: 'hide' }, rnd(900, 1500))); }, () => { kdKoxa(sit({ tilt: 9 })); return rnd(1300, 2600); }, kdPose('ribbon', {}, 500), () => { kdKoxa(at()); return 900; }],
+      hold: () => [() => { kdKoxa(at({ pose: pose('pounce', 'stalk') })); return 700; }, () => { const p = at({ pose: 'loaf', ax: 100, o: { eyes: 'huge', ears: 'up' } }); p.fx -= KD.S.side * 14; kdKoxa(p); KD.o = { nod: 12 }; return rnd(1800, 3000); }, () => { KZ.kAct.p.o = { content: true }; update(); return rnd(700, 1500); }, () => { kdKoxa(at()); KD.o = {}; return 800; }],
+    };
+    const more = () => {
+      if (!KZ.kAct) return false;
+      if (last === 'dangle') kidTip('ribbon');
+      if (perf() - began > 60000 / KD.rate) { kdKoxa(sit()); return kdSub(kdPose('stand', { nod: 9 }, 1200), kdPose('sit', { floor: true, nod: 8 }, 600), kdTogether); }   // enough: she puts it away and sits down by her
+      if (kdLeft() < 2500) { kdKoxa(sit()); return kdSub(kdPose('stand', { nod: 6 }, 600), kdRestOut); }
+      if (perf() - since > rnd(26000, 38000) / KD.rate) return kdSub(() => { kdKoxa(sit({ ears: undefined })); return kdSub(kdPose('stand', { nod: 9 }, rnd(1500, 3000))); }, () => { releaseKidKoxa(); KD.drag = true; return kdSub(start(true)); });
+      const L = ['dangle', 'hide', 'hold'].filter(x => x !== last); last = last ? pick(L) : 'dangle';
+      return kdSub(T[last](), more);
+    };
+    const start = turn => [
+      () => { const S = KD.room !== G.her || !kidKoxaFree() ? null : turn && kdElsewhere() || kdBeside(RIBBON_D) || kdBeside(155) || kdBeside(130); if (!S) return false; KD.S = S;
+        if (turn) { const g = KD.gen; setTimeout(() => { if (g === KD.gen && !KD.kNeed) placeKoxa({ room: KD.room, pose: 'sit', fx: S.kx, fy: S.ky, flip: S.side < 0, fast: true }, 9000); }, 700 / KD.rate); }   // Koxa runs after the ribbon
+        return kdSub(kdGo(S.x, S.y), kdDo(() => { KD.drag = false; }), kdFace(S.kx)); },   // to another place the ribbon trails behind her
+      () => (KD.room !== G.her || !kidKoxaFree() ? false : kdSub(kdPose('ribbon', {}, 600))),
+      () => { if (!kdKoxa(sit())) return false; KD.kNeed = 'hand'; since = perf(); return 500; }, kdKoxaThere, more,
+    ];
+    return [() => { if (KD.kNeed) releaseKidKoxa(); return kdSub(kdUp(), kdRoom(G.her)); }, ...start(false)];
+  },
+  carry: k => {
+    if (k.out === 'wriggle') return [...kdApproach(), ...kdLift(), kdDo(() => { KD.lock = true; }), kdWait(1800),
+      () => { kdKoxa(Object.assign(kArms(KD.x, KD.y, kidDepth(KD.y)), { pose: pose('wriggle', 'carried'), o: { mood: 'grumpy', ears: 'turned' } })); KD.o = Object.assign({ mood: 'calm' }, HUG); return 1300; }, ...kdDown(true),
+      () => { kidTip('wriggle'); KD.lock = true; releaseKidKoxa(kdOff(130, 'groom'), 20000); KD.o = { rest: true, mood: 'sad' }; KD.shy = kidInfo().actSince; return 1600; }, kdPose('stand', { mood: 'calm' }, 900), kdDo(() => { KD.lock = false; })];
+    // to the window with her, or a few steps, and again; put down only when the next act wants it
+    const stroll = () => {
+      const w = KD.room === 'living' && treeUpNow() ? KP.living.tree : KP[KD.room].window, far = p => Math.hypot(p[0] - KD.x, p[1] - KD.y), L = [w, w, ...KP[KD.room].stand].filter(p => kdFree(KD.room, ...p) && far(p) > 50 && (p[0] < KD.x ? p[0] > 105 : p[0] < 300));   // Koxa whole in the picture
+      if (kdLeft() < 5000 || !L.length) return kdSub(kdCuddle(() => Math.max(400, Math.min(6000, kdLeft()))), kdLeft() > 1000 && stroll);
+      return kdSub(kdGo(...pick(L)), kdCuddle(() => Math.min(rnd(6000, 11000), Math.max(500, kdLeft()))), stroll);
+    };
+    return [...kdApproach(), () => (kdLeft() < 6000 && !KD.hold ? kdSub(kdRestOut, () => false) : 0), ...kdLift(), kdDo(() => kidTip('carry')), kdCuddle(() => rnd(3500, 5500)), stroll];
+  },
+  lap: () => [
+    ...(KD.onLap ? [() => { if (KZ.kAct && KZ.kAct.p.pose === 'lapCurl') kdLapKoxa(KD.seat ? seatAt(KD.room) : null); return 0; }] : [...kdApproach(), ...kdLift(), kdWait(500), () => {
+      const s = KSEAT[KD.room];
+      if (!s || !seatFree(KD.room)) return kdSub(kdFloorLap);
+      return kdSub(kdGo(...s.floor), kdFace(s.flip ? 0 : 400), kdDo(() => { KD.lock = true; }), kdSeat(seatAt(KD.room), { lapCat: true, layered: true }), kdWait(400), kdDo(() => { KD.lock = false; }));
+    }]),
+    kdDo(() => { KD.lapBig = 0; kidTip('lap'); }), kdLapLife,
+  ],
+  hide: k => {
+    KD.shy = k.actSince;
+    if (k.where === 'garden') { kidTip('hideTree'); return [kdGo(236, 446), kdFace(340), ...kdStay('stand', { mood: 'calm' }, 7000, [-14, -10])]; }
+    placeKoxa({ room: 'living', pose: 'loaf', fx: 338, fy: 456, ax: 115, fast: 'run', o: { ears: 'back', mood: 'grumpy' } }, Math.max(5000, kdLeft()));
+    return [kdUp(), KD.room === 'living' && KD.x > 210 && kdGo(176, 544), kdFace(338), kdPose('stand', { mood: 'sad', nod: 6 }, 1700), kdDo(() => kidTip('hideChair')), () => (KD.room === 'living' ? kdSub(kdGo(176, 544), kdFace(338), kdStay('crouch', { rest: true, mood: 'calm' }, rnd(6000, 9000))) : 0)];
+  },
+  letBe: (k, h, had) => {
+    KD.shy = k.actSince;
+    if (had !== 'hand' || !KD.S || !KZ.kAct) return [kdUp(), kdPose('stand', { nod: 6 }, 900)];
+    const side = KD.S.side;
+    return [   // Koxa looks, turns an ear, then goes and sits with her back to her
+      () => { if (KD.pose === 'crouch') KD.o = { palm: true }; kdKoxa({ pose: 'sit', fx: kPos().x, fy: kPos().y, flip: side < 0, o: { gaze: [-3, 2] } }); return 600; },
+      () => { const p = KZ.kAct && KZ.kAct.p; if (p) { p.o = { earTurn: 'L' }; update(); } return 500; },
+      () => { releaseKidKoxa(kdOff(130, 'window'), 25000); if (KD.pose === 'crouch') KD.o = { rest: true, mood: 'calm' }; return 1500; },
+      kdPose('stand', { mood: 'calm', nod: 4 }, 1200),
+    ];
+  },
+  seek: k => [k.act === 'call' && kdPose('call', {}, 1600), k.act === 'call' && kdDo(() => kidTip('call')), () => kdSub(kdRoom(G.her)), kdLook(), ...kdStay('stand', {}, rnd(4000, 8000), [8, 3])],
+  window: () => [kdGo(...KP[KD.room].window), kdPose('back', {}, rnd(4000, 6000)), kdPose('back', { tiptoe: true }, 2200), kdPose('back', {}, rnd(2500, 5500)), kdPose('stand', {}, 300)],
+  tree: () => [kdGo(...KP.living.tree), kdFace(50), ...kdStay('stand', {}, rnd(8000, 12000), [-12, -5])],
+  sitRug: () => [kdGo(...(pick(KP[KD.room].rug.filter(q => kdFree(KD.room, ...q) && kdFar(q))) || kdStand(KD.room))), ...kdStay('sit', { floor: true }, rnd(12000, 24000), [0, 8, -6])],
+  sitSeat: () => { const s = KSEAT[KD.room]; return [...(KD.seat ? [] : [kdGo(...s.floor), kdFace(s.flip ? 0 : 400), kdSeat(seatAt(KD.room), {})]), ...[0, 7, -5].map(n => () => { KD.o = Object.assign({}, KD.o, { nod: n }); return rnd(5500, 9000); }), kdUp()]; },
+  ribbonAlone: () => [kdGo(...kdStand(KD.room)), kdDo(() => kidTip('ribbonAlone')), kdPose('ribbon', {}, rnd(8000, 14000)), kdPose('stand', {}, 700)],
+  lookKoxa: () => [kdLook(), ...kdStay('stand', {}, rnd(6000, 11000), [7, 2])],
+  pond: () => [kdGo(...KP.garden.pond), kdFace(300), ...kdStay('crouch', { rest: true }, rnd(8000, 14000), [8, 0]), kdUp()],
+  rest: () => [kdGo(...kdStand(KD.room)), ...kdStay('stand', {}, 7000)],
+  // no place far enough from Koxa here: to another room
+  apart: () => { const to = KD.room !== 'living' ? 'living' : Math.random() < 0.5 ? 'kitchen' : 'hall'; return [kdRoom(to), () => kdSub(kdFree(to, ...KP[to].window) ? BEATS.window() : BEATS.rest())]; },
+  // half a minute: a last stroke when there is time and Koxa likes it, one wave, and out through the door or the gate
+  bye: k => {
+    const near = () => { const h = E.health(G.st); return !h.asleep && !h.sulk && !h.cross && KD.room === G.her && E.mood(G.st) !== 'grumpy' && (KD.kNeed ? !!KZ.kAct : kidKoxaFree()); };
+    let till = 0;
+    return [
+      () => {
+        if (kidThere(k.where) && KD.told !== k.since && !document.hidden) { KD.told = k.since; toast(I18N.t('kocka.kid.leave', { reason: 'called' }), 2800); }   // said when she says goodbye, not when the engine's visit ends
+        const S = near() && kdSlack(k) > 9000 ? kdBeside(KOXA_D) : null, k0 = kPos(); if (!S || Math.hypot(S.kx - k0.x, S.ky - k0.y) > 40) return kdSub(kdUp());
+        KD.touchAt = perf(); return kdSub(kdApproach(), () => { till = perf() + 4500 / KD.rate; return kdSub(kdStroking(() => (till - perf()) * KD.rate)); });
+      },
+      () => { if (KZ.kAct) releaseKidKoxa(); return KD.room === G.her && !E.health(G.st).out && Math.abs(kPos().x - KD.x) < 80 ? kdSub(kdUp(), kdLook(130)) : 0; },   // not in front of her
+      () => kdSub(kdUp(), kdFace(() => (KD.room === G.her && !E.health(G.st).out ? kPos().x : 200))),
+      () => { const w = Math.min(1800, kdSlack(k)); return w < 900 ? 0 : kdSub(kdPose('wave', {}, w), kdPose('stand', {}, 300)); },
+      kdDo(() => kdSeeOff(k)), kdOut(k.where)];
+  },
+};
+// how long she may still stay after the engine's goodbye has begun, with the way out counted
+function kdSlack(k) {
+  const g = k.where === 'garden', p = g ? KP.garden.gate : KP.hall.door, P = kdPos(), n = g ? 0 : 2 - ORDER.indexOf(KD.room);
+  return k.until - now() - ((n ? 470 - P.x + (n - 1) * 560 + 270 : Math.hypot(p[0] - P.x, p[1] - P.y)) / (KID_SPEED * 0.8)) * 1000 - 3000;
+}
+const kdDoor = ms => { KD.door = perf() + ms; KD.doorIn = KD.room; drawRoom(); setTimeout(drawRoom, ms + 40); };
+const kdOut = (where, speed) => () => (where === 'garden' ? kdSub(kdGo(...KP.garden.gate, speed), kdGoneNow) : kdSub(kdRoom('hall', speed), kdGo(...KP.hall.door, speed), kdGoneNow));
+const kdGoneNow = () => { kdDoor(1500); kdSub(() => { kdFade(true); kdSub(() => { kdHalt(); KD.gone = true; dropKidMover(); if (KZ.leaving) kdReset(); return 0; }); return 650; }); return 350; };
+// Koxa sees her off: with her eyes, or she walks after her and sits by the door
+function kdSeeOff(k) {
+  const h = E.health(G.st), d = spot('hall', 'door'), g = KD.gen;
+  if (h.asleep || h.out || !kidKoxaFree()) return;
+  if (k.where !== 'garden' && d && k.friend >= 2 && G.her === KD.room && /^(happy|calm)$/.test(E.mood(G.st)) && Math.random() < 0.5) {
+    const after = () => { if (g !== KD.gen || !kidKoxaFree()) return; if (KD.room === 'hall' && KD.x === KP.hall.door[0]) placeKoxa({ room: 'hall', pose: 'window', fx: d.x + 78, fy: d.y + 70 }, 22000); else setTimeout(after, 300); };
+    after(); return;
+  }
+  const look = () => { if (g !== KD.gen) return; if (KD.room === G.her && KZ.m) { const P = kdPos(); lookAt(P.x, P.y - 150); } setTimeout(look, 1300); }; look();
+}
+// a free place for Koxa dist further from Anička
+function kdOff(dist, ps) {
+  const k = kPos(), s = KD.S ? KD.S.side : k.x > KD.x ? 1 : -1, y = KD.room === 'garden' ? Math.min(k.y, 498) : clamp(k.y, 510, 566);
+  const x = [s * dist, s * (dist - 25), s * 85, -s * (dist + 130), s * 55].map(d => k.x + d).find(v => v > 64 && v < 336 && kdFree(KD.room, v, y)) || clamp(k.x + s * 60, 66, 334);
+  return Object.assign({ room: KD.room, pose: ps, fx: x, fy: y, flip: s > 0 }, ps === 'window' ? { goO: { tailUp: true }, o: { tip: true } } : null);
+}
+const kdRibbonPt = () => { const P = A.girlPoints('ribbon', KD.flip ? { flip: true } : {}), s = kidDepth(KD.y); return { x: KD.x + (P.ribbon.x - P.anchor.x) * s, y: KD.y + (P.ribbon.y - P.anchor.y) * s }; };
+// never in front of Koxa or behind her; while she lets her be at least 130 away
+const kdFar = (q, room = KD.room) => { const k = kPos(), d = Math.abs(k.x - q[0]); return room !== G.her || K.gone && room === G.view || (KD.shy ? Math.hypot(d, k.y - q[1]) > 130 && d > 95 : d > 95); };
+// what she does by herself, never the same twice running
+function kdAlone(k, h) {
+  const r = KD.room, garden = r === 'garden', P = KP[r], same = G.her === r && !h.out, xmas = r === 'living' && treeUpNow();
+  if (KD.shy !== k.actSince) KD.shy = 0;
+  const shy = !!KD.shy, ok = p => kdFree(r, ...p) && kdFar(p);
+  const L = [
+    ['seek', !ociNow() && !garden && !same && !shy && !h.asleep && !h.hiding && !h.out && places().includes(G.her) && G.her !== 'garden' && !(K.act && /^litter/.test(K.act.kind)) ? 9 : 0],
+    ['window', !xmas && ok(P.window) ? 2 : 0], ['tree', xmas && ok(P.tree) ? 3 : 0],
+    ['sitRug', !garden && P.rug.some(ok) ? 2 : 0], ['sitSeat', seatFree(r) && kdFar([KSEAT[r].x, KSEAT[r].floor[1]]) ? 2.5 : 0],
+    ['ribbonAlone', k.act === 'ribbon' && !k.with ? 4 : 0], ['lookKoxa', same && !ociNow() && !shy && !h.hiding && !K.gone ? 2 : 0], ['pond', garden && kdFar(P.pond) ? 2 : 0],
+  ].filter(a => a[1] > 0 && a[0] !== KD.last);
+  return L.length ? weighted(L, a => a[1], Math.random)[0] : !garden && !P.stand.some(ok) && !ociNow() ? 'apart' : 'rest';
+}
+const kdMeal = h => h.coming || h.eating || h.drinking;
+const JOINT = /^(stroke|ribbon|carry|lap)$/;
+// Cukr, káva, limonáda is only for the player and Koxa: she stays in the room where she is, and out of sight
+const ociNow = () => OCI.on || OCI.ask;
+function kdChoose(k, h) {
+  if (ociNow()) return kdAlone(k, h);
+  if (MODE.train && G.view === KD.room) return 'train';
+  if (k.act === 'leave') return 'bye';
+  if (k.act === 'arrive') return 'arrive';
+  if (kdMeal(h) && KD.room !== 'garden') return 'watchEat';
+  if (h.asleep && (G.her === 'garden') === (KD.room === 'garden')) return kidHasKoxa() ? 'lapSleep' : perf() - KD.peekAt > 150000 ? 'peek' : kdAlone(k, h);
+  if (k.out === 'wriggle' && KD.shy === k.actSince) return kdAlone(k, h);   // she has got away: not again
+  if (k.koxa && JOINT.test(k.act)) return kidKoxaFree(KD.hold || KD.onLap) && !(perf() < KD.restUntil && !KD.hold && /^(carry|lap)$/.test(k.act)) ? k.act : 'watch';
+  if (k.act === 'hide' && k.koxa && KD.shy !== k.actSince) return 'hide';
+  if (k.act === 'letBe' && KD.shy !== k.actSince) return 'letBe';
+  if (!h.asleep && !h.hiding && G.her === KD.room && (K.carry || h.held || h.lap || busyMode() || laser.on)) return 'watch';
+  return kdAlone(k, h);
+}
+const kdKey = (k, h) => [k.act, k.actSince, k.with, k.out, k.koxa, h.asleep, !!kdMeal(h), !!MODE.train, ociNow()].join('|');
+function kdPlan(only) {   // only: this beat (tests)
+  const k = kidInfo(), h = E.health(G.st);
+  if (!k.here || KZ.leaving || KD.gone) return;
+  kdHalt(); kdStop(); KD.key = kdKey(k, h); KD.her = G.her; KD.drag = false; petOn(false);
+  if (!nothingOpen()) { kdRender(); return; }   // the watcher goes on when the screen closes
+  const name = only || kdChoose(k, h), had = KD.kNeed, joint = JOINT.test(name); let pre = [];
+  if (KD.hold && name !== 'lap' && name !== 'carry' && name !== 'lapSleep') pre = kdDown(joint);
+  else if (KD.onLap && name !== 'lap' && name !== 'lapSleep') pre = [h.asleep ? kdLayDown() : kdLapOff(joint || name === 'bye' ? 900 : 0)];
+  else if (had && !joint && name !== 'letBe' && name !== 'lapSleep') releaseKidKoxa();
+  if (KD.hold && KD.pose !== 'hold') { kdUpright(); kdKoxa(Object.assign(kArms(...kdNow()), { lift: NOW })); }
+  if (/^(ribbon|wave|call|back|whisper|front)$/.test(KD.pose) || KD.pose === 'stand' && KD.o.ribbon) pre.push(kdUp());   // every beat starts from a pose of nobody's
+  KD.last = name;
+  kdRun(name, [...pre, () => kdSub(BEATS[name](k, h, had))]);
+}
+// something took Koxa from her (the player's hand, food, the laser, a game): the hand off at once, a step back, and she watches
+function kdYield() {
+  kdHalt(); kdStop(); releaseKidKoxa();
+  KD.key = kdKey(kidInfo(), E.health(G.st)); KD.her = G.her;
+  if (KD.pose === 'crouch') KD.o = { rest: true }; else if (KD.pose === 'sit') KD.o = bare(KD.o); else { KD.pose = 'stand'; KD.o = {}; }
+  let n = 0;   // her eyes follow Koxa in the player's hand for a moment
+  const follow = () => { if (!K.carry || n++ > 10 || KD.room !== G.view) return 0; KD.o = Object.assign({}, KD.o, { nod: K.carry.r.y < KD.y - 190 ? -12 : 9 }); kdSub(!KD.seat && !kdLow(KD.pose) && Math.abs(K.carry.r.x - KD.x) > 50 && kdFace(K.carry.r.x), kdWait(350), follow); return 0; };
+  kdRun('yield', [kdWait(700), follow, () => {
+    const k = kPos(); if (KD.seat || KD.room !== G.her || K.gone || Math.abs(k.x - KD.x) > 84) return 0;
+    const s = KD.x <= k.x ? -1 : 1, p = [s * 55, -s * 170].map(d => KD.x + d).find(x => kdFree(KD.room, x, KD.y)); return p == null ? 0 : kdSub(kdGo(p, KD.y), kdFace(() => kPos().x));
+  }, () => (KD.seat ? 3000 : kdSub(kdPose('stand', { nod: 6 }, 600)))]);
+}
+// the player sits down where she sits: the seat is the player's, she gets up and steps aside
+function kdAside() {
+  const L = KD.onLap ? [E.health(G.st).asleep ? kdLayDown(true) : kdLapOff(200)] : [];
+  KD.key = kdKey(kidInfo(), E.health(G.st)); kdRun('aside', [...L, kdUp(), () => kdSub(kdGo(...kdStand(KD.room)), kdFace(KSEAT[KD.room].x)), kdPose('stand', { nod: 6 }, 2500)]);
+}
+// after a reload, a gap or a hidden page: at once where the engine's act has her, without the way there
+function kdSettle(k) {
+  const h = E.health(G.st);
+  KZ.arrive = KZ.late = false;
+  releaseKidKoxa(); kdHalt();
+  Object.assign(KD, { since: k.since, seg: null, seat: null, gone: false, away: false, fade: false, pose: 'stand', o: {}, flip: false, pauseUntil: 0, shy: 0 });
+  KZ.leaving = false;
+  KD.room = k.where === 'garden' ? 'garden' : (k.with === 'koxa' || h.asleep) && places().includes(G.her) && G.her !== 'garden' ? G.her : 'living';
+  [KD.x, KD.y] = kdStand(KD.room);
+  if (G.her === KD.room && k.act !== 'hide' && !h.out) { [KD.x, KD.y] = kdNear(150); KD.flip = kPos().x < KD.x; }
+  if (k.act === 'lap' && k.koxa && G.her === KD.room && kidKoxaFree()) {
+    const s = seatFree(KD.room) ? seatAt(KD.room) : null;
+    if (s) { KD.from = { x: s.floor[0], y: s.floor[1] }; KD.x = s.x; KD.y = s.y; KD.seat = s.sc; KD.flip = s.flip; }
+    KD.pose = 'sit'; KD.o = Object.assign({ lapCat: true, layered: true }, s ? { chair: true } : { floor: true });
+    kdLapKoxa(s); update(true);
+  }
+  kdRender(true); kdPlan();
+}
+// she comes: in at the předsíň door after the bell, or through the gate
+function kdEnter(k) {
+  const g = k.where === 'garden', p = g ? KP.garden.gate : KP.hall.door;
+  kdReset(); KZ.arrive = KZ.late = false;
+  Object.assign(KD, { since: k.since, room: g ? 'garden' : 'hall', x: p[0], y: p[1], fade: true, flip: g, last: '', shy: 0, peekAt: -1e9, touchAt: -1e9, restUntil: 0, pauseUntil: 0 });
+  kdDoor(1500); kdPlan('arrive');
+}
+function kdReset() { releaseKidKoxa(); kdHalt(); dropKidMover(); KZ.leaving = false; Object.assign(KD, { room: '', gone: false, away: false, seg: null, seat: null, pose: 'stand', o: {} }); }
+// the one watcher: is the world still what the running beat was planned for
+const kdWatch = kdQuiet(() => {
+  const t = perf(), was = KD.seenAt, gap = t - was > KD_AWAY; KD.seenAt = t;
+  if (document.hidden) {   // a short look elsewhere: she goes on; longer: she is settled again when the player is back
+    if (KZ.leaving) { kdReset(); return; }   // on her way out: gone
+    if (!KD.hidAt) KD.hidAt = was || t;
+    if (t - KD.hidAt > KD_AWAY && KD.room) { kdHalt(); KD.away = true; }
+    return;
+  }
+  KD.hidAt = 0;
+  const k = kidInfo();
+  if (!k.here) { if (KD.room && !KZ.leaving) kidLeaveShow(); return; }
+  if (!caughtUp() || gapEvs) return;
+  if (!KD.room || KD.since !== k.since) {
+    if (ociNow()) { KZ.late = true; return; }   // she waits outside until their game is over
+    if (KZ.arrive && (KZ.late || now() - k.since < 60000) && k.act !== 'leave') kdEnter(k); else kdSettle(k);   // the engine's step may be 30 s late: the way in is shown all the same
+    return;
+  }
+  if (gap || KD.away) { kdSettle(k); return; }
+  if (KD.gone) return;
+  zKid();
+  if (KZ.kAct && (K.act !== KZ.kAct || !kidKoxaFree(KD.hold || KD.onLap))) { kdYield(); return; }
+  if (KD.seat && G.seat && G.view === KD.room && KD.beat !== 'aside') { kdAside(); return; }
+  if (KD.lock) return;
+  if (!KD.beat) { if (nothingOpen()) kdPlan(); return; }
+  const h = E.health(G.st);
+  if (k.act === 'leave' && !ociNow() && KD.beat === 'lapSleep' && kdSlack(k) > 8000) return;   // Koxa sleeps on her lap as long as there is time
+  if (KD.beat === 'yield' && t - KD.began < 4000 && k.act !== 'leave') return;   // first she looks after Koxa
+  if (kdKey(k, h) !== KD.key) { if (t >= KD.pauseUntil) kdPlan(); return; }
+  if (KD.her !== G.her && !KZ.kAct && !/^(bye|arrive|yield|watchEat|train|hide)$/.test(KD.beat)) kdPlan();   // Koxa went to another room
+});
+const kdLookOut = () => { if (G && !KD.busy && typeof A.girl === 'function') kdWatch(); };
+const KD_AWAY = 20000;
+setInterval(kdLookOut, 250);
+// every refresh: she is shown where she is, and what has just happened is seen at once (a moment later: a refresh is
+// often in the middle of Koxa's own update, whose place must not change under it)
+let kdSoon = false;
 function drawKid() {
   if (!G || typeof A.girl !== 'function') return;
-  const k = kidInfo();
-  if (!k.here) { if (KZ.m && !KZ.leaving) kidLeaveShow(); else if (!KZ.m) releaseKidKoxa(); KZ.key = ''; return; }
-  KZ.where = k.where;
-  const show = kidShown(k);
-  if (!show && KZ.m) dropKidMover();
-  if (show && !KZ.m) {
-    KZ.m = kidMover(); KZ.s = V.s; KZ.key = '';
-    const B = KID_AT[k.where] || KID_AT.garden, e = KZ.arrive && k.act === 'arrive' ? kidEntry(k.where) : B;
-    kSet(KZ.m, e.x, e.y, kidDepth(e.y), 0); kDraw(KZ.m, 'stand', { mood: 'happy' });
-    if (e !== B) { KZ.m.el.classList.add('away'); KZ.m.arm.classList.add('away'); void KZ.m.el.offsetWidth; KZ.m.el.classList.remove('away'); KZ.m.arm.classList.remove('away'); }
-  } else if (show && KZ.s !== V.s) { KZ.s = V.s; kSet(KZ.m, KZ.m.x, KZ.m.y, KZ.m.sc, 0, KZ.m.ax, KZ.m.ay); }
-  if (k.act !== 'arrive') KZ.arrive = false;
-  const key = [show, k.where, k.act, k.actSince, k.with, k.out, k.koxa, E.health(G.st).asleep, !!MODE.train].join('|');
-  if (key !== KZ.key) { KZ.key = key; kidStage(k, show); }
-  else if (KZ.kAct && K.act !== KZ.kAct) { KZ.kAct = null; if (KZ.want) kidKoxa(); }   // taken out of the scene: back when free
-  else if (KZ.want && !KZ.kAct) kidKoxa();
-  zKid();
+  kidTimer(); if (KD.room) kdRender();
+  if (!kdSoon) { kdSoon = true; setTimeout(() => { kdSoon = false; kdLookOut(); }, 0); }
+}
+// a tick when she comes after an opening and when her act ends, so its next one and the goodbye come in time (else up to 30 s late)
+let kidT = 0, kidTAt = 0;
+function kidTimer() {
+  const k = kidInfo(), t = perf(), due = k.here ? k.actUntil : G.st.due && G.st.due.who === 'kid' ? G.st.due.at : 0, ms = due ? Math.max(0, due - now()) + 150 : 0;
+  if (!ms) { clearTimeout(kidT); kidTAt = 0; return; }
+  if (kidTAt > t && kidTAt <= t + ms + 50) return;   // an earlier tick is already on its way
+  clearTimeout(kidT); kidTAt = t + ms;
+  kidT = setTimeout(() => { kidTAt = 0; if (!document.hidden && nothingOpen()) tick(); }, ms);
+}
+// the engine's visit is over: in view she finishes her way out
+const kidLeaveShow = kdQuiet(run => {
+  if (KZ.leaving) return;
+  if (KD.gone || !KZ.m) { kdReset(); return; }
+  KZ.leaving = true; if (KZ.kAct) releaseKidKoxa();   // leaving first: she stays in view
+  if (!KZ.m) { kdReset(); return; }
+  KZ.m.offer = null; KD.pauseUntil = 0; kidBubble(null); kdStop();
+  if (KD.pose === 'sit' || KD.pose === 'crouch') KD.o = bare(KD.o);
+  kdRun('out', [kdUp(), kdOut(KD.room, run ? KID_RUN : KID_SPEED)]);
+});
+// a trick worked: she waves
+function kidCheer() {
+  if (!KZ.m || KZ.leaving || KD.beat !== 'train' || KD.seg) return;
+  kdRun('train', [kdPose('wave', {}, 1200), ...kdStay('stand', {}, 30000)]);
 }
 // a tap on her picture (her body, not the air round her)
 function kidAt(cx, cy) {
@@ -17049,14 +17926,16 @@ function kidBubble(text, ms = 3400) {
   b.classList.remove('hide');
   kbT = setTimeout(() => b.classList.add('hide'), ms);
 }
-// a moment with the feather: she holds it like her ribbon for a while
-function kidFeatherShow(koxa) {
-  const m = KZ.m; if (!m || KZ.leaving) return;
-  const keep = { pose: m.pose, o: m.o }, g0 = KZ.gen;
-  kDraw(m, 'ribbon', { mood: 'happy' });
-  if (koxa && !K.gone && KZ.kAct === K.act && K.act) { const p = K.act.p, was = p.pose; p.pose = pose('pounce', was); update(); setTimeout(() => { if (K.act && K.act.p === p) { p.pose = was; update(); } }, 900); }
-  setTimeout(() => { if (KZ.m === m && g0 === KZ.gen && !KZ.leaving) kDraw(m, keep.pose, keep.o); }, 3000);
-}
+// a moment with the feather: she holds it like her ribbon for a while; Koxa first gets down from her arms or her lap
+const kidFeatherShow = kdQuiet(koxa => {
+  if (!KZ.m || KZ.leaving || KD.lock) return;
+  const lying = KD.onLap && E.health(G.st).asleep; if (lying) return;
+  const pre = KD.hold ? kdDown(true) : KD.onLap ? [kdLapOff(700)] : [];
+  if (!KD.hold && !KD.onLap && KZ.kAct) releaseKidKoxa();
+  KD.restUntil = perf() + 14000;   // not up into her arms again at once
+  const at = ps => () => { const k = kPos(); if (koxa && G.her === KD.room && k.y >= RAISED_Y && kdKoxa({ pose: pose(ps, 'sit'), fx: k.x, fy: k.y, flip: k.x < KD.x })) KD.kNeed = 'hand'; return 1000; };
+  kdRun('feather', [...pre, kdUp(), kdFace(() => (G.her === KD.room ? kPos().x : KD.x)), kdPose('ribbon', {}, 500), at('stalk'), at('pounce'), at('stalk'), () => { if (KZ.kAct) releaseKidKoxa(); return kdSub(kdPose('stand', { nod: 6 }, 600)); }]);
+});
 // Koxa in the house heard Anička in the garden: she goes to the window to look
 function kidWindow(heard) {
   const g0 = G;
@@ -17071,31 +17950,28 @@ function kidWindow(heard) {
     update();
   }, heard ? 900 : 1800);
 }
-// what she does, for the toast the first time the player sees it ('' = none: arriving and leaving have their own)
-function kidWhat(ev) {
-  return ev.kind === 'carry' ? (ev.out === 'wriggle' ? 'wriggle' : 'carry') : ev.kind === 'ribbon' ? (ev.with ? 'ribbon' : 'ribbonAlone')
-    : ev.kind === 'hide' ? (ev.hide === 'tree' ? 'hideTree' : 'hideChair') : ['stroke', 'lap', 'wait', 'call'].includes(ev.kind) ? ev.kind : '';
-}
 function kidEvent(ev, events) {
-  const n = nm(), k = kidInfo();
   switch (ev.type) {
     case 'kidArrive':
-      KZ.arrive = true; KZ.where = ev.where;
+      KZ.arrive = true;
       if (ev.bell) { I.sound.fx('clink'); setTimeout(() => I.sound.fx('clink'), 260); }
       if (!events.some(e => e.type === 'found' && e.id === 'kidFirst')) tell(ev);
       if (ev.where === 'garden' && ev.noticed === false) break;
       if (ev.where === 'garden' && !E.health(G.st).garden && !E.health(G.st).gardenAlone && ev.noticed) kidWindow(false);
       break;
-    case 'kidAct': if (k.here && kidShown(k)) { const what = kidWhat(ev); if (what) tip('kid:' + what, I18N.t('kocka.kid.act', { what, name: n }), 'ever'); } break;
     case 'kidNoticed': kidWindow(true); break;
     case 'kidLeave':
       if (K.place && K.place.p && K.place.p.room === 'living' && K.place.p.pose === 'window') K.place.until = Math.min(K.place.until, perf() + 4000);
-      if (ev.reason !== 'away' && (G.view === kidRoom(ev.where) || ev.reason === 'rain')) toast(I18N.t('kocka.kid.leave', { reason: ev.reason }), 2800);
-      kidLeaveShow();
+      if (ev.reason !== 'away' && !(KD.told && KD.told === KD.since && ev.reason === 'called') && (kidThere(ev.where) || ev.reason === 'rain')) toast(I18N.t('kocka.kid.leave', { reason: ev.reason }), 2800);
+      KD.told = 0; kidLeaveShow(ev.reason === 'rain');
       break;
     case 'kidUp': tell(ev); break;
-    case 'kidTalk': kidBubble(I18N.t(ev.asleep ? 'kocka.kid.whisper' : ev.koxa ? 'kocka.kid.talk' : 'kocka.kid.talkAlone', { line: String(ev.line) })); break;
-    case 'kidPlay': kidFeatherShow(ev.koxa); if (!ev.koxa) toast(I18N.t('kocka.kid.play', { why: ev.why || 'noMood', name: n }), 2600); break;
+    case 'kidTalk': {   // by what the player sees: Koxa asleep, with them in the room, or somewhere else
+      const h = E.health(G.st), here = G.her === KD.room && !h.out && !h.hiding;
+      KD.pauseUntil = perf() + 3400;
+      kidBubble(I18N.t(here && h.asleep ? 'kocka.kid.whisper' : here ? 'kocka.kid.talk' : 'kocka.kid.talkAlone', { line: String(ev.line) })); break;
+    }
+    case 'kidPlay': kidFeatherShow(ev.koxa); if (!ev.koxa) toast(I18N.t('kocka.kid.play', { why: ev.why || 'noMood', name: nm() }), 2600); break;
   }
 }
 // a tap on Anička: talk, the feather, a photo; Koxa's liking for her as hearts
@@ -17117,6 +17993,8 @@ const braidTime = () => { const d = new Date(now()); return d.getMonth() === 11 
 function kidOffer(kind) {
   if (!kidShown(kidInfo()) || !KZ.m || KZ.leaving) return;
   const m = KZ.m, steps = [[1300, { bite: 0 }]];
+  if (KD.pose === 'back') { kdUpright(); kdRender(); }
+  KD.pauseUntil = perf() + 7000;   // she eats before she goes on
   for (let bite = 0; bite < 3; bite++) steps.push([380, { bite, eat: true }], [1250, { bite: bite + 1, chew: true }]);
   let i = 0, offer = null;
   const next = () => {
@@ -17142,7 +18020,7 @@ function kidPhoto() {
   const f = $('#flash'); f.hidden = false; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); setTimeout(() => { f.hidden = true; }, 500);
   buzz(15);
   const pz = K.pose === 'scratch' ? 'stretch' : K.pose && !/^(walk|trot|jump|carried|wriggle|lap)/.test(K.pose) ? K.pose : 'sit';
-  doAct('kidPhoto', { pose: pz, kpose: (KZ.m && KID_PHOTO_POSE[KZ.m.drawnPose]) || 'wave', nokoxa: !kIn || undefined, environment: photoEnvironment() });
+  doAct('kidPhoto', { pose: pz, kpose: (KZ.m && KID_PHOTO_POSE[KZ.m.drawnPose]) || 'wave', nokoxa: !kIn || undefined, room: KD.room, environment: photoEnvironment() });
 }
 // the game was opened (Phase 4b): the engine may let a guest come a few minutes later (st.due). Called at start, on a
 // pageshow from the back-forward cache and when the page is shown again after more than 10 min hidden, always after
@@ -17154,15 +18032,25 @@ function openedNow() {
 }
 // tests: Anička here now, doing kind (with Koxa for a joint kind; carry: out 'held' | 'wriggle'); the engine goes on from there
 function forceKid(where = 'garden', kind = 'ribbon', out = 'held') {
-  const t = now(), A0 = E.KID_ACTS[kind] || E.KID_ACTS.ribbon, w = A0.with === 'any' ? 'koxa' : A0.with;
+  const t = now(), A0 = E.KID_ACTS[kind] || E.KID_ACTS.ribbon, w = A0.with === 'any' ? 'koxa' : A0.with, bye = kind === 'leave';   // while she is here: her next act, she goes on from where she is
   const K0 = G.st.kid;
   G.st.visit = null; G.st.guest = null;
-  K0.visit = { since: t - 60000, until: t + 40 * 60000, where, act: Object.assign({ kind, since: t, with: w }, kind === 'carry' ? { out } : {}), fx: { love: 0, fun: 0, energy: 0 }, fg: 0, play: 0, talk: -1, noticed: t };
+  K0.visit = { since: K0.visit && K0.visit.where === where && kind !== 'arrive' ? K0.visit.since : kind === 'arrive' ? t : t - 60000, until: t + (bye ? E.KID.leave : 40) * 60000, where, act: Object.assign({ kind, since: t, with: w }, kind === 'carry' ? { out } : {}), fx: { love: 0, fun: 0, energy: 0 }, fg: 0, play: 0, talk: -1, noticed: t };
   if (!K0.met) K0.met = t - 60000;
   K0.visits = Math.max(1, K0.visits);
+  if (kind === 'arrive') { kdReset(); KZ.arrive = true; }
   save(); refresh();
   return E.kid(G.st);
 }
+// the same slowly (rate 0.25), or step by step (manual, then kidStep()); her place first, e.g. { room: 'kitchen' }
+function kidDemo({ where = 'house', kind = 'stroke', out, rate = 1, manual = false, room } = {}) {
+  Object.assign(KD, { rate, manual });
+  if (!room) return forceKid(where, kind, out);
+  forceKid(where, 'call'); if (!KD.room) kdSettle(kidInfo());
+  kdReset(); Object.assign(KD, { since: kidInfo().since, room }); [KD.x, KD.y] = kdStand(room); kdRender(true);
+  return forceKid(where, kind, out);
+}
+function kidStep() { const f = KD.pend; KD.pend = null; if (KD.seg) KD.seg.t0 = perf() - KD.seg.dur; if (f) f(); return { beat: KD.beat, step: KD.step, left: KD.q.length }; }
 function kidPoint() {
   const m = KZ.m; if (!m) return null;
   const r = m.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.55 };
@@ -18209,7 +19097,9 @@ window.Kocka = {
     kids: VZ.kids.map(c => ({ id: c.id, pose: c.pose, flip: c.flip, walking: c.walking, z: c.el.style.zIndex, at: vAt(c), kit: c.kit, coat: c.coat, held: c.holdUntil > perf(), leaving: !!c.leaving, partner: isPartner(c) })) } : null; },
   // tests: every visitor's mover on the screen (the visitor, its kittens, the guest)
   get movers() { return [VZ.m, ...VZ.kids, GZ.m].filter(Boolean).map(m => ({ id: m.id, pose: m.pose, flip: m.flip, at: vAt(m), z: m.el.style.zIndex, kit: m.kit })); },
-  forceKid, kidPoint, openedNow, get kid() { return Object.assign(kidInfo(), { shown: !!KZ.m && !KZ.leaving, pose: KZ.m ? KZ.m.pose : null, at: KZ.m ? kCur(KZ.m) : null, koxaAct: K.act && K.act.kind === 'kid' ? K.act.p.pose : null }); },
+  drop: (x, y) => { K.carry = K.carry || {}; const q = toPx(x, y); dropCat(null, { r: { x, y }, p: q, cx: q.x, cy: q.y, inScene: true }); },   // Koxa let go at a room point
+  forceKid, kidDemo, kidStep, kidBeat(name) { if (!BEATS[name] || !KD.room) return false; kdQuiet(kdPlan)(name); return true; }, kidPoint, openedNow,
+  get kid() { return Object.assign(kidInfo(), { shown: !!KZ.m && !KZ.leaving, leaving: KZ.leaving, z: KZ.m ? +KZ.m.el.style.zIndex : 0, seg: KD.seg && [KD.seg.x0, KD.seg.y0, KD.seg.x1, KD.seg.y1], pose: KD.room ? KD.pose : null, opts: KD.o, at: KD.room ? kdPos() : null, room: KD.room, beat: KD.beat, step: KD.step, flip: KD.flip, onLap: KD.onLap, hold: KD.hold, seat: !!KD.seat, kNeed: KD.kNeed, pet: !!KD.pet, gone: KD.gone, koxaAct: K.act && K.act.kind === 'kid' ? K.act.p.pose : null }); },
   forceKittens, kittenDialog: () => kittenDialog(E.kitsNew(G.st), false), visitorMenu, moverPoint: id => { const m = moverOf(id); if (!m) return null; const r = m.art.getBoundingClientRect(); for (let w = 120; w < 196; w += 4) for (let u = 20; u <= 180; u += 4) { const x = r.left + (m.flip ? 200 - u : u) / 200 * r.width, y = r.top + w / 200 * r.height; if (visitorAt(x, y) === m) return { x, y }; } return null; },
   get guest() { const m = GZ.m; return m ? { id: m.id, key: GZ.key, pose: m.pose, flip: m.flip, walking: m.walking, z: m.el.style.zIndex, at: vAt(m), leaving: GZ.leaving, held: GZ.holdUntil > perf() } : null; },
   get pill() { if (!PG || !PG.mouth) return null; const r = $('#pillGame').getBoundingClientRect(); return { open: PG.open, mouth: { x: r.left + PG.mouth.x, y: r.top + PG.mouth.y }, pill: { x: r.left + PG.pill.x, y: r.top + PG.pill.y } }; },

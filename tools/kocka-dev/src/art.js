@@ -103,7 +103,8 @@
 //   room(o) / room(phase, season)  <svg> viewBox 0 0 400 600, preserveAspectRatio xMidYMid slice.
 //                            o = { id: 'living'|'kitchen'|'hall'|'garden', phase: 'morning'|'day'|'evening'|'night',
 //                            season: 'spring'|'summer'|'autumn'|'winter', sunX: 0..1, holiday: null | id | [ids],
-//                            flap: bool (cat flap in the hall door), weather, temp, beds: 4|6 (garden: how many beds,
+//                            flap: bool (cat flap in the hall door), open: bool (the hall's door, the garden's gate
+//                            stand open while somebody walks through), weather, temp, beds: 4|6 (garden: how many beds,
 //                            see bedSpots), month: 1–12, day, week: 0–4 (of the month), year (optional), treeDecor:
 //                            'colour'|'white' }. Without a month the rooms have no seasonal decorations. Holiday ids: advent,
 //                            mikulas, vanoce, silvestr, masopust, velikonoce, carodejnice, dusicky, narozeniny.
@@ -2567,7 +2568,7 @@ function KockaArt() {
     if (place === 'living') return { s: garland(79, 68, 181, 68, 11, q.str, { fir: xmasTime(c), k: 0.95 }) + put(SHELF.x + 6, SHELF.y, q.shelf) + (c.hol.includes('mikulas') ? stocking() : ''),
       glow: (q.glow || []).map(([x, y]) => halo(SHELF.x + 6 + x, SHELF.y + y, c)).join('') };
     if (place === 'kitchen') return { s: [262, 312, 362].map((x, i) => `<path d="M${x} 193v3a3 3 0 1 0 3 3" fill="none"${ink('#3e3a36', 1.7)}/><path d="M${x} 201.6V207" fill="none"${ink('#6b4a26', 1.1)}/>${put(x, 218, symOf(q.hooks[i]), 1.32)}`).join('') + put(COUNTER.x, COUNTER.y, q.counter), glow: '' };
-    return { s: wreath(q.ring) + put(314, 170, q.hook), glow: '' };
+    return { s: (c.open ? '' : wreath(q.ring)) + put(314, 170, q.hook), glow: '' };
   }
   // a candle's flame at (x, y), with a soft shine in the evening and at night
   const halo = (x, y, c) => (c.ph === 'evening' || c.ph === 'night' ? `<circle cx="${r1(x)}" cy="${r1(y - 4)}" r="15" fill="#ffc94a" opacity=".22"/>` : '') + `<path d="M${r1(x)} ${r1(y + 1)}q-4-5.4 0-11q4 5.6 0 11z" fill="#ffb52e"/><path d="M${r1(x)} ${r1(y)}q-1.8-3 0-6q1.8 3 0 6z" fill="#fff0b0"/>`;
@@ -2647,6 +2648,10 @@ function KockaArt() {
       `<path d="M350 380C364 384 372 402 370 420H352C356 402 356 390 350 380Z" fill="${BL.line}" opacity=".22"/><path d="M286 404Q330 386 376 404" fill="none" stroke="${BL.stripe}" stroke-width="5"/><path d="M286 408Q330 390 376 408" fill="none" stroke="${BL.thin}" stroke-width="1.4"/>` +
       `<path d="M298 392Q302 372 316 370M334 380Q342 384 350 384" stroke="#fff" stroke-width="3" fill="none" opacity=".35" stroke-linecap="round"/></g><path d="${e}" fill="none" stroke="${BL.line}" stroke-width="2"/>` +
       `<path d="M330 376Q326 396 330 418" stroke="${BL.line}" stroke-width="1.3" fill="none" opacity=".4" stroke-linecap="round"/>`;
+  }
+  // the hall's garden door standing open: the garden in the doorway, the leaf seen nearly from its edge at the hinges
+  function hallOpen(c) {
+    return `<rect x="124" y="148" width="112" height="256" fill="#5a3a20"/>${view(c, 152, 156, 76, 242)}<g stroke="#3f5a3e" stroke-width="2" stroke-linejoin="round"><path d="M132 156L152 164V404H132Z" fill="#5d7f5a"/><path d="M136 178L147 182V262L136 260ZM136 276L147 278V388L136 384Z" fill="none"/><circle cx="148" cy="296" r="3" fill="#d9b24a" stroke="#7a5a1a"/></g><rect x="118" y="398" width="124" height="8" fill="#9a958a"/>`;
   }
   // the tall wardrobe in the hall, left of the door (one door hinged on the left, a hat box on top); ajar: the door
   // swung a little towards you and the dark gap HIDE_ROOM.wardrobe.gap open by its free edge
@@ -2750,12 +2755,13 @@ function KockaArt() {
       draw(c) {
         let s = wallFill('#e6d4b4') + panelling();
         // the garden door with a glass pane, a cat flap when there is one
-        s += `<rect x="124" y="148" width="112" height="256" fill="#5a3a20"/><rect x="132" y="156" width="96" height="248" fill="#5d7f5a"/>${view(c, 146, 174, 68, 84)}` +
+        if (c.open) s += hallOpen(c);
+        else s += `<rect x="124" y="148" width="112" height="256" fill="#5a3a20"/><rect x="132" y="156" width="96" height="248" fill="#5d7f5a"/>${view(c, 146, 174, 68, 84)}` +
           '<rect x="178" y="174" width="4" height="84" fill="#5d7f5a"/><rect x="146" y="214" width="68" height="4" fill="#5d7f5a"/><rect x="146" y="174" width="68" height="84" fill="none" stroke="#3f5a3e" stroke-width="3"/>' +
           '<rect x="146" y="276" width="68" height="104" rx="3" fill="none" stroke="#3f5a3e" stroke-width="3"/><circle cx="216" cy="292" r="5" fill="#d9b24a" stroke="#7a5a1a" stroke-width="1.5"/><rect x="118" y="398" width="124" height="8" fill="#9a958a"/>';
-        if (c.flap) s += '<rect x="162" y="356" width="36" height="40" rx="9" fill="#3f5a3e" stroke="#2a3a28" stroke-width="2"/><rect x="167" y="362" width="26" height="30" rx="6" fill="#a8b8a0" opacity=".6"/>';
+        if (c.flap && !c.open) s += '<rect x="162" y="356" width="36" height="40" rx="9" fill="#3f5a3e" stroke="#2a3a28" stroke-width="2"/><rect x="167" y="362" width="26" height="30" rx="6" fill="#a8b8a0" opacity=".6"/>';
         // coat rack with a coat, a scarf and a hat; a wall lamp; an umbrella
-        s += wallOf('M146 174H214V258H146Z') + '<rect x="262" y="148" width="126" height="12" rx="3" fill="#8a5a32" stroke="#5a3a20" stroke-width="2"/><g fill="#5a3a20"><circle cx="282" cy="166" r="4"/><circle cx="314" cy="166" r="4"/><circle cx="346" cy="166" r="4"/><circle cx="374" cy="166" r="4"/></g>' +
+        s += wallOf(c.open ? 'M152 156H228V398H152Z' : 'M146 174H214V258H146Z') + '<rect x="262" y="148" width="126" height="12" rx="3" fill="#8a5a32" stroke="#5a3a20" stroke-width="2"/><g fill="#5a3a20"><circle cx="282" cy="166" r="4"/><circle cx="314" cy="166" r="4"/><circle cx="346" cy="166" r="4"/><circle cx="374" cy="166" r="4"/></g>' +
           '<path d="M282 166L266 190L262 300H304L300 190Z" fill="#8a3a2a" stroke="#4a1a10" stroke-width="2" stroke-linejoin="round"/><path d="M282 170V298M274 200l8 12 8-12" stroke="#4a1a10" stroke-width="2" fill="none"/>' +
           '<path d="M346 166Q336 220 340 262H352Q350 220 346 166Z" fill="#3f78a8" stroke="#1f3a58" stroke-width="2"/><path d="M341 236h10M340 248h12" stroke="#f3e6d2" stroke-width="3"/>' +
           '<path d="M360 182Q362 162 374 162Q386 162 388 182Z" fill="#6b5a3a" stroke="#3a2a1a" stroke-width="2"/><path d="M354 184H394" stroke="#3a2a1a" stroke-width="3" stroke-linecap="round"/>';
@@ -2793,8 +2799,9 @@ function KockaArt() {
         const posts = [8, 60, 112, 164, 216, 320, 372].concat(...Array.from({ length: 15 }, (_, i) => [-44 - i * 52, 424 + i * 52]));
         s += `<g fill="#b08a5a" stroke="#6b4a2e" stroke-width="2"><rect x="-800" y="322" width="2000" height="9"/><rect x="-800" y="356" width="2000" height="9"/>${posts.map(x => `<rect x="${x}" y="300" width="14" height="92" rx="2"/>`).join('')}` +
           `<path d="${Array.from({ length: 100 }, (_, i) => i * 20 - 790).filter(x => x < 238 || x > 316).map(x => `M${x} 392V312l6-8 6 8V392Z`).join('')}"/></g>`;
-        s += '<g stroke="#5a3a20" stroke-width="2.5" stroke-linejoin="round"><rect x="240" y="306" width="10" height="88" fill="#8a5a32"/><rect x="306" y="306" width="10" height="88" fill="#8a5a32"/><rect x="252" y="316" width="52" height="72" fill="#c49a62"/><path d="M252 384L304 320M252 316H304M252 352H304M252 388H304" fill="none"/></g><circle cx="298" cy="352" r="3.5" fill="#3a3f44"/>';
-        if (snow) s += '<path d="M-800 320H1200v4H-800Z" fill="#fff"/>' + posts.map(x => `<ellipse cx="${x + 7}" cy="300" rx="9" ry="4" fill="#fff"/>`).join('');
+        if (c.open) s += `<rect x="250" y="306" width="56" height="84" fill="${HILL[se]}"/><g stroke="#5a3a20" stroke-width="2.5" stroke-linejoin="round"><path d="M250 316L264 322V396L250 388Z" fill="#c49a62"/><path d="M250 350L264 358" fill="none"/><rect x="240" y="306" width="10" height="88" fill="#8a5a32"/><rect x="306" y="306" width="10" height="88" fill="#8a5a32"/></g>`;
+        else s += '<g stroke="#5a3a20" stroke-width="2.5" stroke-linejoin="round"><rect x="240" y="306" width="10" height="88" fill="#8a5a32"/><rect x="306" y="306" width="10" height="88" fill="#8a5a32"/><rect x="252" y="316" width="52" height="72" fill="#c49a62"/><path d="M252 384L304 320M252 316H304M252 352H304M252 388H304" fill="none"/></g><circle cx="298" cy="352" r="3.5" fill="#3a3f44"/>';
+        if (snow) s += `<path d="${c.open ? 'M-800 320H250v4H-800ZM306 320H1200v4H306Z' : 'M-800 320H1200v4H-800Z'}" fill="#fff"/>` + posts.map(x => `<ellipse cx="${x + 7}" cy="300" rx="9" ry="4" fill="#fff"/>`).join('');
         if (fog) s += veil(-800, -400, 2000, 800, MIST[ph], 0.35);   // the fence and the gate softer
         // the house with the back door and a window
         s += `<rect x="0" y="118" width="88" height="292" fill="#efe2c8" stroke="#a8946a" stroke-width="2"/><path d="M-6 120L96 104V124L-6 136Z" fill="#a8513a" stroke="#6a2a1a" stroke-width="2"/>${snow ? '<path d="M-6 118L96 102V108L-6 124Z" fill="#fff"/>' : ''}` +
@@ -2860,7 +2867,7 @@ function KockaArt() {
       hol: [].concat(o.holiday || []), flap: !!o.flap, beds: o.beds === 6 ? 6 : 4, holes: [],
       month: Number(o.month) || 0, day: Number(o.day) || 1, year: Number(o.year) || 0, week: Math.max(0, Math.min(4, Number(o.week) || 0)), treeDecor: o.treeDecor === 'white' ? 'white' : 'colour',
       tree: Number(o.month) ? treeUp(o.month, o.day) : [].concat(o.holiday || []).includes('vanoce'),
-      hide: HIDE_ROOM[o.hide] && HIDE_ROOM[o.hide].room === (PLACES[o.id] ? o.id : 'living') ? o.hide : null, leafPile: !!o.leafPile, pawTrail: o.pawTrail !== false }, wxOf(o));
+      open: !!o.open, hide: HIDE_ROOM[o.hide] && HIDE_ROOM[o.hide].room === (PLACES[o.id] ? o.id : 'living') ? o.hide : null, leafPile: !!o.leafPile, pawTrail: o.pawTrail !== false }, wxOf(o));
     return `<svg class="kx-room" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${P.draw(c)}</svg>`;
   }
   const rooms = {};
@@ -3062,7 +3069,19 @@ function KockaArt() {
   // curled cat lies; opts.lapCat = the near arm round a cat lying there), hold (standing, both arms forward at chest
   // height: put Koxa's 'carried' anchor (ANCHORS.carried) on points.hold), ribbon (a short stick with a fluttering
   // ribbon, the arm sweeping, by CSS; points.ribbon = the ribbon's end), wave (the near hand waving by her head),
-  // call (hands cupped round the open mouth: "Kočičko!"), whisper (crouched, a finger on her lips).
+  // call (hands cupped round the open mouth: "Kočičko!"), whisper (crouched, a finger on her lips), bend (half-way down:
+  // shown about 130 ms between a standing and a low pose), back (seen from behind, her hands clasped: at a window; no
+  // food, no mouth point), front (facing the player, no food: the moment she turns round; with hug Koxa hangs before her).
+  // In-betweens with Koxa ('carried' at points.hold): bend + lift 1 (just off the floor, beside her face), bend + lift 2
+  // (half-way up), then hold + hug; sit + hug true (seated, Koxa upright before her knees), sit + hug 'low' (Koxa in her
+  // lap pose at points.lap, a little above the lap), then lapCat. ribbon: true (walk: dragged behind her on the floor) or
+  // 'hide' (stand: behind her back, its end peeking out).
+  // More options: nod = -20..20 degrees added to the head (+ down; 'back': half of it, a tilt), tiptoe (stand, back: up
+  // on her toes once, 1.6 s), palm (crouch: the near hand offered, the palm up), grab (crouch: both hands forward, before
+  // the lift), both at reach, moved nearer when it is further than her arm; rest (crouch: the forearms on her knees),
+  // chair (sit: the shins hang down and swing, still with lapCat), hug (hold: both arms round the cat BELOW her cheeks,
+  // points.hold lower; without it the arm crosses her face), hold (walk, bend: the same arms, the legs walk).
+  // She is never frozen: standing she sways round her soles (kx-gidle), her head nods (kx-gnodl), both from --kx-sync.
   // opts = { mood: 'happy'|'calm'|'sad' (the mouth and brows), flip, floor (sit), lapCat (sit), layer, winter, food }.
   // winter: a coat with fur, a knitted hat, a scarf, mittens and boots over the same poses (outdoors in winter).
   // food: 'bun' | 'braid' in her far hand in any pose, so the near one keeps holding or stroking the cat; bite = how much
@@ -3075,9 +3094,9 @@ function KockaArt() {
   // goes there, see GIRL_LAP_CAT for the box size), hold = where the carried cat's anchor goes. The values (facing right):
   //   crouch hand (204, 284) = 46 above the floor, 84 ahead of the anchor: a loafing cat's back (her box ~ (198, 330));
   //   sit lap (146, 278), anchor = the seat (110, 300); sit floor lap (144, 292), anchor (120, 330);
-  //   hold (168, 142); ribbon end (256, 298); mouth (150, 77) standing; whisper / crouch: see girlPoints.
+  //   hold (168, 142), with hug or walking (173, 153), bend (184, 182); palm (193, 277), grab (194, 266); ribbon end (256, 298); mouth (150, 77) standing.
   const GIRL_BOX = { w: 240, h: 340, ax: 120, ay: 330 };
-  const GIRL_POSES = ['stand', 'walk', 'crouch', 'sit', 'hold', 'ribbon', 'wave', 'call', 'whisper'];
+  const GIRL_POSES = ['stand', 'walk', 'crouch', 'sit', 'hold', 'ribbon', 'wave', 'call', 'whisper', 'bend', 'back', 'front'];
   const GIRL_STRIDE = 144;                 // room units she moves per leg cycle at scale 1 (kx-gstride ±20°, hip to sole 126)
   const GIRL_LAP_CAT = 130;                // a small cat's box (room units) for lapCurl on her lap (the dev sheet); the game keeps Koxa's own size
   const GC = {
@@ -3138,11 +3157,39 @@ function KockaArt() {
     const standLegs = { near: { k: [124, 262], f: [124, 318] }, far: { k: [114, 262], f: [112, 318] } };
     if (pose === 'stand' || pose === 'walk' || pose === 'hold' || pose === 'ribbon' || pose === 'wave' || pose === 'call') S.legs = standLegs;
     if (pose === 'walk') S.walk = true;
+    if (pose === 'bend') {   // half-way down, both ways: the knees give, the back leans
+      S.H = [106, 240]; S.a = 24; S.hr = -10; S.skirt = 'bend';
+      S.legs = { near: { k: [150, 274], f: [126, 317], s: 0 }, far: { k: [142, 270], f: [115, 317], s: 0 } };
+      S.arms = { near: { h: [168, 236], side: 1 }, far: { h: [162, 228], side: 1 } };
+      if (o.lift === 1) { S.hold = [233, 182]; S.arms = { near: { h: [201, 206], side: -1 }, far: { h: [208, 200], side: -1 } }; }   // Koxa just off the floor, beside her face
+      else if (o.lift === 2) {   // half-way up with her
+        S.H = [117, 216]; S.a = 13; S.hr = -2; S.hold = [206, 166];
+        S.legs = { near: { k: [144, 266], f: [125, 318], s: 0 }, far: { k: [135, 264], f: [114, 318], s: 0 } };
+        S.arms = { near: { h: [180, 191], side: -1 }, far: { h: [188, 186], side: -1 } };
+      } else if (o.hold) { S.hold = [184, 182]; S.arms = { near: { h: [160, 215], side: -1 }, far: { h: [170, 210], side: -1 } }; }
+    }
+    if (pose === 'back') {
+      S.legs = { near: { k: [129, 262], f: [129, 318] }, far: { k: [111, 262], f: [111, 318] } };
+      S.arms = { near: { h: [125, 183], side: 1 }, far: { h: [115, 181], side: -1 } };
+    }
+    if (pose === 'front') {
+      S.legs = { near: { k: [129, 262], f: [129, 318] }, far: { k: [111, 262], f: [111, 318] } };
+      S.arms = o.hug ? { near: { h: [155, 187], side: -1 }, far: { h: [85, 187], side: 1 } } : { near: { h: [150, 182], side: 1 }, far: { h: [90, 182], side: -1 } };
+      if (o.hug) S.hold = [120, 153];
+    }
     if (pose === 'stand' || pose === 'walk') S.arms = { near: { h: [126, 184], side: 1 }, far: { h: [112, 184], side: 1 } };
+    if (pose === 'walk' && o.ribbon && !o.hold) {   // the ribbon dragged behind her along the floor
+      S.arms.near = { h: [92, 174], side: -1, stick: [52, 238], trail: true }; S.ribbon = [[52, 238], [36, 284], [8, 322], [-38, 325]];
+    }
+    if (pose === 'stand' && o.ribbon === 'hide') { S.arms.near = { h: [94, 172], side: -1 }; S.ribbon = [[90, 176], [79, 188], [75, 202], [79, 216], [75, 230], [66, 240]]; }   // behind her back
     if (pose === 'hold') {
       S.hold = [168, 142];
       S.arms = { near: { h: [152, 174], side: 1 }, far: { h: [166, 166], side: 1 } };
       S.hr = 8;
+    }
+    if (pose === 'hold' && o.hug || pose === 'walk' && o.hold) {   // both arms round a big cat, below her cheeks
+      S.still = true; S.hold = [173, 153]; S.hr = 10;
+      S.arms = { near: { h: [150, 184], side: -1 }, far: { h: [160, 180], side: -1 } };
     }
     if (pose === 'wave') S.arms = { near: { h: [174, 66], side: -1, kind: 'open', wave: true }, far: { h: [112, 184], side: 1 } };
     if (pose === 'call') { S.hr = -8; S.mouth = 'call'; S.arms = { near: { h: [163, 84], side: -1, kind: 'cup' }, far: { h: [166, 74], side: -1, kind: 'cup' } }; }
@@ -3154,9 +3201,12 @@ function KockaArt() {
     if (pose === 'crouch' || pose === 'whisper') {
       S.H = [100, 292]; S.a = 30; S.hr = -18; S.skirt = 'crouch';
       S.legs = { near: { k: [152, 266], f: [128, 316], s: -12 }, far: { k: [144, 262], f: [118, 316], s: -12 } };
-      if (pose === 'crouch') S.arms = { near: { h: o.reach ? [o.reach.x, o.reach.y] : [186, 272], side: 1 }, far: { h: [158, 252], side: 1 } };
+      if (pose === 'crouch' && o.rest) S.arms = { near: { h: [167, 264], side: -1 }, far: { h: [173, 258], side: -1 } };   // the forearms on her knees
+      else if (pose === 'crouch') S.arms = { near: { h: o.reach ? [o.reach.x, o.reach.y] : [186, 272], side: 1 }, far: { h: [158, 252], side: 1 } };
       else { S.hr = -8; S.mouth = 'whisper'; S.arms = { near: { h: [0, 0], side: -1, kind: 'finger', toMouth: true }, far: { h: [158, 252], side: 1 } }; }
     }
+    if (pose === 'crouch' && o.palm) { S.arms.near = { h: o.reach ? S.arms.near.h : [193, 277], side: -1, kind: 'palm' }; if (!o.rest) S.arms.far = { h: [170, 260], side: -1 }; }
+    if (pose === 'crouch' && o.grab) { const h = o.reach ? S.arms.near.h : [194, 266]; S.arms = { near: { h, side: -1 }, far: { h: [h[0] + 7, h[1] - 6], side: -1 } }; }
     if (pose === 'sit') {
       S.hr = 12;
       if (o.floor) {
@@ -3167,8 +3217,11 @@ function KockaArt() {
         S.H = [110, 290]; S.a = -4; S.skirt = 'sit'; S.anchor = [110, 300];
         S.legs = { near: { k: [168, 288], f: [200, 328], s: -10 }, far: { k: [160, 284], f: [190, 326], s: -10 } };
         S.lap = [146, 278];
+        if (o.chair) S.legs = { near: { k: [166, 289], f: [167, 340], dangle: true }, far: { k: [158, 286], f: [157, 337], dangle: true } };   // the shins hang down
       }
-      S.arms = o.lapCat
+      if (o.hug === 'low') { S.lap = [S.lap[0] + 8, S.lap[1] - 15]; S.hr = 8; }          // Koxa just above her lap, already lying
+      else if (o.hug) { S.hold = o.floor ? [201, 184] : [186, 226]; S.hr = 4; }            // Koxa still upright, in front of her knees
+      S.arms = S.hold ? { near: { h: [S.hold[0] - 30, S.hold[1] + (o.floor ? 62 : 30)], side: -1 }, far: { h: [S.hold[0] - 24, S.hold[1] + (o.floor ? 56 : 26)], side: -1 } } : o.lapCat || o.hug
         ? { near: { h: [S.lap[0] + 22, S.lap[1] - 30], side: 1 }, far: { h: [S.lap[0] + 16, S.lap[1] - 40], side: 1 } }
         : { near: { h: [S.lap[0] - 2, S.lap[1] - 12], side: 1 }, far: { h: [S.lap[0] + 2, S.lap[1] - 10], side: 1 } };
     }
@@ -3179,17 +3232,24 @@ function KockaArt() {
       if (S.arms.near.toMouth) S.arms.near = { h: [160, 262], side: 1 };
       if (S.arms.near.kind === 'cup') { S.arms.near = { h: [126, 184], side: 1 }; S.hr = 0; }
       // the near hand when it is free, over the dress; else the far one, reaching round from behind
-      const A0 = o.layered || o.lapCat || pose === 'hold' || pose === 'ribbon' || o.layer ? 'far' : 'near';
+      const A0 = o.layered || o.lapCat || S.hold || pose === 'ribbon' || o.layer ? 'far' : 'near';
       S.arms[A0] = { h: [0, 0], side: -1, food: true }; S.eats = A0;
     }
+    if (+o.nod) S.hr += Math.max(-20, Math.min(20, +o.nod)) * (pose === 'back' || pose === 'front' ? 0.5 : 1);
     // the transforms: standing coordinates → the pose (torso round the waist, head round the neck)
     S.W = gTurn([S.H[0], S.H[1] - 40], S.H, S.a);
     S.body = p => { const q = gTurn(p, G_WAIST, S.a); return [q[0] - G_WAIST[0] + S.W[0], q[1] - G_WAIST[1] + S.W[1]]; };
     S.head = p => S.body(gTurn(p, G_NECK, S.hr));
     S.bodyTf = `translate(${r1(S.W[0] - G_WAIST[0])} ${r1(S.W[1] - G_WAIST[1])}) rotate(${S.a} ${G_WAIST[0]} ${G_WAIST[1]})`;
     S.headTf = S.bodyTf + ` rotate(${S.hr} ${G_NECK[0]} ${G_NECK[1]})`;
-    S.mouthPt = S.head([150, 77]);
-    if (o.food) S.arms[S.eats].h = o.eat ? [S.mouthPt[0] + 17, S.mouthPt[1] + 7] : [S.mouthPt[0] + 21, S.mouthPt[1] + (pose === 'hold' ? 10 : 24)];
+    S.mouthPt = S.head(pose === 'front' ? [120, 78] : [150, 77]);
+    if (pose === 'crouch' && (o.palm || o.grab)) for (const [A, sh] of [[S.arms.near, [121, 115]], [S.arms.far, [114, 114]]]) {   // never a stretched arm
+      const c = S.body(sh), dx = A.h[0] - c[0], dy = A.h[1] - c[1], d = Math.hypot(dx, dy), m = G_ARM[0] + G_ARM[1] - 1;
+      if (d > m) A.h = [c[0] + dx * m / d, c[1] + dy * m / d];
+    }
+    S.idle = ['stand', 'back', 'front', 'hold', 'wave', 'call'].includes(pose);
+    S.tip = !!o.tiptoe && (pose === 'stand' || pose === 'back');
+    if (o.food) S.arms[S.eats].h = o.eat ? [S.mouthPt[0] + 17, S.mouthPt[1] + 7] : [S.mouthPt[0] + 21, S.mouthPt[1] + (S.hold ? 10 : 24)];
     if (S.arms.near.toMouth) { const m = S.mouthPt; S.arms.near.h = [m[0] + 3, m[1] + 21]; }
     return S;
   }
@@ -3220,6 +3280,20 @@ function KockaArt() {
       G.close(); G.close();
       return;
     }
+    if (S.skirt === 'crouch') { hip[0] += (L.k[0] - hip[0]) * 0.4; hip[1] += (L.k[1] - hip[1]) * 0.4; }   // squatting, the thigh starts under the skirt, not behind it
+    if (L.dangle) {   // the shin and the shoe swing at the knee (kx-gdangle), still under a cat
+      G.limb([hip, L.k], 15, fill, GC.tightsOl);
+      G.open('', S.dangle ? 'kx-gdangle' + (far ? ' kx-gdangle2' : '') : '', L.k[0], L.k[1]);
+      G.limb([L.k, L.f], 14.4, fill, GC.tightsOl);
+      shoe(G, L.f[0], L.f[1], 6);
+      G.close();
+      return;
+    }
+    if (S.tip) {   // on tiptoe: the leg goes up with her, the shoe turns round its toe
+      G.open('', 'kx-gtip'); G.limb([hip, L.k, L.f], 15, fill, GC.tightsOl); G.close();
+      G.open('', 'kx-gtips', L.f[0] + 17, L.f[1] + 12); shoe(G, L.f[0], L.f[1], 0); G.close();
+      return;
+    }
     G.limb([hip, L.k, L.f], 15, fill, GC.tightsOl);
     shoe(G, L.f[0], L.f[1], L.s || 0);
   }
@@ -3229,6 +3303,11 @@ function KockaArt() {
     if (kind === 'finger') {   // a fist with the forefinger up across the lips
       G.part(ellR(p[0], p[1], 6.5, 6), skin, skinOl);
       G.limb([[p[0] - 1, p[1] - 3], [p[0] - 3, p[1] - 16]], 4.2, skin, skinOl);   // its tip ends on the lips, below the nose
+      return;
+    }
+    if (kind === 'palm') {     // offered to the cat: flat, the palm up, the thumb along its near side
+      G.part(ellR(r1(p[0] + 1), r1(p[1] - 4.6), 3, 4.6, 24), skin, skinOl);
+      G.part(ellR(r1(p[0] + 4), r1(p[1] + 0.6), 10, 4.8, -10), skin, skinOl);
       return;
     }
     if (kind === 'open') {     // an open palm with the thumb
@@ -3242,7 +3321,7 @@ function KockaArt() {
     const sh = S.body(far ? [A.food ? 129 : 114, 114] : [121, 115]), warm = G.winter, fill = warm ? (far ? GC.coat2 : GC.coat) : far ? GC.skin2 : GC.skin, ol = warm ? GC.coatOl : GC.skinOl, fat = warm ? 2.5 : 0;
     const el = ik(sh, A.h, G_ARM[0], G_ARM[1], A.side);
     const hand = A.h;
-    const swing = S.walk && !A.food;
+    const swing = S.walk && !S.still && !A.food && !A.trail;
     if (swing) G.open('', 'kx-garm' + ph, sh[0], sh[1]);
     if (A.wave) {
       G.limb([sh, el], 11 + fat, fill, ol);
@@ -3251,7 +3330,7 @@ function KockaArt() {
       girlHand(G, hand, 'open');
       G.close();
     } else if (A.stick) {
-      G.open('', 'kx-gsweep', sh[0], sh[1]);
+      G.open('', A.trail ? '' : 'kx-gsweep', sh[0], sh[1]);
       G.limb([sh, el, hand], 10.5 + fat, fill, ol);
       // the stick from the fist, the ribbon flutters from its tip in three linked pieces (kx-gfl)
       const tip = A.stick, R = S.ribbon;
@@ -3259,7 +3338,7 @@ function KockaArt() {
       girlHand(G, hand);
       for (let i = 0; i < 3; i++) {
         const a = R[i], b = R[i + 1], m = [(a[0] + b[0]) / 2 + (i % 2 ? -6 : 6), (a[1] + b[1]) / 2];
-        G.open('', 'kx-gfl kx-gfl' + i, a[0], a[1]);
+        G.open('', A.trail ? 'kx-gtrail kx-gfl' + i : 'kx-gfl kx-gfl' + i, a[0], a[1]);
         G.raw(`<path d="M${r1(a[0])} ${r1(a[1])}Q${r1(m[0])} ${r1(m[1])} ${r1(b[0])} ${r1(b[1])}" fill="none" stroke="${GC.bowOl}" stroke-width="9.4" stroke-linecap="round"/><path d="M${r1(a[0])} ${r1(a[1])}Q${r1(m[0])} ${r1(m[1])} ${r1(b[0])} ${r1(b[1])}" fill="none" stroke="${GC.bow}" stroke-width="6" stroke-linecap="round"/>`);
       }
       for (let i = 0; i < 3; i++) G.close();
@@ -3299,7 +3378,7 @@ function KockaArt() {
   }
   function girlHead(G, S, o, part) {
     // in standing coordinates (the head round (126, 60)), turned by S.headTf; part 'far' = only the far braid
-    G.open(S.headTf);
+    G.open(S.headTf, S.walk ? '' : 'kx-gnodl', G_NECK[0], G_NECK[1]);
     if (part === 'far') { braid(G, [104, 52, 92, 56, 82, 66, 78, 86], true); G.close(); return; }
     braid(G, [106, 74, 102, 90, 96, 102, 92, 120], false);
     G.part(ellR(126, 60, 32, 31), GC.skin, GC.skinOl);
@@ -3374,7 +3453,7 @@ function KockaArt() {
     else {
       // crouching or sitting: over the bottom and along the thigh (t of its length: the knees and shins show), the
       // hem hanging a little below the thigh; on the floor it rests on the floor
-      const H = S.H, k = S.legs.near.k, t = { crouch: 0.72, sit: 0.86, floor: 0.7 }[S.skirt];
+      const H = S.H, k = S.legs.near.k, t = { crouch: 0.72, sit: 0.86, floor: 0.7, bend: 0.74 }[S.skirt];
       const L = Math.hypot(k[0] - H[0], k[1] - H[1]), u = [(k[0] - H[0]) / L, (k[1] - H[1]) / L], n = [u[1], -u[0]];   // n = the thigh's top side
       const at = (a, b) => [H[0] + u[0] * a + n[0] * b, H[1] + u[1] * a + n[1] * b], fy = q => S.skirt === 'floor' ? [q[0], Math.min(q[1], 330)] : q;
       const back = fy(at(-12, -16)), under = fy(at(t * L * 0.5, -17)), hemB = fy(at(t * L, -13)), hemT = at(t * L + 3, 12), top = at(t * L * 0.45, 14);
@@ -3400,25 +3479,159 @@ function KockaArt() {
     G.part(ellR(104, 162, 4.4, 4.6), GC.dress2, GC.dressOl);
     G.close();
   }
+  // seen from behind (pose 'back'): legs, dress, hands clasped behind her, the hair with its parting and the two braids
+  // lying on her back; drawn round x = 120
+  function girlBack(G, S, dotsId, cls) {
+    const warm = G.winter, fill = warm ? GC.coat : `url(#${dotsId})`, ol = warm ? GC.coatOl : GC.dressOl;
+    for (const [L, x0] of [[S.legs.far, 113], [S.legs.near, 127]]) {
+      const [x, y] = L.f;
+      G.part(ellR(x, y + 7, 9.6, 5), warm ? GC.boot : GC.shoe, warm ? GC.bootOl : GC.shoeOl);          // the toe stays down
+      G.open('', cls);
+      G.limb([[x0, 210], L.k, L.f], 15, GC.tights, GC.tightsOl);
+      if (warm) {
+        G.part(`M${x - 9} ${y - 17}L${x - 10} ${y + 6}Q${x - 9} ${y + 12} ${x} ${y + 12}Q${x + 9} ${y + 12} ${x + 10} ${y + 6}L${x + 9} ${y - 17}Z`, GC.boot, GC.bootOl);
+        G.part(`M${x - 11} ${y - 21}Q${x} ${y - 24} ${x + 11} ${y - 21}Q${x + 13} ${y - 17} ${x + 11} ${y - 13}Q${x} ${y - 10} ${x - 11} ${y - 13}Q${x - 13} ${y - 17} ${x - 11} ${y - 21}Z`, GC.fur, GC.furOl);
+      } else {
+        G.part(`M${x - 9} ${y - 3}Q${x} ${y - 7} ${x + 9} ${y - 3}L${x + 10} ${y + 6}Q${x + 9} ${y + 12} ${x} ${y + 12}Q${x - 9} ${y + 12} ${x - 10} ${y + 6}Z`, GC.shoe, GC.shoeOl);
+        G.raw(`<path d="M${x - 9} ${y + 7}Q${x} ${y + 10} ${x + 9} ${y + 7}" fill="none" stroke="${GC.shoeOl}" stroke-width="1.6" opacity=".7"/>`);
+      }
+      G.close();
+    }
+    G.flush();
+    G.open('', cls);
+    G.part('M114 86H126V106H114Z', GC.skin, GC.skinOl);
+    G.part('M102 158L138 158Q149 194 160 230Q120 242 80 230Q91 196 102 158Z', fill, ol);
+    if (warm) G.raw(`<path d="M82 229.5Q120 241 158 229.5" fill="none" stroke="${GC.furOl}" stroke-width="11" stroke-linecap="round"/><path d="M82 229.5Q120 241 158 229.5" fill="none" stroke="${GC.fur}" stroke-width="8" stroke-linecap="round"/>`);
+    G.part('M100 104Q120 95 140 104Q144 132 139 166L101 166Q96 132 100 104Z', fill, ol);
+    if (warm) {
+      G.part('M101 157H139V165H101Z', GC.coat2, GC.coatOl);
+      G.part('M112 104L108 136L122 138L126 104Z', GC.wool2, GC.woolOl);
+      G.raw(`<path d="M109.4 130L122.4 132M109.6 136.6l-.8 5M114 137.4l-.4 5M118.6 137.8l.2 5" stroke="${GC.fur}" stroke-width="2" stroke-linecap="round"/>`);
+      G.part('M100 95Q120 88 140 95Q145 102 139 109Q120 116 101 109Q95 102 100 95Z', GC.wool, GC.woolOl);
+    } else {
+      G.part('M106 100Q120 97 134 100Q134 111 120 110Q106 111 106 100Z', GC.collar, GC.collarOl);
+      G.part('M101 157H139V166H101Z', GC.dress2, GC.dressOl);
+      G.part('M117 164L107 190L117 192L121 167Z', GC.dress2, GC.dressOl); G.part('M123 164L133 190L123 192L119 167Z', GC.dress2, GC.dressOl);
+      G.part('M120 161L101 150Q96 161 101 172Z', GC.dress2, GC.dressOl); G.part('M120 161L139 150Q144 161 139 172Z', GC.dress2, GC.dressOl);
+      G.part(ellR(120, 161, 5, 5.4), GC.dress2, GC.dressOl);
+    }
+    G.close(); G.flush();
+    // the arms from the shoulders, the elbows a little out, one hand in the other
+    G.open('', cls);
+    for (const [sx, d, A] of [[137, 1, S.arms.near], [103, -1, S.arms.far]]) {
+      const sh = [sx, 114], el = ik(sh, A.h, G_ARM[0], G_ARM[1], A.side), fat = warm ? 2.5 : 0;
+      G.limb([sh, el, A.h], 10.5 + fat, warm ? GC.coat : GC.skin, warm ? GC.coatOl : GC.skinOl);
+      if (!warm) G.part(ellR(sx + d, 117, 10, 11.4, d * -14), GC.dress, GC.dressOl);
+      else { const q = Math.atan2(A.h[1] - el[1], A.h[0] - el[0]); G.part(ellR(r1(A.h[0] - Math.cos(q) * 7), r1(A.h[1] - Math.sin(q) * 7), 3.6, 8, r1(q * 180 / Math.PI)), GC.fur, GC.furOl); }
+    }
+    girlHand(G, S.arms.far.h); girlHand(G, S.arms.near.h);
+    G.close(); G.flush();
+    G.open('', cls);
+    G.open(S.headTf, 'kx-gnodl', 120, G_NECK[1]);
+    for (const d of [-1, 1]) G.part(ellR(120 + d * 30.5, 66, 4.4, 7, d * -6), GC.skin, GC.skinOl);
+    G.part('M120 27C98 27 87 42 87.6 62C88 78 96 90 108 94Q120 97 132 94C144 90 152 78 152.4 62C153 42 142 27 120 27Z', GC.hair, GC.hairOl);
+    G.raw(`<path d="M120 28Q118.6 60 120 95" fill="none" stroke="${GC.hairOl}" stroke-width="1.8" stroke-linecap="round"/><path d="M99 42Q105 34 113 32" fill="none" stroke="${GC.hairHi}" stroke-width="3" stroke-linecap="round"/><path d="M116 50Q108 72 100 82M124 50Q132 72 140 82" fill="none" stroke="${GC.hair2}" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>`);
+    braid(G, [101, 84, 97, 96, 98, 110, 103, 126], false);
+    braid(G, [139, 84, 143, 96, 142, 110, 137, 126], false);
+    if (warm) {
+      G.part('M87 50C84 20 104 7 120 7C136 7 156 20 153 50Z', GC.wool, GC.woolOl);
+      G.raw(`<path d="M102 44Q100 24 110 11M120 44V9M138 44Q140 24 130 11" fill="none" stroke="${GC.wool2}" stroke-width="2.2" stroke-linecap="round"/>`);
+      G.part('M86 45Q120 36 154 45Q158 51 154 57Q120 48 86 57Q82 51 86 45Z', GC.fur, GC.furOl);
+      G.part(ellR(120, 4, 10, 9.4), GC.fur, GC.furOl);
+    }
+    G.close(); G.close(); G.flush();
+  }
+  // facing the player (pose 'front'): the moment she turns round, above all with Koxa in her arms: Koxa hangs before her
+  // middle, below her face, the arms reach round from behind and only the hands (layer 'arm') lie over her sides
+  function girlFront(G, S, o, dotsId) {
+    const warm = G.winter, fill = warm ? GC.coat : `url(#${dotsId})`, ol = warm ? GC.coatOl : GC.dressOl;
+    G.open(S.headTf, 'kx-gnodl', 120, G_NECK[1]);
+    braid(G, [99, 80, 92, 92, 90, 106, 91, 120], true);
+    braid(G, [141, 80, 148, 92, 150, 106, 149, 120], true);
+    G.close(); G.flush();
+    for (const [L, x0] of [[S.legs.far, 113], [S.legs.near, 127]]) {
+      const [x, y] = L.f;
+      G.limb([[x0, 210], L.k, L.f], 15, GC.tights, GC.tightsOl);
+      if (warm) {
+        G.part(`M${x - 9} ${y - 17}L${x - 11} ${y + 5}Q${x - 11} ${y + 13} ${x} ${y + 13}Q${x + 11} ${y + 13} ${x + 11} ${y + 5}L${x + 9} ${y - 17}Z`, GC.boot, GC.bootOl);
+        G.part(`M${x - 11} ${y - 21}Q${x} ${y - 24} ${x + 11} ${y - 21}Q${x + 13} ${y - 17} ${x + 11} ${y - 13}Q${x} ${y - 10} ${x - 11} ${y - 13}Q${x - 13} ${y - 17} ${x - 11} ${y - 21}Z`, GC.fur, GC.furOl);
+      } else {
+        G.part(`M${x - 8} ${y - 2}Q${x - 12} ${y + 13} ${x} ${y + 13}Q${x + 12} ${y + 13} ${x + 8} ${y - 2}Q${x} ${y + 2} ${x - 8} ${y - 2}Z`, GC.shoe, GC.shoeOl);
+        G.raw(`<path d="M${x - 5} ${y + 8}Q${x} ${y + 4.6} ${x + 5} ${y + 8}" fill="none" stroke="#c4584a" stroke-width="1.6" stroke-linecap="round"/>`);
+      }
+    }
+    G.flush();
+    G.part('M114 86H126V106H114Z', GC.skin, GC.skinOl);
+    G.part('M102 158L138 158Q149 194 160 230Q120 242 80 230Q91 196 102 158Z', fill, ol);
+    if (warm) G.raw(`<path d="M82 229.5Q120 241 158 229.5" fill="none" stroke="${GC.furOl}" stroke-width="11" stroke-linecap="round"/><path d="M82 229.5Q120 241 158 229.5" fill="none" stroke="${GC.fur}" stroke-width="8" stroke-linecap="round"/>`);
+    G.part('M100 104Q120 95 140 104Q144 132 139 166L101 166Q96 132 100 104Z', fill, ol);
+    if (warm) {
+      G.part('M101 157H139V165H101Z', GC.coat2, GC.coatOl);
+      G.raw(`<path d="M120 112V228" stroke="${GC.coatOl}" stroke-width="1.3"/><g fill="#e6bf5a" stroke="${GC.coatOl}" stroke-width="1.2"><circle cx="125" cy="128" r="2.7"/><circle cx="125" cy="143" r="2.7"/><circle cx="125" cy="161" r="3"/></g>`);
+      G.part('M100 95Q120 104 140 95Q145 102 139 109Q120 118 101 109Q95 102 100 95Z', GC.wool, GC.woolOl);
+    } else {
+      G.part('M120 101Q111 97 104 100Q103 112 112 113Q119 112 120 101Z', GC.collar, GC.collarOl); G.part('M120 101Q129 97 136 100Q137 112 128 113Q121 112 120 101Z', GC.collar, GC.collarOl);
+      G.part('M101 157H139V166H101Z', GC.dress2, GC.dressOl);
+    }
+    G.flush();
+    for (const [sx, d, A] of [[137, 1, S.arms.near], [103, -1, S.arms.far]]) {
+      const sh = [sx, 114], el = ik(sh, A.h, G_ARM[0], G_ARM[1], A.side);
+      G.limb([sh, el, A.h], warm ? 13 : 10.5, warm ? GC.coat : GC.skin, warm ? GC.coatOl : GC.skinOl);
+      girlHand(G, A.h);
+      if (warm) { const q = Math.atan2(A.h[1] - el[1], A.h[0] - el[0]); G.part(ellR(r1(A.h[0] - Math.cos(q) * 7), r1(A.h[1] - Math.sin(q) * 7), 3.6, 8, r1(q * 180 / Math.PI)), GC.fur, GC.furOl); }
+      else G.part(ellR(sx + d, 117, 10, 11.4, d * -14), GC.dress, GC.dressOl);
+    }
+    G.flush();
+    G.open(S.headTf, 'kx-gnodl', 120, G_NECK[1]);
+    for (const d of [-1, 1]) G.part(ellR(120 + d * 31, 66, 5, 7.4, d * -6), GC.skin, GC.skinOl);
+    G.part(ellR(120, 60, 32, 31.5), GC.skin, GC.skinOl);
+    G.part('M88 66C84 40 98 27 120 27C142 27 156 40 152 66C151 72 150 76 147.6 79C149 66 146 56 140 48Q134 53 128 47Q121 53 114 47Q107 53 100 48C94 56 91 66 92.4 79C90 76 89 72 88 66Z', GC.hair, GC.hairOl);
+    G.raw(`<path d="M99 41Q105 33 114 31.6" fill="none" stroke="${GC.hairHi}" stroke-width="3" stroke-linecap="round"/>`);
+    const mood = o.mood;
+    let f = `<g class="kx-geyes" style="transform-origin:120px 62px"><circle cx="109" cy="62" r="3.6" fill="${GC.eye}"/><circle cx="131" cy="62" r="3.6" fill="${GC.eye}"/><circle cx="110.2" cy="60.7" r="1.1" fill="#fff"/><circle cx="132.2" cy="60.7" r="1.1" fill="#fff"/></g>`;
+    if (mood === 'sad') f += `<path d="M103 53Q107 49.6 112 50M137 53Q133 49.6 128 50" fill="none" stroke="${GC.hairOl}" stroke-width="1.6" stroke-linecap="round"/>`;
+    f += `<path d="M117.6 69Q120 71.4 122.4 69" fill="none" stroke="${GC.skinOl}" stroke-width="1.6" stroke-linecap="round"/><g fill="${GC.blush}" opacity=".55"><ellipse cx="102.5" cy="72.5" rx="6" ry="3.8"/><ellipse cx="137.5" cy="72.5" rx="6" ry="3.8"/></g>`;
+    if (mood === 'happy') f += `<path d="M113 75.4Q120 77.6 127 75.4Q126 84 120 84Q114 84 113 75.4Z" fill="${GC.inMouth}" stroke="${GC.mouth}" stroke-width="1.4" stroke-linejoin="round"/><path d="M114 76Q120 78 126 76L125.4 77.8Q120 79.6 114.6 77.8Z" fill="#fff"/>`;
+    else f += `<path d="${mood === 'sad' ? 'M114.6 80.6Q120 76 125.4 80.6' : 'M114 77Q120 81.6 126 77'}" fill="none" stroke="${GC.mouth}" stroke-width="1.8" stroke-linecap="round"/>`;
+    G.raw(f);
+    if (warm) {
+      G.part('M87 47C84 20 104 7 120 7C136 7 156 20 153 47Z', GC.wool, GC.woolOl);
+      G.raw(`<path d="M102 41Q100 24 110 11M120 40V9M138 41Q140 24 130 11" fill="none" stroke="${GC.wool2}" stroke-width="2.2" stroke-linecap="round"/>`);
+      G.part('M86 41Q120 32 154 41Q158 47 154 53Q120 43 86 53Q82 47 86 41Z', GC.fur, GC.furOl);
+      G.part(ellR(120, 4, 10, 9.4), GC.fur, GC.furOl);
+    }
+    G.close(); G.flush();
+  }
   function girl(pose, x) {
     const o = typeof x === 'string' ? { mood: x } : Object.assign({}, x);
     if (!['happy', 'calm', 'sad'].includes(o.mood)) o.mood = 'calm';
     if (!GIRL_POSES.includes(pose)) pose = 'stand';
+    if (pose === 'back' || pose === 'front') o.food = null;
     const S = girlSpec(pose, o), G = GRig(), dots = nid();
     G.winter = !!o.winter;
     G.defs.push(`<pattern id="${dots}" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="${GC.dress}"/><circle cx="3.5" cy="3.5" r="2" fill="${GC.dot}"/><circle cx="10.5" cy="10.5" r="2" fill="${GC.dot}"/></pattern>`);
-    const body = o.layer !== 'arm', arm = o.layer !== 'body';
-    if (body) {
-      girlArm(G, S, S.arms.far, true, ' kx-gB'); G.flush();
-      G.open('', S.walk ? 'kx-gbob' : '', 120, 330); girlHead(G, S, o, 'far'); G.close(); G.flush();
+    S.dangle = !!o.chair && !o.lapCat && !o.hug;
+    const body = o.layer !== 'arm', arm = o.layer !== 'body', bob = S.walk && !S.still ? 'kx-gbob' : S.tip ? 'kx-gtip' : '';
+    if (body && pose === 'stand' && S.ribbon) {   // the end of the ribbon peeks out behind her
+      G.limb(S.ribbon, 6, GC.bow, GC.bowOl); G.flush();
+    }
+    if (pose === 'back') { if (body) girlBack(G, S, dots, bob); }
+    else if (pose === 'front') { if (body) girlFront(G, S, o, dots); if (arm && o.hug) for (const A of [S.arms.far, S.arms.near]) girlHand(G, A.h); }
+    else if (body) {
+      if (S.tip) G.open('', bob);
+      girlArm(G, S, S.arms.far, true, ' kx-gB');
+      if (S.tip) G.close();
+      G.flush();
+      G.open('', bob, 120, 330); girlHead(G, S, o, 'far'); G.close(); G.flush();
       girlLeg(G, S, S.legs.far, true, ' kx-gB'); G.flush();
       girlLeg(G, S, S.legs.near, false, ''); G.flush();
-      G.open('', S.walk ? 'kx-gbob' : '', 120, 330); girlDress(G, S, dots); G.close(); G.flush();
-      G.open('', S.walk ? 'kx-gbob' : '', 120, 330); girlHead(G, S, o); G.close(); G.flush();
+      G.open('', bob, 120, 330); girlDress(G, S, dots); G.close(); G.flush();
+      G.open('', bob, 120, 330); girlHead(G, S, o); G.close(); G.flush();
     }
-    if (arm) { G.open('', S.walk ? 'kx-gbob' : '', 120, 330); girlArm(G, S, S.arms.near, false, ''); G.close(); }
-    if (o.food && (S.eats === 'near' || pose === 'hold' ? arm : body)) girlFood(G, S, o);   // over the head of a cat in her arms
+    if (arm && pose !== 'back' && pose !== 'front') { G.open('', bob, 120, 330); girlArm(G, S, S.arms.near, false, ''); G.close(); }
+    if (o.food && (S.eats === 'near' || S.hold ? arm : body)) girlFood(G, S, o);   // over the head of a cat in her arms
     let inner = G.svg();
+    if (S.idle && inner) inner = `<g class="kx-gidle" style="transform-origin:120px 330px">${inner}</g>`;
     if (body && (pose !== 'sit' || o.floor)) inner = `<ellipse cx="${pose === 'crouch' || pose === 'whisper' ? 126 : 120}" cy="331" rx="${pose === 'sit' ? 62 : 40}" ry="5" fill="#000" opacity=".18"/>` + inner;
     if (o.flip) inner = `<g transform="translate(240 0) scale(-1 1)">${inner}</g>`;
     const cls = ['kx-girl', 'kx-g-' + pose, 'kx-gm-' + o.mood, S.walk ? 'kx-gwalk' : ''].filter(Boolean).join(' ');
@@ -3429,7 +3642,7 @@ function KockaArt() {
     if (!GIRL_POSES.includes(pose)) pose = 'stand';
     const S = girlSpec(pose, o), f = o.flip ? p => ({ x: r1(240 - p[0]), y: r1(p[1]) }) : p => ({ x: r1(p[0]), y: r1(p[1]) });
     const near = S.arms.near;
-    return { anchor: f(S.anchor), head: f(S.head([126, 60])), mouth: f(S.mouthPt), hand: f(near.h),
+    return { anchor: f(S.anchor), head: f(S.head([pose === 'back' || pose === 'front' ? 120 : 126, 60])), mouth: pose === 'back' ? null : f(S.mouthPt), hand: f(near.h),
       lap: S.lap ? f(S.lap) : null, hold: S.hold ? f(S.hold) : null, ribbon: S.ribbon ? f(S.ribbon[3]) : null };
   }
 
@@ -3740,16 +3953,33 @@ function KockaArt() {
 .kx-gwalk .kx-garm{animation:kx-garm var(--kx-step,1.2s) ease-in-out infinite}
 .kx-gwalk .kx-gB{animation-delay:calc(var(--kx-step,1.2s) * -.5)}
 .kx-gwalk .kx-gbob{animation:kx-gbob calc(var(--kx-step,1.2s) / 2) ease-in-out infinite alternate}
+.kx-girl .kx-gidle{animation:kx-gidle 5.2s ease-in-out var(--kx-sync,0s) infinite}
+.kx-g-hold .kx-gidle,.kx-g-front .kx-gidle{animation-name:kx-gidleh}
+.kx-girl .kx-gnodl{animation:kx-gnodl 6.3s ease-in-out var(--kx-sync,0s) infinite}
+.kx-girl .kx-gdangle{animation:kx-gdangle 2.4s ease-in-out infinite}
+.kx-girl .kx-gdangle2{animation-delay:-1.2s}
+.kx-girl .kx-gtip{animation:kx-gtip 1.6s ease-in-out .3s 1}
+.kx-girl .kx-gtips{animation:kx-gtips 1.6s ease-in-out .3s 1}
+.kx-g-back .kx-gtip{animation-name:kx-gtipb}
 .kx-girl .kx-gchew{animation:kx-gchew .5s ease-in-out infinite}
 .kx-girl .kx-gwave{animation:kx-gwave .9s ease-in-out infinite}
 .kx-girl .kx-gsweep{animation:kx-gsweep 1.8s ease-in-out infinite}
 .kx-girl .kx-gfl{animation:kx-gfl .9s ease-in-out infinite}
+.kx-girl .kx-gtrail{animation:kx-gtrail 1.2s ease-in-out infinite}
 .kx-girl .kx-gfl1{animation-delay:-.2s}
 .kx-girl .kx-gfl2{animation-delay:-.4s}
 @keyframes kx-gstride{0%{transform:rotate(-20deg)}60%{transform:rotate(20deg)}80%{transform:rotate(0deg)}100%{transform:rotate(-20deg)}}
 @keyframes kx-gbend{0%,58%{transform:rotate(0deg)}75%{transform:rotate(55deg)}95%,100%{transform:rotate(0deg)}}
 @keyframes kx-garm{0%,100%{transform:rotate(14deg)}60%{transform:rotate(-14deg)}}
 @keyframes kx-gbob{0%{transform:translate(0,0)}100%{transform:translate(0,-3px)}}
+@keyframes kx-gtrail{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes kx-gidle{0%,50%,100%{transform:none}25%{transform:rotate(.7deg)}75%{transform:rotate(-.7deg)}}
+@keyframes kx-gidleh{0%,50%,100%{transform:none}25%{transform:rotate(.35deg)}75%{transform:rotate(-.35deg)}}
+@keyframes kx-gnodl{0%,46%,100%{transform:none}23%{transform:rotate(1.5deg)}73%{transform:rotate(-1.5deg)}}
+@keyframes kx-gdangle{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes kx-gtip{0%,100%{transform:none}30%,70%{transform:translate(4.5px,-5px)}}
+@keyframes kx-gtips{0%,100%{transform:none}30%,70%{transform:rotate(18deg)}}
+@keyframes kx-gtipb{0%,100%{transform:none}30%,70%{transform:translate(0,-6px)}}
 @keyframes kx-gchew{0%,100%{transform:none}50%{transform:translate(.8px,1.4px) scale(1.05,.95)}}
 @keyframes kx-gwave{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(14deg)}}
 @keyframes kx-gsweep{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}

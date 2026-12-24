@@ -3665,7 +3665,7 @@ function KockaEngine() {
   //   st.kid.visit = null | { since, until, where: 'garden' | 'house', act: { kind, since, with: 'koxa' | null, out? },
   //     fx: { love, fun, energy } (how much this visit changed Koxa's needs so far, absolute), fg (Koxa's liking gained
   //     this visit), play (the last feather game, ms), talk (the last line, -1 = none), noticed (when Koxa knew she was
-  //     here, 0 = not yet) }
+  //     here, 0 = not yet), carried (her last time in Anička's arms, 0 = not this visit: not again for KID.carryGap min) }
   //   st.due = null | { who: 'kid' | a visitor id, at } (Phase 4b: a guest due after the game was opened, at most 5 min
   //     ahead); st.openAt = the last opening that drew for a guest (ms, 0); st.owe = 0 (no longer used, OWE)
   // When: KID.from–KID.last local time (home by KID.home), one visit a day, about 1–2 a week: each hour slot has a seeded
@@ -3679,12 +3679,12 @@ function KockaEngine() {
   //   held; awake and not sulking for stroke, ribbon and carry):
   //   arrive (through the gate / at the door) | call ("Kočičko!": Koxa is not there) | ribbon (the ribbon on a stick:
   //   alone, or with Koxa: fun +, energy −) | stroke (love +) | carry (she holds Koxa: out 'held' love +, or 'wriggle':
-  //   Koxa wriggles free after half a minute, love −) | lap (sleepy Koxa on her lap: love +, energy +; she may fall
+  //   Koxa wriggles free after 12 s, love −) | lap (Koxa on her lap, mostly a sleepy one: love +, energy +; she may fall
   //   asleep there) | wait (Koxa sleeps: she whispers and waits, never wakes her) | hide (Koxa refused her: up the tree
   //   in the garden, under the armchair inside; in the garden with the player she really is up the tree, climbStuck) |
-  //   leave (bye, and away through the gate / the předsíň)
+  //   letBe (Koxa said no or wriggled out: Anička leaves her alone a while) | leave (bye, and away through the gate / the předsíň)
   //   A touchy temper, a grumpy or sad mood, a sulk or a cross and little liking make Koxa refuse (KID.refuse): she
-  //   hides (touchy, grumpy, sad, cross), else walks off (Anička plays alone). Koxa's needs change only while they are
+  //   hides (touchy, grumpy, sad, cross), else walks off (letBe). Koxa's needs change only while they are
   //   together, each need by at most KID.cap a visit; her liking +¼ for each good act together (stroke, ribbon, carry
   //   held, lap, the feather), at most +½ a visit.
   // Events: kidArrive { where, bell, noticed } (always; bell: she rang at the door; noticed: Koxa knew at once)
@@ -3698,30 +3698,32 @@ function KockaEngine() {
   //     liking + within the visit's caps; one game a minute, else refused 'kidResting'; featherWand only when owned,
   //     'toyNotOwned'); why when Koxa did not join: 'away' | 'elsewhere' | 'asleep' | 'busy' | 'noMood'
   //   Koxa at the bowl (st.meal, st.drink) is never with Anička; the Deníček's kidLap only when she sleeps on her lap
-  //   kidPhoto { pose?, kpose?, nokoxa? } → photo { n, kid: true } (in st.album with kid: true; album(st).kid)
+  //   kidPhoto { pose?, kpose?, room?, nokoxa? } → photo { n, kid: true } (in st.album with kid: true; album(st).kid)
   // Phase 4b, opened (the UI: at start, and when shown again after more than 10 min away): when no visit, guest or
   //   Anička is here and the day, the weather or her window allow a guest, at most once in OPEN.gap hours: with OPEN.p a
   //   guest is due OPEN.delay (30 s – 3 min) later (st.due; a cat by pickVisitor, Anička with OPEN.kid when both can come), seeded on the
   //   moment (salts 112–115); no event (it simply comes)
   const KID = deep({
-    from: 13, last: 18.5, home: 19, p: 0.042, watch: 6, away: 0.25, stay: [30, 60], inside: 0.2, leave: 2, hear: 5,
+    from: 13, last: 18.5, home: 19, p: 0.042, watch: 6, away: 0.25, stay: [30, 60], inside: 0.2, leave: 0.5, hear: 5,
     cap: { love: 12, fun: 20, energy: 10 }, step: 0.25, perVisit: 0.5, likes: 3,
     refuse: [0.05, 0.15, 0.3], refuseMood: { grumpy: 0.25, sad: 0.35 }, refuseFriend: 0.04,   // by TEMPERS index
-    wriggle: [0.15, 0.35, 0.6], wriggleMood: 0.3, wriggleFriend: 0.08, wriggleMin: 0.5,
+    wriggle: [0.15, 0.35, 0.6], wriggleMood: 0.3, wriggleFriend: 0.08, wriggleMin: 0.2,
+    carryGap: 5, lapAwake: [0.8, 0.3],   // the lap's weight for a Koxa who is not sleepy (liking >= 1, else)
     sleepy: 60, talk: 6, feather: { fun: 12, energy: 3 },
   });
   // with: 'koxa' (together), null (alone), 'any' (ribbon: either); min minutes, then an exponential time with `rate` per
   // minute (0: until the visit ends); fx = Koxa's needs per hour while together; mood = her mood meanwhile
   const KID_ACTS = deep({
-    arrive: { with: null, min: 1, rate: 1 },
-    call: { with: null, min: 1, rate: 0.5 },
-    ribbon: { with: 'any', min: 3, rate: 0.2, mood: 6, fx: { fun: 30, energy: -8 } },
-    stroke: { with: 'koxa', min: 2, rate: 0.25, mood: 6, fx: { love: 12 } },
-    carry: { with: 'koxa', min: 2, rate: 0.4, mood: 4, fx: { love: 10 } },
-    lap: { with: 'koxa', min: 8, rate: 0.05, mood: 8, fx: { love: 6, energy: 12 } },
+    arrive: { with: null, min: 0.25, rate: 6 },
+    call: { with: null, min: 0.4, rate: 2 },
+    ribbon: { with: 'any', min: 0.6, rate: 2, mood: 6, fx: { fun: 30, energy: -8 } },
+    stroke: { with: 'koxa', min: 0.5, rate: 2, mood: 6, fx: { love: 12 } },
+    carry: { with: 'koxa', min: 0.4, rate: 2.5, mood: 4, fx: { love: 10 } },
+    lap: { with: 'koxa', min: 1.5, rate: 0.7, mood: 8, fx: { love: 6, energy: 12 } },
     wait: { with: 'koxa', min: 4, rate: 0.15 },
-    hide: { with: 'koxa', min: 4, rate: 0.15, mood: -8, fx: { love: -4 } },
-    leave: { with: null, min: 2, rate: 0 },
+    hide: { with: 'koxa', min: 1, rate: 0.5, mood: -8, fx: { love: -4 } },
+    letBe: { with: null, min: 0.75, rate: 1.2 },
+    leave: { with: null, min: 0.5, rate: 0 },
   });
   const CARRY_WRIGGLE = deep({ mood: -4, fx: { love: -4 } });   // a carry that ended in a wriggle
   const KID_GOOD = ['stroke', 'ribbon', 'carry', 'lap'];
@@ -3777,7 +3779,7 @@ function KockaEngine() {
     const [y, m, d] = ymd(a), stay = KID.stay[0] + Math.floor(rndSeed(st.seed, k, 103) * (KID.stay[1] - KID.stay[0] + 1));
     const until = Math.min(a + stay * MIN, new Date(y, m, d, KID.home).getTime());
     const noticed = koxaPlace(st) === where && !st.asleep ? a : 0;   // with her in the garden, or the bell at home
-    K.visit = { since: a, until, where, act: { kind: 'arrive', since: a, with: null }, fx: { love: 0, fun: 0, energy: 0 }, fg: 0, play: 0, talk: -1, noticed };
+    K.visit = { since: a, until, where, act: { kind: 'arrive', since: a, with: null }, fx: { love: 0, fun: 0, energy: 0 }, fg: 0, play: 0, talk: -1, noticed, carried: 0 };
     K.visits = Math.min(CMAX, K.visits + 1); K.day = dkey(a);
     if (!K.met) K.met = a;
     ev.push({ type: 'kidArrive', where, bell: where === 'house', noticed: !!noticed });
@@ -3827,7 +3829,7 @@ function KockaEngine() {
     const V = st.kid.visit, end = t + dt, leaveAt = V.until - KID.leave * MIN;
     if (V.act.with && !kidOk(st, V.act.kind)) setKidAct(st, kidOk(st, 'wait') ? { kind: 'wait', with: 'koxa' } : { kind: 'call', with: null }, t, watching, ev);   // Koxa went away, fell asleep…
     let cur = t;
-    for (let guard = 0; guard < 100; guard++) {
+    for (let guard = 0; guard < 400; guard++) {   // a whole visit in one advance may hold more than 100 acts
       const A = V.act;
       if (A.kind === 'leave') break;
       let at = kidActEnd(st.seed, A), next = null;
@@ -3856,13 +3858,14 @@ function KockaEngine() {
     const r = salt => rndSeed(st.seed, Math.floor(A.since / 1000), salt);
     if (!kidOk(st, 'wait')) return { kind: A.kind === 'call' ? 'ribbon' : r(108) < 0.6 ? 'call' : 'ribbon', with: null };
     if (st.asleep) return { kind: 'wait', with: 'koxa' };                                  // never wakes her
-    if (A.kind === 'hide' || A.out === 'wriggle') return { kind: 'ribbon', with: null };   // she lets her be a while
+    if (A.kind === 'hide' || A.out === 'wriggle') return { kind: 'letBe', with: null };
     const nm = mood(st), tp = Math.max(0, TEMPERS.indexOf(st.traits.temper)), cross = teasing(st);
     const refuse = cross ? 1 : KID.refuse[tp] + (KID.refuseMood[nm] || 0) - KID.refuseFriend * st.kid.friend;
-    if (r(109) < refuse) return tp === 2 || nm === 'grumpy' || nm === 'sad' || cross ? { kind: 'hide', with: 'koxa' } : { kind: 'ribbon', with: null };
+    if (r(109) < refuse) return tp === 2 || nm === 'grumpy' || nm === 'sad' || cross ? { kind: 'hide', with: 'koxa' } : { kind: 'letBe', with: null };
     const N = st.needs, F = st.kid.friend, sleepy = N.energy < KID.sleepy || (!!st.napAt && st.napAt - at <= LAP.napSoon * MIN);
     const W = {}, add = (k, w) => { if (w > 0 && !(k === A.kind && A.with)) W[k] = w; };
-    add('stroke', 3); add('ribbon', N.energy >= 20 ? 3 : 0); add('carry', F >= 1 ? 1.5 : 0.5); add('lap', sleepy ? (F >= 1 ? 4 : 1.5) : 0);
+    add('stroke', 3); add('ribbon', N.energy >= 20 ? 1.5 : 0); add('carry', at - st.kid.visit.carried < KID.carryGap * MIN ? 0 : F >= 1 ? 2 : 0.7);
+    add('lap', sleepy ? (F >= 1 ? 4 : 1.5) : KID.lapAwake[F >= 1 ? 0 : 1]);
     return { kind: pickW(W, r(110)), with: 'koxa' };
   }
   function setKidAct(st, p, at, watching, ev) {
@@ -3873,6 +3876,7 @@ function KockaEngine() {
       A.out = rndSeed(st.seed, Math.floor(at / 1000), 106) < w ? 'wriggle' : 'held';
     }
     V.act = A;
+    if (p.kind === 'carry') V.carried = at;
     const hide = p.kind === 'hide' ? (V.where === 'garden' ? 'tree' : 'chair') : null;
     if (watching) ev.push(Object.assign({ type: 'kidAct', kind: A.kind, with: A.with }, A.out ? { out: A.out } : {}, hide ? { hide } : {}));
     if (hide === 'tree' && st.yard && !st.yard.tree) { st.yard.tree = { since: at, calls: 0 }; ev.push({ type: 'climbStuck', kid: true }); }
@@ -3903,7 +3907,7 @@ function KockaEngine() {
     }
     if (action === 'kidPhoto') {
       if (st.album.length >= ALBUM_MAX) return refusal('albumFull', { max: ALBUM_MAX });
-      const p = { id: ++st.photoN, t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room: V.where === 'garden' ? 'garden' : 'living', mood: mood(st),
+      const p = { id: ++st.photoN, t, pose: str(a.pose, 20) || (st.asleep ? 'sleep' : 'sit'), room: V.where === 'garden' ? 'garden' : ['living', 'kitchen', 'hall'].includes(a.room) ? a.room : 'living', mood: mood(st),
         phase: dayPhase(t), season: season(t), note: '', visitor: null, kid: true, kpose: str(a.kpose, 20) || V.act.kind };
       if (!here || a.nokoxa === true) p.nokoxa = true;
       else photoClothes(p, st.clothes);
@@ -3957,7 +3961,7 @@ function KockaEngine() {
     for (const n of ['love', 'fun', 'energy']) fx[n] = typeof F[n] === 'number' && Number.isFinite(F[n]) ? clamp(F[n], 0, KID.cap[n]) : 0;
     const fg = typeof S.fg === 'number' && Number.isFinite(S.fg) ? Math.round(clamp(S.fg, 0, KID.perVisit) * 4) / 4 : 0;
     return { since: S.since, until: S.until, where: S.where, act, fx, fg, play: when(S.play),
-      talk: Number.isInteger(S.talk) && S.talk >= -1 && S.talk < KID.talk ? S.talk : -1, noticed: when(S.noticed) };
+      talk: Number.isInteger(S.talk) && S.talk >= -1 && S.talk < KID.talk ? S.talk : -1, noticed: when(S.noticed), carried: when(S.carried) };
   }
   // st.kid, st.due, st.owe, st.openAt (after repairSocial: no visit of hers next to a cat's visit or a guest)
   function repairKid(st, t) {
@@ -3986,7 +3990,7 @@ function KockaEngine() {
     if (K.day > dkey(now)) K.day = dkey(now);
     if (K.visit) {
       const V = K.visit, mv = v => (v ? v + d : 0);
-      K.visit = fixKidVisit(Object.assign({}, V, { since: V.since + d, until: V.until + d, act: Object.assign({}, V.act, { since: V.act.since + d }), play: mv(V.play), noticed: mv(V.noticed) }), now);
+      K.visit = fixKidVisit(Object.assign({}, V, { since: V.since + d, until: V.until + d, act: Object.assign({}, V.act, { since: V.act.since + d }), play: mv(V.play), noticed: mv(V.noticed), carried: mv(V.carried) }), now);
       if (K.visit) { K.day = dkey(K.visit.since); if (K.met > K.visit.since) K.met = K.visit.since; }
     }
     if (st.due) st.due = okT(st.due.at + d) ? { who: st.due.who, at: st.due.at + d } : null;
@@ -3997,7 +4001,8 @@ function KockaEngine() {
     const K = st.kid, V = K.visit;
     return {
       here: !!V, where: V ? V.where : null, act: V ? V.act.kind : null, with: V ? V.act.with : null, out: V && V.act.out ? V.act.out : null,
-      since: V ? V.since : 0, until: V ? V.until : 0, actSince: V ? V.act.since : 0, koxa: !!kidJoint(st), noticed: !!(V && V.noticed),
+      since: V ? V.since : 0, until: V ? V.until : 0, actSince: V ? V.act.since : 0,
+      actUntil: V ? (V.act.kind === 'leave' ? V.until : Math.min(kidActEnd(st.seed, V.act), V.until - KID.leave * MIN)) : 0, koxa: !!kidJoint(st), noticed: !!(V && V.noticed),
       friend: K.friend, hearts: Math.floor(K.friend), visits: K.visits, met: K.met,
     };
   }

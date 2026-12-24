@@ -178,6 +178,48 @@ ok(/\.kx-stone \.koxa \*\{animation:none!important\}/.test(A.css), 'kx-stone sto
 { const i = A.css.indexOf('@media (prefers-reduced-motion:no-preference){'), j = A.css.indexOf('\n}\n', i); ok(i > 0 && j > i && !/\.kx-stone[^}]*infinite!important|\.kx-stone[^}]*1!important/.test(A.css.slice(0, i) + A.css.slice(j)), 'the exceptions of kx-stone only without reduced motion'); }
 for (const c of ['.kx-lg', '.kx-ls', '.kx-tit', '.kx-tit *']) ok(A.css.slice(A.css.lastIndexOf('prefers-reduced-motion:reduce')).split('{')[1].split(',').includes(c), 'reduced motion stops ' + c);
 
+// Anička: every pose with every option is a whole drawing, its points are numbers, the options that belong elsewhere do nothing
+const girl = (p, o) => norm(A.girl(p, Object.assign({ mood: 'happy' }, o)));
+for (const p of ['bend', 'back', 'front']) ok(A.girlPoses.includes(p), 'girl pose ' + p);
+const GOPTS = [{}, { nod: 14 }, { nod: -14 }, { tiptoe: true }, { palm: true }, { palm: true, reach: { x: 300, y: 300 } }, { grab: true }, { rest: true, nod: 8 }, { chair: true }, { chair: true, lapCat: true }, { floor: true }, { hug: true }, { hold: true }, { hug: 'low', chair: true }, { hug: true, floor: true }, { hold: true, lift: 1 }, { hold: true, lift: 2 }, { ribbon: true }, { ribbon: 'hide' }];
+for (const p of A.girlPoses) for (const o of GOPTS) for (const w of [{}, { winter: true, flip: true }, { layer: 'body' }, { layer: 'arm' }, { food: 'bun', eat: true }]) {
+  const q = Object.assign({}, o, w), at = name('girl ' + p, '', q), P = A.girlPoints(p, q);
+  ok(wellFormed(girl(p, q)), at + ': a whole SVG');
+  ok(P.anchor && P.head && P.hand && !P.mouth === (p === 'back') && Object.values(P).every(v => !v || Number.isFinite(v.x + v.y)), at + ': points');
+}
+for (const [p, o] of [['stand', { nod: 9 }], ['stand', { tiptoe: true }], ['back', { tiptoe: true }], ['back', { nod: 9 }], ['crouch', { palm: true }], ['crouch', { grab: true }], ['crouch', { rest: true }], ['sit', { chair: true }], ['hold', { hug: true }], ['walk', { hold: true }], ['bend', { hold: true }]])
+  ok(girl(p, o) !== girl(p, {}), name('girl ' + p, '', o) + ' changes the drawing');
+for (const [p, o] of [['stand', { palm: true }], ['crouch', { tiptoe: true }], ['stand', { chair: true }], ['stand', { hug: true }]]) ok(girl(p, o) === girl(p, {}), name('girl ' + p, '', o) + ' is ignored');
+ok(girl('stand', { nod: 90 }) === girl('stand', { nod: 20 }), 'the nod is clamped');
+for (const k of ['palm', 'grab']) { const h = A.girlPoints('crouch', { [k]: true, reach: { x: 400, y: 300 } }).hand; ok(h.x < 235, k + ': the arm is never stretched'); }
+for (const [p, o] of [['hold', { hug: true }], ['walk', { hold: true }], ['bend', { hold: true }], ['hold', {}]]) ok(A.girlPoints(p, o).hold, 'girl ' + p + ' has a place for Koxa');
+eq(A.girlPoints('walk', { hold: true }).hold, A.girlPoints('hold', { hug: true }).hold, 'she carries Koxa at one height');
+// the in-betweens with Koxa: the lift goes up and towards her in one direction, sitting down lowers Koxa to the lap
+{ const at = (p, o) => A.girlPoints(p, Object.assign({ mood: 'happy' }, o)), L = [at('bend', { lift: 1 }), at('bend', { lift: 2 }), at('hold', { hug: true })].map(P => P.hold);
+  ok(L[0].x > L[1].x && L[1].x > L[2].x && L[0].y > L[1].y && L[1].y > L[2].y, 'the lift: ' + JSON.stringify(L));
+  eq(at('front', { hug: true }).hold, { x: 120, y: 153 }, 'turning round, Koxa hangs before her middle');
+  eq(at('front', { hug: true, flip: true }).hold, { x: 120, y: 153 }, 'the same mirrored');
+  for (const o of [{ chair: true }, { floor: true }, {}]) {
+    ok(at('sit', Object.assign({ hug: true }, o)).hold && !at('sit', Object.assign({ lapCat: true }, o)).hold, 'sit hug has a place for an upright Koxa');
+    ok(at('sit', Object.assign({ hug: 'low' }, o)).lap.y < at('sit', Object.assign({ lapCat: true }, o)).lap.y, 'sit hug low is above the lap');
+  }
+  ok(girl('walk', { ribbon: true }) !== girl('walk', {}) && girl('stand', { ribbon: 'hide' }) !== girl('stand', {}), 'the ribbon dragged and hidden');
+  ok(!/kx-gdangle/.test(girl('sit', { chair: true, hug: true })), 'no swinging legs under Koxa');
+}
+// the hall door and the garden gate open: off by default, nothing in the other rooms
+for (const id of ['living', 'kitchen', 'hall', 'garden']) for (const phase of ['day', 'night']) for (const season of ['summer', 'winter']) {
+  const q = { id, phase, season, month: 12, day: 12, flap: true }, s = norm(A.room(Object.assign({ open: true }, q)));
+  ok(wellFormed(s) && (s !== norm(A.room(q))) === (id === 'hall' || id === 'garden'), 'room open ' + id + ' ' + phase + ' ' + season);
+}
+ok(!/kx-geyes|kx-gm-undefined/.test(girl('back', {})), 'no face from behind');
+for (const p of A.girlPoses) ok(/kx-gidle/.test(girl(p, {})) === ['stand', 'back', 'front', 'hold', 'wave', 'call'].includes(p) && /kx-gnodl/.test(girl(p, {})) === (p !== 'walk'), 'girl ' + p + ': the idle motion');
+ok(/kx-gdangle/.test(girl('sit', { chair: true })) && !/kx-gdangle/.test(girl('sit', { chair: true, lapCat: true })), 'the legs swing only without a cat on her lap');
+ok(!/kx-gbob|kx-garm/.test(girl('walk', { hold: true })) && /kx-gleg/.test(girl('walk', { hold: true })), 'carrying: only the legs move');
+for (const k of ['kx-gidle', 'kx-gidleh', 'kx-gnodl', 'kx-gdangle', 'kx-gtip', 'kx-gtips', 'kx-gtipb', 'kx-gtrail']) {
+  const m = A.css.match(new RegExp(`@keyframes ${k}\\{(.*)\\}`));
+  ok(m && [...m[1].matchAll(/([\w-]+):/g)].every(q => q[1] === 'transform'), k + ' animates only transform');
+}
+
 // CSS
 for (const c of ['kx-yawn', 'kx-yawnM', 'kx-yawnUp', 'kx-warn', 'kx-tip', 'kx-quiver', 'kx-nose', 'kx-lick', 'kx-lickT', 'kx-wipe', 'kx-knead', 'kx-kneadB', 'kx-sbU', 'kx-sbL', 'kx-stone', 'kx-chatter', 'kx-jaw', 'kx-lg', 'kx-ls', 'kx-swell', 'kx-tit', 'kx-claw', 'kx-clawB', 'kx-tailW', 'kx-land', 'kx-pic', 'kx-on-pic', 'kx-shoe', 'kx-on-shoe',
   'kx-curtR', 'kx-on-curtR', 'kx-curtL', 'kx-on-curtL', 'kx-rug', 'kx-on-ruff', 'kx-rugFolds']) ok(new RegExp('\\.' + c + '(?![\\w-])').test(A.css), 'css has .' + c);
