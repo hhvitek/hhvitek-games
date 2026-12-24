@@ -79,15 +79,14 @@ Dev pages: `tools/kocka-dev/art.html` (pose and scene sheet), `tools/kocka-dev/f
 | `food` | hlad (shown as "Sytost") | 6 / 3 | feeding: granule +35, kapsička +45, kuře +50, tuňák +55 |
 | `water` | žízeň ("Pití") | 5 / 2.5 | water bowl +60 (drag the jug to the bowl) |
 | `energy` | energie | 3 awake / −8 asleep (refills) | sleep (she sleeps by herself when < 25 or at night) |
-| `fun` | zábava | 4 (evening 6) / 1 | play (toy +20…+40, minigames +30), garden |
+| `fun` | zábava | 4 (evening 6) / 1 | play (toy +25…+50, minigames +40), garden (+15 an hour together, +8 out alone) |
 | `love` | mazlení | 3 / 1 | stroking along the fur +2/stroke, scratching +4/s, carrying +5 if she wants |
 | `clean` | čistota | litter: one use every ~8 h dirties it by 30; coat −0.5 | clean litter (=100 litter part), brushing +25 |
 `clean` = min(litter, coat). Values never go below 0 or above 100.
 
 **Tuned after the engine review (these numbers win over the table above; source: `RATE` in src/engine.js):**
 food 3.5 / 1.75 per hour (70 a day, 2026-11-17: one bowl of granule twice a day feeds her, §6a; before 4 / 2), water
-3.5 / 2, fun 1.25 (evening 1.75, resting 0.25), love 2.4 / 0.6 (user's decision 2026-12-21: fun falls at half the
-former 2.5 / 3.5 / 0.5, love 1.2× faster than the former 2 / 0.5); food and water rise only while she eats or drinks (§6a);
+3.5 / 2, fun 1 (evening 1.4, resting 0.2; user's decision 2026-12-24, 1.25 / 1.75 / 0.25 before), love 2.4 / 0.6 (user's decision 2026-12-21: 1.2× the former 2 / 0.5); food and water rise only while she eats or drinks (§6a);
 she grooms herself up to coat 50 unless ill or outside; `wants` is one of food, water, litter, coat, love, fun
 (`litter` → "Kočičí záchod potřebuje uklidit", `coat` → "Učeš ji"); a satisfied want gives bond +1 at most once an
 hour per need. Weight: average food < 30 → −0.08/day; < 4.2 kg and food ≥ 45 → +0.05 up to 4.2; food > 70 → +0.03
@@ -149,7 +148,7 @@ the UI hints it (she sits by the bowl, brings a toy, meows at the litter box).
 | `stroke` | `{ region, along, speed }` | along & speed ok: love +2 (spot: +4, purr); against: love −1, ears back; belly: bite or +6 |
 | `scratch` | `{ region, seconds }` | love +4/s on head/chin/behind ears, purr |
 | `pickUp` / `putDown` | place | love +5 if mood ≥ 10 and energy ≥ 20, else she wriggles free (event `wriggle`); asleep she is not picked up; `putDown('box')` see §6b |
-| `play` | toy | fun +20…+40 (her toy +10), energy −5; ignored per §4 |
+| `play` | toy | fun +25…+50 (her toy +10), energy −5; ignored per §4 |
 | `brush` | — | coat +25, love +1; fleas → finds a flea, coat +10 only |
 | `cleanLitter` | — | litter = 100 |
 | `letOut` / `letIn` | — | outdoor state; outside she is not in the room (§8) |

@@ -6643,9 +6643,9 @@ function KockaEngine() {
   const deep = o => { for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') deep(o[k]); return Object.freeze(o); };
   // needs falling per hour; [day, night or asleep] (fun: [morning/day, evening, night or asleep]); tuned so that two visits
   // a day with basic care keep her calm or happy (tools/kocka-test.js "Balance"); food 3.5 / 1.75 (70 a day, 2026-11-17):
-  // one bowl of granule (35) twice a day keeps her fed now that she eats only what is in the bowl; fun at half and love at
-  // 1.2× of the former rates (user's decision 2026-12-21)
-  const RATE = deep({ food: [3.5, 1.75], water: [3.5, 2], fun: [1.25, 1.75, 0.25], love: [2.4, 0.6], coat: 0.5, energy: [3, 8] });
+  // one bowl of granule (35) twice a day keeps her fed now that she eats only what is in the bowl; love at 1.2× of
+  // the former rate (user's decision 2026-12-21); fun at 0.4× (halved 2026-12-21, a fifth less again 2026-12-24)
+  const RATE = deep({ food: [3.5, 1.75], water: [3.5, 2], fun: [1, 1.4, 0.2], love: [2.4, 0.6], coat: 0.5, energy: [3, 8] });
   // the lap (SPEC §12d): leaving is a seeded hazard per minute, so the step length does not matter
   const LAP = deep({
     leave: 0.35,          // per minute when content: a session of about 3 min (median 2), with gentle stroking 0.6× (about 5 min)
@@ -6693,7 +6693,7 @@ function KockaEngine() {
   const POSTCARDS = 42;            // IMAGE_SETS.nachod has 42 photos
   const WEATHERS = deep({ clear: {}, cloudy: {}, rain: {}, snow: {} });
   // the garden with the player, per hour: fun rises, the coat suffers; chances of a dárek and of getting stuck on the tree
-  const GARDEN = deep({ fun: 10, coat: 1.5, rainCoat: 4, wetFor: 2 * 60, present: 0.2, tree: 0.15, treeMax: 30, alone: [60, 180] });
+  const GARDEN = deep({ fun: 15, coat: 1.5, rainCoat: 4, wetFor: 2 * 60, present: 0.2, tree: 0.15, treeMax: 30, alone: [60, 180] });
   // the food bowl and the water dish (user's wish 2026-11-17: satisfaction comes from eating, not from a full bowl)
   const BOWL = deep({
     full: 10,          // a second pour is refused while more than this is left in the bowl
@@ -8162,7 +8162,7 @@ function KockaEngine() {
     fall('food', RATE.food[night ? 1 : 0] * (st.out && st.out.walk ? 0.5 : 1));   // on a walk she snacks at the neighbours'
     fall('water', RATE.water[night ? 1 : 0] * (st.out ? 0.5 : 1) * (heatAt(st, t) ? WX.thirst : 1));   // a real heat (§12f)
     N.energy = clamp(N.energy + (st.asleep || dozing ? RATE.energy[1] * (st.owned.bedDeluxe ? 1.15 : 1) * h : -RATE.energy[0] * h), 0, 100);
-    if (st.out) N.fun = clamp(N.fun + 6 * h, 0, 100);
+    if (st.out) N.fun = clamp(N.fun + 8 * h, 0, 100);
     else if (st.yard && !st.asleep && !st.yard.tree) N.fun = clamp(N.fun + GARDEN.fun * h, 0, 100);   // outside together
     else fall('fun', RATE.fun[rest ? 2 : ph === 'evening' ? 1 : 0] * (st.owned.catTree ? 0.8 : 1));   // the cat tree keeps her busy
     if (!st.lap) fall('love', RATE.love[rest && !st.out ? 1 : 0] * (st.owned.scratcher ? 0.9 : 1));   // on the lap she does not miss anybody
@@ -8719,7 +8719,7 @@ function KockaEngine() {
         if (st.scared > t) { ev.push({ type: 'ignore', reason: 'hiding' }); break; }
         if (sad && rnd(st) < 0.5) { ev.push({ type: 'ignore', reason: 'noPlay' }); break; }
         const fav = (TOYS[toy].base || toy) === st.traits.toy;
-        let gain = 20 + Math.floor(rnd(st) * 21) + (fav ? 10 : 0) + (TOYS[toy].bonus || 0);
+        let gain = 25 + Math.floor(rnd(st) * 26) + (fav ? 10 : 0) + (TOYS[toy].bonus || 0);
         if (dayPhase(t) === 'evening') gain = Math.round(gain * 1.25);
         N.fun = Math.min(100, N.fun + gain); N.energy = Math.max(0, N.energy - 5);
         ev.push({ type: 'played', toy, gain, fav });
@@ -9264,7 +9264,7 @@ function KockaEngine() {
     if (n > 0) { st.pamlsky = Math.min(99999, st.pamlsky + n); st.earnDay.n += n; ev.push({ type: 'earned', n, game }); }
     if (want > n) ev.push({ type: 'capReached' });
     const N = st.needs;
-    if (game !== 'pill') { N.fun = Math.min(100, N.fun + 30); N.energy = Math.max(0, N.energy - 10); if (st.asleep) rouse(st, t); st.playAt = t; }
+    if (game !== 'pill') { N.fun = Math.min(100, N.fun + 40); N.energy = Math.max(0, N.energy - 10); if (st.asleep) rouse(st, t); st.playAt = t; }
     const prev = st.records[game] ? st.records[game].best : 0;
     if (sc > prev) { st.records[game] = { best: sc, t }; ev.push({ type: 'record', game, best: sc, prev }); }
     ensurePlan(st);

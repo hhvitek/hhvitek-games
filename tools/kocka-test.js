@@ -1454,7 +1454,7 @@ section('Minigames');
   const t0 = at(2026, 6, 10, 10), st = E.create(30, t0, 'Koxa'); st.pamlsky = 0; st.needs.fun = 20; st.needs.energy = 80;
   ok(E.minigameResult(st, 'chess', 10, t0).events[0].type === 'refused', 'unknown game: refused');
   const r = E.minigameResult(st, 'mouse', 15, t0).events;
-  ok(r.some(e => e.type === 'earned' && e.n === 5) && st.pamlsky === 5 && st.needs.fun === 50 && st.needs.energy === 70, 'Chyť myšku 15: 5 pamlsků, fun +30, energy −10');
+  ok(r.some(e => e.type === 'earned' && e.n === 5) && st.pamlsky === 5 && st.needs.fun === 60 && st.needs.energy === 70, 'Chyť myšku 15: 5 pamlsků, fun +40, energy −10');
   ok(r.some(e => e.type === 'record' && e.best === 15 && e.prev === 0) && st.records.mouse.best === 15, 'a record');
   ok(!E.minigameResult(st, 'mouse', 9, t0).events.some(e => e.type === 'record') && st.records.mouse.best === 15, 'a lower score is no record');
   let total = 0, capped = false;

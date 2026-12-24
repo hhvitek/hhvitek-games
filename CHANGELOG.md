@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+- Kočka: Koxu hraní potěší víc a zábava jí vydrží déle.
+
 ## 1.0.43 – 2026-12-24
 
 - Kočka: Koxa má nový hlas a mnohem víc druhů mňoukání. Jinak zdraví, jinak žebrá u misky a jinak si povídá. Přede taky pokaždé podle toho, jak jí je.
