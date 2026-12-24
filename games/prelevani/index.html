@@ -419,6 +419,70 @@ function solve(start, limit = 200000) {
   return rec(clone(start)) ? path : null;
 }
 
+// The fewest pours that solve the layout (A*), or null when more than `limit` positions would have to be searched.
+// A position is a sorted list of numbers, one per tube (base 13, the bottom layer first): the order of tubes never matters.
+// The estimate never exceeds the truth, so the first solution found is the shortest: a pour joins at most one pair of
+// blocks of a colour, and a colour that is at the bottom of no tube needs one more pour into an empty tube.
+// Mostly a few milliseconds; the rare long search gives the browser a turn now and then, so the page never freezes.
+const MIN_LIMIT = 200000, MIN_SLICE = 1500;
+async function minMoves(start, limit = MIN_LIMIT) {
+  const B = COLORS.length + 1, POW = Array.from({ length: CAP }, (_, i) => B ** i);
+  const n = start.length, colors = new Set(start.flat()).size;
+  const key = s => String.fromCharCode(...s);
+  const estimate = s => {
+    let blocks = 0, bottoms = 0;
+    for (const code of s) {
+      if (code) bottoms |= 1 << (code % B);
+      for (let v = code, prev = 0; v; v = Math.floor(v / B)) { if (v % B !== prev) blocks++; prev = v % B; }
+    }
+    let atBottom = 0;
+    for (let m = bottoms; m; m &= m - 1) atBottom++;
+    return blocks - colors + (colors - atBottom);
+  };
+  const first = start.map(tube => tube.reduce((sum, c, i) => sum + (c + 1) * POW[i], 0)).sort((x, y) => x - y);
+  const best = new Map([[key(first), 0]]);
+  const byTotal = []; // open positions by moves so far + estimate
+  const open = (s, moves) => { const f = moves + estimate(s); (byTotal[f] = byTotal[f] || []).push({ s, moves }); };
+  open(first, 0);
+  const size = [], color = [], run = [], single = [];
+  let searched = 0;
+  for (let f = 0; f < byTotal.length; f++) {
+    const bucket = byTotal[f];
+    while (bucket && bucket.length) {
+      const { s, moves } = bucket.pop();
+      if (best.get(key(s)) < moves) continue;
+      if (moves === f) return moves; // estimate 0 = solved
+      if (++searched > limit) return null;
+      if (searched % MIN_SLICE === 0) await nextTick();
+      for (let i = 0; i < n; i++) {
+        size[i] = 0; color[i] = 0; run[i] = 0; single[i] = true;
+        for (let v = s[i]; v; v = Math.floor(v / B), size[i]++) {
+          if (v % B === color[i]) { run[i]++; continue; }
+          if (size[i]) single[i] = false;
+          color[i] = v % B; run[i] = 1;
+        }
+      }
+      for (let a = 0; a < n; a++) {
+        if (!size[a] || (single[a] && size[a] === CAP)) continue;
+        let emptyTried = false;
+        for (let b = 0; b < n; b++) {
+          if (b === a || size[b] === CAP) continue;
+          if (size[b] ? color[b] !== color[a] : (emptyTried || single[a])) continue;
+          if (!size[b]) emptyTried = true;
+          const amount = Math.min(run[a], CAP - size[b]), next = s.slice();
+          next[a] = s[a] % POW[size[a] - amount];
+          for (let i = 0; i < amount; i++) next[b] += color[a] * POW[size[b] + i];
+          next.sort((x, y) => x - y);
+          const k = key(next), known = best.get(k);
+          if (known !== undefined && known <= moves + 1) continue;
+          best.set(k, moves + 1); open(next, moves + 1);
+        }
+      }
+    }
+  }
+  return null;
+}
+
 // A random layout checked by the solver: `colors` full mixed tubes + `EMPTY` empty ones.
 // Each try is capped (SOLVE_LIMIT) and the browser gets a turn between tries, so the page never freezes.
 // Returns { tubes, ok }; ok: false = nothing verified within `ms` (very rare), the last layout is unverified.
@@ -491,6 +555,11 @@ function validGame(g) {
   g.extraUsed = !!g.extraUsed;
   if (!Number.isInteger(g.moves) || g.moves < 0) g.moves = Array.isArray(g.history) ? g.history.length : 0;
   if (g.tubes.length !== g.colors + EMPTY + (g.extraUsed ? 1 : 0)) return false;
+  // the layout at the start (without the added tube), for the fewest moves after a win; a save from before it was kept
+  // has it as the oldest history entry, unless that one was already dropped
+  const oldest = g.start || (Array.isArray(g.history) && g.history.length === g.moves && g.moves < HISTORY_MAX ? g.history[0] || g.tubes : null);
+  const start = Array.isArray(oldest) ? oldest.slice(0, g.colors + EMPTY) : null;
+  g.start = start && validTubes(start, g) ? clone(start) : null;
   // a broken history only loses Undo, not the game
   if (!Array.isArray(g.history) || !g.history.every(h => validTubes(h, g) && h.length === g.tubes.length)) g.history = [];
   return true;
@@ -503,7 +572,7 @@ async function newGame(msg) {
   toast(t('prelevani.toast.generating'), 60000);
   const colors = colorsFor(level, S.maxColors);
   const r = await generate(colors);
-  G = { level, colors, tubes: r.tubes, history: [], extraUsed: false, status: 'playing' };
+  G = { level, colors, tubes: r.tubes, start: clone(r.tubes), history: [], extraUsed: false, status: 'playing' };
   busy = false;
   hideToast();
   save(); render();
@@ -659,8 +728,8 @@ function pour(a, b) {
       if (level === G.level) level = clamp(G.level + 1, LIMITS.level);
       save(); render();
       buzz([40, 60, 40, 60, 80]);
-      const wonGame = G;
-      whenFree(wonGame, 1000, () => { if (!busy) showWin(); });
+      const wonGame = G, wonAt = Date.now();
+      fewestMoves(wonGame).then(min => whenFree(wonGame, Math.max(0, 1000 - (Date.now() - wonAt)), () => { if (!busy) showWin(min); }));
       return;
     }
     if (isDone(G.tubes[b])) buzz([20, 40, 20]);
@@ -670,10 +739,17 @@ function pour(a, b) {
   else setTimeout(finish, 360);
 }
 
-function showWin() {
+// The fewest moves the game can be solved in (with the added tube when it was used), or null when not known
+const fewestMoves = async g => g.start ? minMoves(g.extraUsed ? [...g.start, []] : g.start) : null;
+function bestHTML(moves, min) {
+  if (min === null || min > moves) return ''; // more than the player needed: the start in the save is not this game's
+  return `<p>${min === moves ? th('prelevani.win.perfect')
+    : G.extraUsed ? th('prelevani.win.bestExtra', { min }) : th('prelevani.win.best', { min })}</p>`;
+}
+function showWin(min) {
   if (G.status !== 'won') return;
   const m = G.moves || 0;
-  showModal(`<h2>${th('prelevani.win.title')}</h2><p>${th('prelevani.win.text', { level: G.level, moves: m })}</p>`,
+  showModal(`<h2>${th('prelevani.win.title')}</h2><p>${th('prelevani.win.text', { level: G.level, moves: m })}</p>${bestHTML(m, min)}`,
     [{ text: th('prelevani.nextGame'), fn: newGame }, { text: th('common.inspect'), cls: 'alt' }]);
 }
 
@@ -877,7 +953,7 @@ if (/[?&]menu(=|&|$)/.test(location.search)) { $('#btnHome').hidden = false; lay
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 
 // For testing
-window.Prelevani = { solve, generate, canPour, usefulMoves, isWon, colorsFor, get state() { return { S, G, level, sel }; } };
+window.Prelevani = { solve, minMoves, generate, canPour, usefulMoves, isWon, colorsFor, get state() { return { S, G, level, sel }; } };
 })();
 </script>
 </body>

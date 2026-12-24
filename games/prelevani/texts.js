@@ -60,6 +60,11 @@ I18N.add({
   'prelevani.win.title':        { cs: 'Výborně! 🎉', en: 'Well done! 🎉' },
   'prelevani.win.text':         { cs: 'Úroveň {level} je vyřešená za <b>{moves, plural, one {# tah} few {# tahy} many {# tahů} other {# tahů}}</b>.',
                                   en: 'Level {level} solved in <b>{moves, plural, one {# move} other {# moves}}</b>.' },
+  'prelevani.win.best':         { cs: 'Nejméně to jde na <b>{min, plural, one {# tah} few {# tahy} many {# tahu} other {# tahů}}</b>.',
+                                  en: 'The fewest possible is <b>{min, plural, one {# move} other {# moves}}</b>.', note: 'under win.text, to compare: the fewest moves this game can be solved in' },
+  'prelevani.win.bestExtra':    { cs: 'S přidanou zkumavkou to jde nejméně na <b>{min, plural, one {# tah} few {# tahy} many {# tahu} other {# tahů}}</b>.',
+                                  en: 'With the extra tube, the fewest possible is <b>{min, plural, one {# move} other {# moves}}</b>.', note: 'the same when the player added a tube' },
+  'prelevani.win.perfect':      { cs: 'Na méně tahů už to nejde!', en: 'It can\'t be done in fewer!', note: 'under win.text: the player needed the fewest possible moves' },
 
   'prelevani.set.pending':      { cs: 'Po návratu do hry začne <b>nová hra</b>{lost, select, true { a rozehraná hra se ztratí} other {}}.',
                                   en: 'A <b>new game</b> will start when you close Settings{lost, select, true {, and the game in progress will be lost} other {}}.' },
@@ -88,6 +93,6 @@ I18N.add({
                                   en: 'Made a mistake? The <b>Undo</b> button takes back the last pour – tap it as many times as you like.' },
   'prelevani.help.7':           { cs: 'Když se hra zasekne, ťukni na <b>Přidat zkumavku</b>. Přibude jedna prázdná – ale jen jednou za hru.',
                                   en: 'If you get stuck, tap <b>Add a tube</b> for an extra empty one – but only once per game.' },
-  'prelevani.help.8':           { cs: 'Hra před začátkem ověří, že se dá vyřešit. Po vyřešení přijde další úroveň a barvy pomalu přibývají. <b>Nová hra</b> zamíchá stejnou úroveň znovu.',
-                                  en: 'Before you start, the game checks that it can be solved. Once you solve it, you move up a level, and new colours are added gradually. <b>New game</b> reshuffles the same level.' },
+  'prelevani.help.8':           { cs: 'Hra před začátkem ověří, že se dá vyřešit. Po vyřešení uvidíš, na kolik tahů to šlo nejméně. Pak přijde další úroveň a barvy pomalu přibývají. <b>Nová hra</b> zamíchá stejnou úroveň znovu.',
+                                  en: 'Before you start, the game checks that it can be solved. When you solve it, you\'ll see the fewest moves it could have taken. Then you move up a level, and new colours are added gradually. <b>New game</b> reshuffles the same level.' },
 });
