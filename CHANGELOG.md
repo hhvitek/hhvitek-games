@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+## 1.0.46 – 2026-12-24
+
 - **Přelévání:** po výhře se vedle tvých tahů ukáže i nejmenší počet tahů, na který hra šla vyřešit.
 
 ## 1.0.45 – 2026-12-24
