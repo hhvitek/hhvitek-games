@@ -431,7 +431,9 @@ $('#micOff').onclick = () => I.mic.stop();
 
 /* ---------- 7. Sounds and vibration ---------- */
 const KIND_NAME = { mew: 'Mňouk (koťátko)', meow: 'Mňau', demand: 'Dožadování', plaintive: 'Naříkání', chirp: 'Mrrp',
-  trill: 'Trylek', question: 'Mrr? (otázka)', yowl: 'Vytí', hiss: 'Syčení', purr: 'Předení (krátce)', nom: 'Chroupání', lap: 'Spokojené mručení' };
+  trill: 'Trylek', question: 'Mrr? (otázka)', yowl: 'Vytí', hiss: 'Syčení', purr: 'Předení (krátce)', nom: 'Chroupání', lap: 'Spokojené mručení',
+  greet: 'Mrrau (pozdrav)', double: 'Mňa-au', long: 'Mňaaau', sleepy: 'Ospalé mňau', beg: 'Mé? Mé? (žebrání)', grumble: 'Mrou (bručení)',
+  chirrup: 'Mrk-mrk-mrk', mm: 'Mm' };
 const sayStat = s => { $('#sayStat').textContent = s; log({ type: 'sound', what: s }, 'sound'); };
 $('#kinds').innerHTML = I.sound.KINDS.map(k => `<button data-say="${k}">${KIND_NAME[k] || k}</button>`).join('');
 document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => { I.sound.unlock(); sayStat(`${b.dataset.say}: ${I.sound.say(b.dataset.say) ? 'hraje' : 'ticho'}`); });

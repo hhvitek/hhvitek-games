@@ -681,17 +681,55 @@ rolled r), `question` ("mrr?" rising), `yowl` (offended/scared, rare), `hiss`, `
 breathing rhythm in and out, intensity by mood), `nom` (eating crunch), `lap` (soft content murmur). API stays
 `I.sound.meow(mood)` and adds `I.sound.say(kind)`.
 
-Second voice (user's wish 2026-11-19: no recordings of the real cat will come, "try to generate a better meow"): Koxa's
-calls are computed sample by sample into a buffer (`callParams` → `synthCall`): a glottal-like source with spectral tilt,
-jitter, shimmer, vibrato and drift, breath noise, a nasal "m" onset, four formants following the m-i-a-u path, lip
-opening and closing, a loudness plan; every call is randomized (pitch ±12 %, length, timing, vowel, size), rough kinds
-(demand, yowl) growl a little. Purr (`synthPurr`): a ~26 Hz inhale / ~23 Hz exhale pulse train in two looped layers
-(smooth and rough, mixed by intensity). Hiss (`synthHiss`): high noise with a fast attack, often a spit first. Rendered
-at half the device rate, one ready call per kind prepared in idle time after the first tap. The neighbour cats keep the
-first voice as `I.sound.other` (`meow`, `say(kind, { pitch })`, `purr`), so visitors never sound like Koxa;
-`I.sound.hush()` stops both purrs. `tools/kocka-dev/feel.html` §7b plays both voices side by side;
-`tools/kocka-dev/sound-check.js` (run with Playwright's `browser_run_code_unsafe`) measures every sound (peak, RMS, F0,
-roll rate, centroid). Still no files.
+Second voice (user's wish 2026-11-19: no recordings of the real cat; rebuilt 2026-12-24 after the user's wish for more
+kinds of meow and several purrs that sound like a real cat): Koxa's calls are computed sample by sample into a buffer
+(`callParams` → `synthCall`). The model was fitted to numbers measured on 31 calls of real cats and 14 real purrs (free
+recordings from Wikimedia Commons, used only for measuring; none is in the project). Still no sound files.
+
+| | real cats (quartiles) | before | now |
+|---|---|---|---|
+| pitch (median F0) | 516–618 Hz | 644–849 | 608–648 |
+| pitch range of a call | 2.9–6.3 semitones | 5.6–8.2 | 3.2–4.5 |
+| 500 Hz band (the fundamental) under the strongest | −21 dB | −18 (mew, meow 0…−10) | −22 |
+| 5 / 6.3 / 8 kHz bands (full-band recordings) | −22 / −23 / −29 dB | −21 / −42 / −60 | −17 / −20 / −25 |
+| harmonics to noise | 13–20 dB | 18–20 | 14–16 |
+| loudness roughness (5 ms) | 1.5–1.9 dB | 0.7–1.1 | 1.0–1.3 |
+| purr: likeness of neighbouring pulses | 0.4–0.93 | 0.24 (noise) | 0.50–0.80 |
+
+What follows from it, keep it when tuning: the fundamental is weak and the harmonics at 1–3.3 kHz carry the call; a soft
+murmured "m", then the mouth opens within some 20 ms; the pitch moves little and unevenly, no regular vibrato; the
+loudness sinks through the call; highs up to 10 kHz while the mouth is open, none while it is closed. All kinds are one cat (the same
+formants, pitch home about 600 Hz): they differ in the pitch line, the mouth, the length and the breath.
+
+Kinds (17 + hiss, purr, nom; the user listened to them on 2026-12-24 and found each like a cat, so their parameters stay as they are; `mek`, `broken` and `silent` were weird and are gone) and when they are used (`VOX` in the main script picks one that fits the moment, never the call she made last;
+how often she speaks did not change): `greet` "mrrau" (the player comes, she comes home), `trill`, `chirp` (picked up, play, birds),
+`chirrup` "mrk-mrk-mrk" (birds, coming when called, joy), `question` (a tap), `mew`, `meow`, `double` "mňa-au"
+(talking, at the bowl), `long` (hungry, wants in from the garden), `beg` (two or three short rising ones at the bowl), `demand`,
+`plaintive`, `sleepy` (now and then instead of an evening yawn, about as loud as the yawn),
+`mm` (on the lap; after about one meal in three, quietly), `lap`, `grumble` "mrou" (a mild protest, most of the grumpy ones), `yowl` (offended, rare).
+
+Purrs (`PURR`, `PURR_PULSE`, `purrSteps`; `I.sound.purr(on, intensity, { kind, pulse })`): the user listened to twelve purrs and
+found two like a cat (2026-12-24), so only those two are in: `content` (the calm one, default), `happy` (the deep one with a long breath
+out: a favourite spot, a reunion, catnip, and with the swell when she kneads) and `sleepy` (the calm one 2 pulses a second slower,
+longer breaths, quieter: asleep or ill). Do not add a third recipe and no noise bursts. A purr is a voice, not noise: each pulse is
+nearly the one before (likeness 0.8 and 0.5 as in the real cats; the rejected noisy purr had 0.24), about 27 a second and uneven, it
+never stops between breaths, only thins for 0.1 s. Each recipe rebuilds its pulses from the levels and phases of the
+harmonics of an averaged pulse (`PURR_PULSE`), measured from two recordings on Wikimedia Commons, both CC BY-SA 3.0: "Cat in front of
+open fire purring" by Parrot of Doom and "Felis silvestris catus purrs" by Tobias Puderer; credited in Nastavení (`kocka.purr.credit`)
+and at the tables, which are under the same licence; no samples of them are in the game. The loop (about 22 s, 1 MB; the two
+kinds heard last stay ready) is computed in pieces of a few ms; when nothing is ready yet she purrs a moment later. It leaves past the
+limiter (its deep pulses would pump the other sounds) and sinks to a third while she speaks. The game chooses the kind once per purr and
+stroking does not change it; it changes only when she falls asleep or wakes, and a calm one may grow into `happy`: at once when she starts to
+knead (so kneading is always `happy` with the swell), or after 4 s on a favourite spot; always a cross-fade at the same point of the
+breath. `purrWatch()` in the main script is the one place that ends a purr: when its time is over, she is not in view any more, she is cross, or
+the player stands up from the lap; a fright, a blow-up, a bite or running off (`PURR_ENDS`) end it at once.
+
+Hiss (`synthHiss`): high noise with a soft attack, often a spit first. Calls are rendered at half the device rate, one ready call per
+kind (16 bits) prepared in idle time after the first tap. The neighbour cats keep the first voice as `I.sound.other` (`meow`,
+`say(kind, { pitch })`, `purr`), so visitors never sound like Koxa; `I.sound.hush()` stops both purrs.
+`tools/kocka-dev/feel.html` §7b plays both voices side by side; `tools/kocka-dev/sound-check.js` (run with Playwright's
+`browser_run_code_unsafe`) measures every sound; `tools/kocka-input-test.js` checks every kind (pitch, length, peak, no clicks,
+kinds distinct, the pulses of the purrs).
 
 ### 12b. Movement (Art + UI)
 Walking is a real gait: legs cycle (at least 4 frames or a continuous CSS leg swing), the step rate follows the

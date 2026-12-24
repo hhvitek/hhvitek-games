@@ -116,4 +116,4 @@ Stejný kontakt je i ve výběru her v **Nastavení** v části „O aplikaci“
 
 ## Licence
 
-Kód je pod licencí [GNU GPL verze 3](LICENSE) nebo kterékoli pozdější verze (GPL-3.0-or-later). Kdo hry upraví a dál šíří, musí je šířit pod stejnou licencí i se zdrojovým kódem. Fotky a znaky ve složce `images/` pod ni nespadají a ponechávají si své původní licence; kresby jsou CC0.
+Kód je pod licencí [GNU GPL verze 3](LICENSE) nebo kterékoli pozdější verze (GPL-3.0-or-later). Kdo hry upraví a dál šíří, musí je šířit pod stejnou licencí i se zdrojovým kódem. Fotky a znaky ve složce `images/` pod ni nespadají a ponechávají si své původní licence; kresby jsou CC0. Předení ve hře Kočka je napodobené podle dvou nahrávek z Wikimedia Commons a tabulky, ze kterých vzniká, jsou pod licencí [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); autoři jsou uvedení v nastavení hry.

@@ -14,13 +14,14 @@
 // under 300 / 1000 / 2000 / 4000 Hz and above). For the kneading purr swell: how deep its loudness swells every 0.7 s against the
 // same purr without the pulse (0…1).
 // The pad is also held against one beat of the thump: her steps in the dark must be heard on a phone. The tit's two notes
-// show in cent. Problems (CLIP, SILENT, a computed effect louder than the clink, a pad a phone hardly plays, a kneading
-// purr without its swell) are listed at the end.
+// show in cent. Every kind of purr (I.sound.PURRS) is measured at the intensity 0.6: its am is the pulses a second (20–30).
+// Real cats, measured the same way: SPEC §12a. Problems (CLIP, SILENT, a computed effect louder than the clink, a pad a phone hardly plays, a kneading
+// purr without its swell, a purr with a wrong pulse) are listed at the end.
 async (page) => {
   const BASE = (/^http:\/\/(localhost|127\.0\.0\.1):\d+\//.exec(page.url()) || ['http://localhost:8765/'])[0];
   await page.goto(BASE + 'tools/kocka-dev/feel.html');
   const rows = await page.evaluate(async () => {
-    const S = KockaInput().sound, RATE = 22050;
+    const I = KockaInput(), S = I.sound, RATE = 22050;
     function fft(re, im) {
       const n = re.length;
       for (let i = 1, j = 0; i < n; i++) {
@@ -129,6 +130,7 @@ async (page) => {
     for (const kind of S.KINDS) {
       if (kind === 'purr') continue;
       for (const voice of ['koxa', 'other']) {
+        if (voice === 'other' && I.CALL[kind] && !I.VARIANT[kind]) continue;   // the neighbour cats have the nine older calls
         try { const r = await S.render(kind, RATE, { voice }); out.push(measure(`${kind}/${voice}`, r.data)); } catch (e) { out.push({ name: `${kind}/${voice}`, error: e.message }); }
       }
     }
@@ -137,8 +139,11 @@ async (page) => {
         try { const r = await S.render('purr', RATE, { voice, intensity }); out.push(measure(`purr ${intensity}/${voice}`, r.data)); } catch (e) { out.push({ name: `purr/${voice}`, error: e.message }); }
       }
     }
+    for (const purr of S.PURRS) {
+      try { const r = await S.render('purr', RATE, { purr, intensity: 0.6 }); out.push(Object.assign(measure(`purr ${purr}`, r.data), { purr })); } catch (e) { out.push({ name: `purr ${purr}`, error: e.message }); }
+    }
     {
-      const o = { intensity: 0.7, raw: true }, steady = await S.render('purr', RATE, o), r = await S.render('purr', RATE, Object.assign({ pulse: 0.7 }, o));
+      const o = { intensity: 0.7, raw: true, purr: 'happy' }, steady = await S.render('purr', RATE, o), r = await S.render('purr', RATE, Object.assign({ pulse: 0.7 }, o));
       out.push(Object.assign(measure('purr kneading', r.data), { swell: swell(r.data, steady.data, 0.7) }));
     }
     const FX = S.FX.map(k => [k, k, {}]).concat([['thump', 'thump far', { far: 1, n: 8 }], ['thump', 'thump one beat', { n: 1 }], ['pad', 'pad near', { near: 1 }], ['tit', 'tit far', { far: 0.7 }]]);
@@ -158,6 +163,7 @@ async (page) => {
     if (r.rms < (r.env ? 0.0015 : 0.005)) problems.push(`${r.name}: SILENT rms ${r.rms}`);
     if (r.env && !NODES.includes(r.name) && r.peak >= clink.peak) problems.push(`${r.name}: LOUD peak ${r.peak}, the clink ${clink.peak}`);
     if (r.name === 'pad' && !(r.phone > named('thump one beat').phone - 6)) problems.push(`${r.name}: hardly heard on a phone, ${r.phone} dB`);
+    if (r.purr && !(r.am[0] >= 19 && r.am[0] <= 31)) problems.push(`${r.name}: ${r.am[0]} pulses a second`);
     if (r.name === 'purr kneading' && r.swell < 0.2) problems.push(`${r.name}: no swell (${r.swell})`);
     const more = r.env ? `  phone ${r.phone} dB  env ${r.env}  bands ${r.bands.join('/')}` : r.swell != null ? `  swell ${r.swell}` : '';
     return `${r.name.padEnd(18)} dur ${r.dur.toFixed(2)}  peak ${r.peak.toFixed(2)}  rms ${r.rms.toFixed(3)}  f0 ${r.f0.join('/')}  am ${r.am[0]}Hz ${r.am[1]}  cent ${r.cent.join(' ')}${more}`;

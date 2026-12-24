@@ -2,7 +2,8 @@
 'use strict';
 // node tools/kocka-input-test.js [--file X]: Kočka's Input block in Node: how a long press starts and ends (fake pointer
 // events and timers), the pull that closes the player's eyes (lidZone) and that it changes no other gesture, the computed effects of I.sound.fx (length, peak, spectrum, the same from the same seed), the
-// offline render, stopping them, and the swell of the kneading purr. By default tools/kocka-dev/src/input.js; an .html
+// offline render, stopping them, Koxa's calls (every kind finite, not clipped, at her pitch, distinct from the others),
+// her purrs (pulses, breaths, no clicks, a kind melting into another) and the swell of the kneading purr. By default tools/kocka-dev/src/input.js; an .html
 // is searched for its "Input" block.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const fileArg = process.argv.indexOf('--file');
@@ -53,10 +54,11 @@ let live = null;                                              // the page's Audi
 const doc = { hidden: false, addEventListener() {} };
 const nav = { userActivation: { hasBeenActive: true }, vibrate: p => { nav.last = p; return true; } };
 const box = { document: doc, navigator: nav, performance: { now: () => 0 }, console, Math,
-  setTimeout: f => { timers.set(++timerId, f); return timerId; }, clearTimeout: id => { timers.delete(id); }, setInterval: () => 0, clearInterval() {},
+  setTimeout: (f, ms, ...args) => { timers.set(++timerId, () => f(...args)); return timerId; }, clearTimeout: id => { timers.delete(id); }, setInterval: () => 0, clearInterval() {},
   window: { AudioContext: class extends FakeCtx { constructor() { super(); live = this; } }, OfflineAudioContext: FakeOffline } };
 vm.createContext(box);
-vm.runInContext(src + '\n;globalThis.KockaInput = KockaInput;', box);
+// Math as a parameter: looking up a global of the vm context for every sample is slow
+vm.runInContext('globalThis.KockaInput = (function (Math) {' + src + '\nreturn KockaInput;\n})(Math);', box);
 const I = box.KockaInput();
 
 /* ---------- Gestures ---------- */
@@ -313,8 +315,116 @@ for (const [name, o, secs, lo, hi] of FX) {
   ok(I.synthFx('nope') === null && I.synthFx('constructor') === null && I.synthFx('clink') === null, 'synthFx: an unknown name gives null');
 }
 
+/* ---------- Koxa's calls ---------- */
+const CALLS = Object.keys(I.CALL);
+// F0 (Hz) round sample c: the shortest strong peak of the autocorrelation; 0 = unvoiced
+function pitch(x, c) {
+  const W = Math.round(0.03 * R), s = Math.max(0, Math.round(c - W / 2)), lo = Math.floor(R / 1400), hi = Math.ceil(R / 250), ac = [];
+  for (let l = lo; l <= hi; l++) { let a = 0, p = 0, q = 0; for (let i = 0; i < W; i++) { const u = x[s + i] || 0, v = x[s + i + l] || 0; a += u * v; p += u * u; q += v * v; } ac.push(a / Math.sqrt(p * q + 1e-12)); }
+  const top = Math.max(...ac); if (top < 0.5) return 0;
+  for (let i = 1; i < ac.length - 1; i++) if (ac[i] >= 0.88 * top && ac[i] >= ac[i - 1] && ac[i] >= ac[i + 1]) return R / (lo + i);
+  return 0;
+}
+// what tells the kinds apart: length, the pitch line, the brightness and the loudness over time, holes, the rolled r
+function traits(x, d) {
+  const n = 12, env = [], hz = [], f = [];
+  for (let i = 0; i < n; i++) { const a = Math.round(i / n * d * R), b = Math.round((i + 1) / n * d * R); let s = 0; for (let j = a; j < b; j++) s += x[j] * x[j]; env.push(Math.sqrt(s / (b - a))); hz.push(meanHz(x, a, b)); f.push(pitch(x, (a + b) / 2)); }
+  const top = Math.max(...env), v = f.filter(Boolean), st = q => 12 * Math.log2((q || 600) / 600), third = (l, i) => l.slice(i * 4, i * 4 + 4).reduce((p, q) => p + q, 0) / 4;
+  const fine = []; for (let i = 0; i + 110 < d * R; i += 110) { let s = 0; for (let j = 0; j < 110; j++) s += x[i + j] * x[i + j]; fine.push(20 * Math.log10(Math.sqrt(s / 110) / top + 1e-3)); }
+  let flutter = 0; for (let i = 1; i < fine.length; i++) flutter += Math.abs(fine[i] - fine[i - 1]);
+  return [3 * Math.log2(d), st(v[0]), st(v[v.length >> 1]), st(v[v.length - 1]), ...[0, 1, 2].map(i => 4 * Math.log2(third(hz, i) / 1500)), ...[0, 1, 2].map(i => 5 * third(env, i) / top),
+    flutter / fine.length * 1.5, 10 * fine.filter((q, i) => q < -26 && i > fine.length * 0.12 && i < fine.length * 0.8).length / fine.length, v.length / n * 6];
+}
+{
+  ok(CALLS.length === 17 && !['mek', 'broken', 'silent'].some(k => I.sound.KINDS.includes(k)) && CALLS.every(k => I.sound.KINDS.includes(k)), `${CALLS.length} calls, all of them kinds of say(); none of the three the user found weird`);
+  const all = {}, N = 8;
+  for (const k of CALLS) {
+    all[k] = [];
+    const made = new Set();
+    for (let s = 1; s <= N; s++) {
+      const q = seeded(s * 31), p = I.callParams(k, q), x = I.synthCall(p, R, q), pk = peakOf(x), secs = x.length / R;
+      ok(x.every(Number.isFinite), `${k} ${s}: finite`); ok(pk > 0.1 && pk < 0.95, `${k} ${s}: peak ${pk.toFixed(2)}`);
+      ok(secs > 0.12 && secs < 2.6, `${k} ${s}: ${secs.toFixed(2)} s`);
+      ok(Math.abs(x[0]) < 0.004 && Math.abs(x[x.length - 1]) < 0.004, `${k} ${s}: starts and ends in silence`);
+      const hz = Array.from({ length: 9 }, (_, i) => pitch(x, (i + 1) / 10 * p.d * R)).filter(Boolean);
+      ok(hz.every(f => f > 340 && f < 1100), `${k} ${s}: F0 ${hz.map(Math.round)}`);
+      ok(hz.length >= 4, `${k} ${s}: ${hz.length} of 9 voiced`);
+      made.add(`${p.f0.toFixed(1)} ${p.d.toFixed(3)}`); all[k].push(traits(x, p.d));
+    }
+    eq(made.size, N, `${k}: every call differs`);
+    ok(String(I.synthCall(I.callParams(k, seeded(4)), R, seeded(4))) === String(I.synthCall(I.callParams(k, seeded(4)), R, seeded(4))), `${k}: the same from the same seed`);
+  }
+  // the distance between any two kinds against the spread within them, each trait in units of its usual spread
+  const D = all.meow[0].length, mid = {}; for (const k of CALLS) mid[k] = Array.from({ length: D }, (_, i) => all[k].reduce((p, t) => p + t[i], 0) / N);
+  const unit = Array.from({ length: D }, (_, i) => Math.sqrt(CALLS.reduce((p, k) => p + all[k].reduce((a, t) => a + (t[i] - mid[k][i]) ** 2, 0), 0) / (CALLS.length * N)) + 0.1);
+  const far = (a, b) => Math.sqrt(a.reduce((p, v, i) => p + ((v - b[i]) / unit[i]) ** 2, 0) / D), spread = k => all[k].reduce((p, t) => p + far(t, mid[k]), 0) / N;
+  for (const k of CALLS) for (const z of CALLS) if (k < z) ok(far(mid[k], mid[z]) > Math.max(spread(k), spread(z)), `${k} and ${z} are distinct: ${far(mid[k], mid[z]).toFixed(2)}, spread ${spread(k).toFixed(2)} and ${spread(z).toFixed(2)}`);
+  // a weak fundamental, as in a real cat: far under the strongest harmonic
+  const p = I.callParams('meow', seeded(2)), x = I.synthCall(p, R, seeded(2)), i0 = Math.round(0.45 * p.d * R), f0 = pitch(x, i0 + 330);
+  const level = f => { let a = 0, b = 0; for (let i = 0; i < 660; i++) { const w = (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 660)) * x[i0 + i]; a += w * Math.cos(2 * Math.PI * f * i / R); b += w * Math.sin(2 * Math.PI * f * i / R); } return 20 * Math.log10(Math.hypot(a, b)); };
+  ok(level(f0) < Math.max(...[2, 3, 4, 5].map(k => level(k * f0))) - 10, 'the fundamental is weak');
+  for (const rate of [8000, 11025, 24000, 48000]) for (const k of ['meow', 'chirrup', 'mm']) ok(I.synthCall(I.callParams(k, seeded(2)), rate, seeded(2)).every(Number.isFinite), `${k} at ${rate} Hz: finite`);
+  eq(I.callParams('constructor', seeded(1)).kind, 'meow', 'an unknown kind is a meow');
+  for (const mood of Object.keys(I.KOXA_MOODS).concat('nonsense')) {
+    let last = null, same = 0; const seen = new Set();
+    for (let i = 0; i < 60; i++) { const k = I.sound.meow(mood); fire(); if (k === last) same++; last = k; seen.add(k); }
+    eq(same, 0, `meow('${mood}'): never the same twice in a row`); ok(seen.size >= 4 && [...seen].every(k => CALLS.includes(k)), `meow('${mood}'): ${seen.size} kinds`);
+  }
+  // one memory of the last call, whoever asked for it
+  for (let i = 0, same = 0; i <= 60; i++) { if (i === 60) { eq(same, 0, 'meow() never repeats what say() said last'); break; } I.sound.say('grumble'); I.sound.say('nom'); eq(I.sound.lastCall(), 'grumble', 'a crunch is not a call'); if (I.sound.meow('grumpy') === 'grumble') same++; fire(); }
+  I.sound.say('mm', { gain: 0.4 }); eq(live.made.filter(n => n.type === 'buf').pop().to[0].gain.value, 0.4, 'say() with a gain is quieter');
+  I.sound.say('mm'); eq(live.made.filter(n => n.type === 'buf').pop().to[0].gain.value, 1, 'and without it as loud as ever');
+  I.sound.setEnabled(false); ok(I.sound.say('greet') === null, 'sound off: no call'); I.sound.setEnabled(true);
+  doc.hidden = true; ok(I.sound.say('greet') === null, 'a hidden page: no call'); doc.hidden = false;
+}
+
+/* ---------- Koxa's purrs ---------- */
+{
+  const PR = 11025, KIND = Object.keys(I.PURR), got = {}; eq([...I.sound.PURRS], KIND, 'I.sound.PURRS'); eq(KIND, ['content', 'sleepy', 'happy'], 'only the approved recipes');
+  for (const k of KIND) for (const s of [11, 22]) {
+    const b = I.synthPurr(seeded(s), k), x = b.x, n = x.length, label = `purr ${k} ${s}`;
+    ok(x.every(Number.isFinite) && peakOf(x) <= 0.86 && peakOf(x) > 0.5, `${label}: finite, peak ${peakOf(x).toFixed(2)}`); ok(Math.abs(b.seconds - n / PR) < 1e-3 && b.seconds > 20 && b.seconds < 25, `${label}: a loop of ${b.seconds.toFixed(1)} s`);
+    ok(b.breaths.length >= 10 && b.breaths.every((q, i) => q.inn === (i % 2 === 1) && (!i || Math.abs(b.breaths[i - 1].t0 + b.breaths[i - 1].d - q.t0) < 1e-6)), `${label}: breath follows breath`);
+    // two judges of a loop: the quietest 20 ms against the whole, and the bend of the curve where the end meets the start
+    // (steps against the steps beside them) against the bends inside; each must also refuse a spoiled loop
+    const judge = x => {
+      const n = x.length, at = i => x[((i % n) + n) % n], bend = i => Math.abs(at(i + 1) - 3 * at(i) + 3 * at(i - 1) - at(i - 2)), all = [];
+      let low = 9, e0 = 0; for (let i = 0; i < n; i++) { e0 += x[i] * x[i]; if (i % 7 === 0) all.push(bend(i)); }
+      for (let i = 0; i < n; i += 110) { let e = 0; for (let j = i; j < i + 220; j++) e += at(j) * at(j); low = Math.min(low, Math.sqrt(e / 220) / Math.sqrt(e0 / n)); }
+      all.sort((a, b) => a - b); return { low, seam: Math.max(...[-1, 0, 1, 2].map(bend)) / all[Math.floor(all.length * 0.99)] };
+    };
+    const J = judge(x), holed = x.slice().fill(0, Math.round(n * 0.4), Math.round(n * 0.4) + 551); let worst = 0, cut = n;
+    for (let i = 100; i < 700; i++) { const v = Math.abs(x[n - 1 - i] - x[0]); if (v > worst) { worst = v; cut = n - i; } }
+    const hole = judge(holed), bad = judge(x.slice(0, cut));
+    ok(J.low > 0.04 && hole.low < 0.04, `${label}: no hole (${J.low.toFixed(3)}), 50 ms of nothing would be found (${hole.low.toFixed(3)})`);
+    ok(J.seam < 3 && bad.seam > 4, `${label}: the end meets the start (${J.seam.toFixed(1)}), a cut loop would be found (${bad.seam.toFixed(1)})`);
+    const at = i => x[((i % n) + n) % n], rms = (a, m) => { let e = 0; for (let i = a; i < a + m; i++) e += at(i) * at(i); return Math.sqrt(e / m); };
+    let step = 0; for (let i = 0; i < n; i += 330) { let m = 0; for (let j = i; j < i + 330; j++) m = Math.max(m, Math.abs(at(j) - at(j - 1))); step = Math.max(step, m / rms(i - 165, 660)); }
+    ok(step < 6, `${label}: no click inside: ${step.toFixed(1)}`);
+    // each pulse is nearly the one before: the best match of 0.1 s with the sound 33–43 ms later
+    const like = [], hz = [];
+    for (let i = 2000; i + 3000 < n; i += 9000) { let best = 0, l0 = 1; for (let l = 330; l < 480; l++) { let a = 0, p = 0, q = 0; for (let j = 0; j < 1100; j++) { const u = x[i + j], v = x[i + j + l]; a += u * v; p += u * u; q += v * v; } a /= Math.sqrt(p * q); if (a > best) { best = a; l0 = l; } } like.push(best); if (best > 0.5) hz.push(PR / l0); }
+    const mid = L => L.sort((a, b) => a - b)[L.length >> 1]; ok(mid(like) > 0.42, `${label}: a voice, not noise: ${mid(like).toFixed(2)}`);
+    const m = mid(hz); (got[k] = got[k] || []).push(m); ok(m > 23 && m < 30.5, `${label}: ${m.toFixed(1)} pulses a second`);
+  }
+  ok(Math.max(...got.sleepy) < Math.min(...got.content), 'the sleepy purr is slower');
+  ok(String(I.synthPurr(seeded(5)).x.subarray(0, 500)) === String(I.synthPurr(seeded(5), 'constructor').x.subarray(0, 500)), 'an unknown kind is the content one');
+}
+
 /* ---------- Playing, stopping, the kneading purr ---------- */
 (async () => {
+  for (const id of [...timers.keys()]) timers.delete(id);
+  // the warm-up computes the purr in idle time and she is to purr in the middle of it: one chain of pieces goes on, not two
+  {
+    const was = live, real = box.performance.now, S = box.KockaInput().sound; let clock = 0; box.performance.now = () => (clock += 2);
+    // one round: every timer that waits now, the oldest first; how many of them computed a piece of the purr (it reads the clock)
+    const round = () => { let n = 0; for (const id of [...timers.keys()]) { const f = timers.get(id), t = clock; timers.delete(id); if (f) f(); if (clock > t) n++; } return n; };
+    S.unlock(); let rounds = 0; while (!round() && rounds++ < 500); ok(rounds < 500, 'the warm-up came to the purr'); round();
+    S.purr(true, 0.6); let most = 0, k = 0; for (; k < 500 && S.purrKind() === ''; k++) most = Math.max(most, round());
+    ok(S.purrKind() === 'content' && most === 1, `one chain computes the purr: ${most} pieces a round`);
+    S.hush(); box.performance.now = real; live = was; timers.clear();
+  }
+  if (live) live.made.length = 0;
   for (const [name, o, secs] of FX) {
     const x = await I.sound.render(name, R, Object.assign({ raw: true }, o)), [a, b] = span(x.data), pk = peakOf(x.data);
     ok(x.rate === R && pk > (o.far ? 0.01 : 0.02) && pk < 1, `render('${name}'): peak ${pk.toFixed(3)}`);
@@ -331,6 +441,16 @@ for (const [name, o, secs, lo, hi] of FX) {
   I.sound.fx('scratch'); const s = playing().pop(); I.sound.setEnabled(false);
   ok(s.t1 > 0 && I.sound.fx('scratch') === null, 'sound off stops it too'); I.sound.setEnabled(true);
 
+  // nothing is ready: the page does not wait for the computation, she purrs a moment later
+  const loop0 = live.made.filter(n => n.loop).length; I.sound.purr(true, 0.6); ok(I.sound.purring() && I.sound.purrKind() === '' && live.made.filter(n => n.loop).length === loop0, 'no purr ready: not computed at once');
+  while (I.sound.purrKind() === '' && fire());
+  eq(I.sound.purrKind(), 'content', 'and then she purrs'); I.sound.purr(false);
+  // a call that sounds already: the purr starts lowered and comes up when the call is over
+  I.sound.say('long'); const callEnd = live.made.filter(n => n.type === 'buf').pop().buffer; I.sound.purr(true, 0.6);
+  { const d = live.made.filter(n => n.loop).pop().to[0].to[0].to[0].to[0].to[0].gain.log.slice(-3), secs = callEnd.length / callEnd.sampleRate; ok(d.length === 3 && d[0][0] === 'set' && d[0][1] < 0.5 && d[0][2] === 0 && d[1][1] < 0.5 && Math.abs(d[1][2] - secs) < 0.05 && d[2][1] === 1, 'a purr started into a call: ' + JSON.stringify(d)); }
+  live.currentTime = 30; I.sound.purr(false); I.sound.purr(true, 0.6); { const g = live.made.filter(n => n.loop).pop().to[0].to[0].to[0].to[0].to[0].gain, k = g.log.length; I.sound.purr(false); I.sound.purr(true, 0.6); eq(g.log.length, k, 'long after it: not lowered'); }
+  I.sound.purr(false); live.currentTime = 0;
+  I.sound.purr(true, 0.6, { kind: 'happy' }); I.sound.purr(false); while (fire()); ok(!I.sound.purring(), 'stopped meanwhile: she stays quiet');
   const oscs = () => live.made.filter(n => n.type === 'osc'), n0 = oscs().length;
   I.sound.purr(true, 0.6); eq(oscs().length, n0, 'a steady purr has no swell'); I.sound.purr(true, 0.8); eq(oscs().length, n0, 'nor after a change of intensity');
   I.sound.purr(true, 0.7, { pulse: 0.7 }); const lfo = oscs()[n0], depth = lfo && lfo.to[0];
@@ -339,7 +459,28 @@ for (const [name, o, secs, lo, hi] of FX) {
   I.sound.purr(true, 0.5); eq(depth.gain.value, 0, 'without the pulse it is steady again');
   I.sound.purr(false); ok(lfo.t1 > 0 && !I.sound.purring(), 'the swell stops with the purr');
   I.sound.purr(true, 0.7, { pulse: 0.7 }); ok(oscs().length === n0 + 2 && I.sound.purring(), 'a purr may start with a pulse');
-  I.sound.purr(false); I.sound.purr(true, 0.5, { pulse: 'x' }); eq(oscs().length, n0 + 2, 'a wrong pulse: steady'); I.sound.hush();
+  I.sound.purr(false);
+  // another kind while purring: the old one fades out, the new one in; without a kind it stays
+  I.sound.purr(true, 0.5, { kind: 'content' }); while (I.sound.purrKind() !== 'content' && fire());
+  const loops = () => live.made.filter(n => n.type === 'buf' && n.loop), before = loops().filter(n => n.t1 == null);
+  eq(before.length, 1, 'one purr, one loop'); I.sound.purr(true, 0.9); eq(I.sound.purrKind(), 'content', 'a new intensity keeps the kind');
+  I.sound.purr(true, 0.9, { kind: 'happy' }); while (I.sound.purrKind() !== 'happy' && fire());
+  eq(I.sound.purrKind(), 'happy', 'another kind');
+  for (const [t, kind] of [[50.3, 'content'], [52.1, 'happy'], [53.7, 'content'], [55.9, 'happy']]) {
+    live.currentTime = t; const jobs = timers.size, was = I.sound.purrBreath(); I.sound.purr(true, 0.9, { kind }); while (I.sound.purrKind() !== kind && fire());
+    const is = I.sound.purrBreath(); ok(is.inn === was.inn && Math.abs(is.u - was.u) < 1e-6 && I.sound.purrKind() === kind, `${kind} at ${t} s goes on in the same breath: ${JSON.stringify([was, is])}`);
+    eq(timers.size, jobs, 'nothing is computed anew for it');
+  }
+  live.currentTime = 0;
+  const now = loops().filter(n => n.t1 == null);
+  ok(now.length === 1 && before.every(n => n.t1 > 0.5) && now[0].buffer !== before[0].buffer, 'the two cross-fade');
+  const vol = now[0].to[0].to[0].gain, gone = before[0].to[0].to[0].gain; ok(vol.log[0][1] === 0 && vol.log[1][2] >= 0.5 && gone.value === 0, 'without a jump');
+  // past the limiter, and quieter while she speaks
+  const way = now[0].to[0].to[0].to[0].to[0], duck = way.to[0]; ok(way.frequency.value === 5000 && duck.to[0] === live.destination, 'its own way out, without images above 5 kHz');
+  duck.gain.log.length = 0; I.sound.say('mew'); ok(duck.gain.log.some(q => q[0] === 'ramp' && q[1] < 0.5) && duck.gain.log.at(-1)[1] === 1, 'a call lowers the purr for a moment');
+  I.sound.purr(true, 0.9, { kind: 'constructor' }); eq(I.sound.purrKind(), 'happy', 'an unknown kind changes nothing');
+  I.sound.purr(true, 0.9, { kind: 'sleepy' }); I.sound.purr(false); while (fire()); ok(!I.sound.purring() && loops().every(n => n.t1 > 0), 'stopped before the change: silence');
+  const nk = oscs().length; I.sound.purr(true, 0.5, { pulse: 'x' }); eq(oscs().length, nk, 'a wrong pulse: steady'); I.sound.hush();
 
   console.log(`Kočka input: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

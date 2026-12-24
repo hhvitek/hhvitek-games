@@ -217,7 +217,7 @@ const TESTS = {
     for (const [w, temp] of [['rain', 12], ['storm', 15], ['snow', 0], ['clear', -5]]) {
       const p = open(); p.frames(6000); p.K.go('garden', 1); p.K.state.G.her = 'garden'; for (const n of Object.keys(p.st().needs)) p.st().needs[n] = 95;
       p.K.E.sky = () => ({ w, temp, real: true }); const k = p.k(); k.act = null; k.idle = null; k.place = { p: { room: 'garden', pose: 'loaf', fx: 300, fy: 470, ax: 115 }, until: p.t + 1e8 }; p.K.settle(); k.petAt = -1e9;
-      let meows = 0; const say = p.K.I.sound.say; p.K.I.sound.say = (kind, ...a) => { if (kind === 'plaintive') meows++; return say.call(p.K.I.sound, kind, ...a); };
+      let meows = 0; const say = p.K.I.sound.say; p.K.I.sound.say = (kind, ...a) => { if (['plaintive', 'long'].includes(kind)) meows++; return say.call(p.K.I.sound, kind, ...a); };
       const x = k.bx; for (let i = 0; i < 3; i++) { p.point('down', 80, 540); p.frames(700); assert.equal(p.K.skitNow, '', w); assert(k.micro && k.micro.o.gaze, w + ': she looks'); p.frames(1500); p.point('up', 80, 540); p.frames(500); }
       assert(Math.abs(k.bx - x) < 2, w + ': she stays'); assert.equal(meows, 1, w + ': meows');
       const f = 106 * k.sc, cx = k.bx + f; p.point('down', cx - 40, 440); p.frames(600); assert.equal(p.K.skitNow, 'finger', w + ': right beside her'); p.frames(2500); assert(p.K.hold.touched); p.point('up', cx - 40, 440);
@@ -372,6 +372,63 @@ const TESTS = {
     const p = open({ at: T0 + 5 * HOUR }); p.frames(5000); p.calm(); p.st().bond = 200; p.K.forceKid('house', 'ribbon'); p.frames(6000);
     assert(p.K.kid.shown, 'she is here'); p.fire('#btnMore', 'click'); p.choose('Výcvik'); p.choose('Sedni'); p.frames(5000);
     assert(Math.abs(p.K.kid.at.x - 200) > 100 && p.K.kid.pose === 'stand', JSON.stringify(p.K.kid.at)); p.fire('window', 'popstate');
+  },
+  'a purr keeps its kind however she is stroked; only a calm one grows into the happy one, and not at once'() {
+    const heard = p => { const log = [], S = p.K.I.sound, f = S.purr; S.purr = (on, x, q) => { if (on) log.push([p.t, x, q && q.kind]); return f.call(S, on, x, q); }; return log; };
+    const p = open(); p.frames(5000); p.calm(); const log = heard(p); p.st().traits.spots = ['tailBase']; p.st().bond = 200;
+    let i = 1; for (const to = p.t + 20000; p.t < to; i++) { for (const n of Object.keys(p.st().needs)) p.st().needs[n] = 95; p.K.act('stroke', { region: i % 3 ? 'back' : 'tailBase', along: 'along', speed: 200 }); p.frames(300); }
+    const kinds = log.map(x => x[2]), flips = kinds.filter((k, j) => j && k !== kinds[j - 1]).length;
+    assert(log.length > 10 && new Set(log.map(x => x[1])).size > 1, 'she purrs, the intensity moves: ' + log.length); assert(kinds[0] === 'content' && flips === 1, flips + ' changes: ' + kinds.join(' '));
+    const at = kinds.indexOf('happy'); assert(at > 0 && log[at][0] - log[0][0] >= 3900 && log[at][0] - log[0][0] < 6000, 'happy after a while: ' + (log[at] && log[at][0] - log[0][0]));
+  },
+  'a purr ends with its moment: she is left in another room, cross, or off the lap'() {
+    const purring = p => p.K.I.sound.heard, listen = p => { const S = p.K.I.sound, f = S.purr; S.heard = false; S.purr = (on, ...a) => { S.heard = !!on; return f.call(S, on, ...a); }; };
+    const strokes = p => { for (const n of Object.keys(p.st().needs)) p.st().needs[n] = 95; p.K.act('stroke', { region: 'back', along: 'along', speed: 200 }); assert(purring(p) && p.k().purrUntil > p.t, 'she purrs'); };
+    const quiet = (p, what) => { assert(!purring(p) && p.k().purrUntil <= p.t && !p.k().opts.purring, what); };
+    let p = open(); listen(p); p.frames(5000); p.calm(); strokes(p); p.k().purrUntil = p.t + 9000; p.st().asleep = true; p.K.go('kitchen', 1); p.K.state.G.her = 'living'; p.frames(150); quiet(p, 'left alone');
+    p = open(); listen(p); p.frames(5000); p.calm(); strokes(p); p.k().earsUntil = p.t + 3000; p.frames(150); quiet(p, 'ears back');
+    for (const type of ['blowUp', 'woken', 'bite', 'scared']) {
+      p = open(); listen(p); p.frames(5000); p.calm(); strokes(p); const act = p.K.E.act; p.K.E.act = (st, ...q) => ({ ...act(st, ...q), events: [{ type }] }); p.K.act('opened'); p.K.E.act = act; quiet(p, type + ': at once');
+    }
+    p = onLap(); listen(p); strokes(p); p.k().purrUntil = p.t + 9000; p.K.act('lapOff'); p.frames(150); quiet(p, 'the player stood up');
+  },
+  'kneading on the lap: happy with the swell from its start, and a stroke neither ends nor shortens it'() {
+    const p = onLap(), log = [], S = p.K.I.sound, f = S.purr; S.purr = (on, x, q) => { log.push([p.t, on, q]); return f.call(S, on, x, q); };
+    for (const n of Object.keys(p.st().needs)) p.st().needs[n] = 95; p.K.act('stroke', { region: 'back', along: 'along', speed: 200 }); assert.equal(log[0][2].kind, 'content');
+    for (let i = 0; i < 80 && !p.K.lap.knead; i++) { for (const n of Object.keys(p.st().needs)) p.st().needs[n] = 95; if (i % 4 === 0) p.K.act('stroke', { region: 'back', along: 'along', speed: 200 }); p.frames(500); }
+    assert(p.K.lap.knead, 'she kneads'); const k = log.findIndex(x => x[2] && x[2].pulse); assert(log[k][2].kind === 'happy' && log[k - 1][2].kind === 'content', 'from its start');
+    const end = p.k().purrUntil; p.frames(1000); p.K.act('stroke', { region: 'back', along: 'along', speed: 200 }); const last = log.at(-1)[2];
+    assert(last.pulse > 0 && last.kind === 'happy' && p.k().purrUntil === end, 'a stroke: ' + JSON.stringify(last)); const n = log.length; p.frames(end - p.t - 200); assert(log.slice(n).every(x => x[1]), 'not over before its time');
+    p.frames(500, () => log.at(-1)[1]); assert(!log.at(-1)[1] && p.k().purrUntil <= p.t && log.at(-1)[0] - end < 160, 'sound and face end together');
+  },
+  'she falls asleep or wakes while she is stroked: the purr follows, once'() {
+    for (const first of [false, true]) {
+      const p = open(), log = [], S = p.K.I.sound, f = S.purr; p.frames(5000); p.calm(); S.purr = (on, x, q) => { if (on) log.push(q.kind); return f.call(S, on, x, q); };
+      const H = p.K.E.health; let asleep = first; p.K.E.health = (...a) => Object.assign({}, H(...a), { asleep });
+      const m = /let purrOff = 0, purrBuzz = 0[\s\S]*?\nfunction purr\(ms = 1800[\s\S]*?\n\}/.exec(require('fs').readFileSync(file || require('path').join(__dirname, '../games/kocka/index.html'), 'utf8')), W = { t: 1e5 };
+      const purr = new Function('E', 'G', 'K', 'I', 'perf', 'buzz', 'popFx', 'redraw', 'setTimeout', 'clearTimeout', m[0] + '\nreturn purr;')({ health: () => ({ asleep }) }, { st: {} }, { purrUntil: 0 }, { sound: { purr: (on, x, q) => log.push(q.kind) } }, () => W.t, () => {}, () => {}, () => {}, () => 0, () => {});
+      for (let i = 0; i < 40; i++) { if (i === 12) asleep = !asleep; purr(asleep ? 1200 : 2000, asleep ? 0.35 : 0.75); W.t += 300; }
+      assert.deepEqual(log.filter((k, i) => !i || k !== log[i - 1]), first ? ['sleepy', 'content'] : ['content', 'sleepy']); assert.equal(log.lastIndexOf(log[0]), 11, 'at once');
+    }
+  },
+  'the vibration of kneading only when she kneads'() {
+    for (const [o, want] of [["{ kind: 'happy' }", 'purr'], ['{ pulse: 0.7 }', 'knead'], ['null', 'purr']]) {
+      const html = require('fs').readFileSync(file || require('path').join(__dirname, '../games/kocka/index.html'), 'utf8'), m = /let purrOff = 0, purrBuzz = 0[\s\S]*?\nfunction purr\(ms = 1800[\s\S]*?\n\}/.exec(html), log = [];
+      new Function('E', 'G', 'K', 'I', 'perf', 'buzz', 'popFx', 'redraw', 'fxRnd', 'setTimeout', 'clearTimeout', m[0] + `\npurr(2200, 1, ${o});`)({ health: () => ({}) }, { st: {} }, { purrUntil: 0 }, { sound: { purr() {} } }, () => 1e5, k => log.push(k), () => {}, () => {}, () => 0.5, () => 0, () => {});
+      assert.deepEqual(log, [want], o);
+    }
+  },
+  'after a meal a quiet mm now and then, never always'() {
+    const p = open(); p.frames(5000); p.calm(); const said = [], S = p.K.I.sound, f = S.say; S.say = (k, q) => { said.push([k, q && q.gain]); return f.call(S, k, q); };
+    const N = 60, act = p.K.E.act; p.K.life(false);
+    for (let i = 0; i < N; i++) { p.calm(); p.K.state.G.view = p.K.state.G.her = 'kitchen'; p.K.settle(); p.K.E.act = (st, ...q) => ({ ...act(st, ...q), events: [{ type: 'ate' }] }); p.K.act('opened'); p.K.E.act = act; p.frames(50); }
+    const mm = said.filter(x => x[0] === 'mm'); assert(mm.length > N * 0.15 && mm.length < N * 0.55, `${mm.length} of ${N}`); assert(mm.every(x => x[1] > 0 && x[1] <= 0.5), 'quietly');
+  },
+  'an evening yawn is a yawn or the quiet sleepy call, nothing else'() {
+    const p = open({ at: new Date(2026, 5, 15, 20, 30).getTime() }); p.frames(5000); p.calm('loaf'); const S = p.K.I.sound, calls = [];
+    for (const k of ['say', 'meow']) { const f = S[k]; S[k] = (...a) => { calls.push([k, ...a]); return f.apply(S, a); }; }
+    let yawns = 0; for (let i = 0; i < 1200 && calls.length < 3; i++) { p.k().micro = null; p.frames(1000); if (i % 60 === 0) { for (const n of Object.keys(p.st().needs)) p.st().needs[n] = 95; } } yawns = p.sounds.filter(x => x === 'yawn').length;
+    assert(yawns >= 1, 'she yawns'); for (const c of calls.filter(c => c[0] === 'meow' || ['mm', 'mew', 'lap', 'sleepy'].includes(c[1]))) assert(c[0] === 'say' && c[1] === 'sleepy' && c[2].gain <= 0.3, JSON.stringify(c));
   },
   'the laser run never runs out of marks, and none is close to the last'() {
     const p = open(); p.frames(5000); p.calm(); p.K.startGame('laserRun'); const S = p.K.game; p.frames(1600);

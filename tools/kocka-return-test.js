@@ -197,7 +197,7 @@ function run(seed, gap, way) {
   const V = p.K.visitor;
   if (V && (V.leaving || !S1.visit || V.id !== S1.visit.id)) out.bad.push({ key: 'picture', text: 'a visitor who has left is still drawn', why: 'false' });
   if (p.K.state.K.place && p.K.state.K.place.p.visitWin && !S1.visit) out.bad.push({ key: 'picture', text: 'she watches a visitor who has left', why: 'false' });
-  const old = played.filter(x => !['trill', 'meow', 'demand', 'plaintive'].includes(x) && !(x === 'fx shake' && h1.wet));
+  const old = played.filter(x => !['trill', 'greet', 'meow', 'double', 'demand', 'beg', 'long', 'plaintive'].includes(x) && !(x === 'fx shake' && h1.wet));
   if (old.length) out.bad.push({ key: 'sound', text: old.join(), why: 'false' });
   if (screen && way !== 'screen') { p.frames(4000); p.el('#screenHelp').hidden = true; }
   p.el('#modal').hidden = true;   // the "Koťátka!" dialog may have been open when the page was left

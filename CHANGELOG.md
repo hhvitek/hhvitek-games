@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+- Kočka: Koxa má nový hlas a mnohem víc druhů mňoukání. Jinak zdraví, jinak žebrá u misky a jinak si povídá. Přede taky pokaždé podle toho, jak jí je.
+
 ## 1.0.42 – 2026-12-23
 
 - **Kočka je zase jen roztomilá.** Při zívání a při pohledu na ptáčka má Koxa malou, milou pusu. Žádné tesáky.
