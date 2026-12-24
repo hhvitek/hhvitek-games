@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+## 1.0.45 – 2026-12-24
+
 - **Kočka: Anička je jako živá.** Chodí za Koxou po celém domě, dřepne si k ní, nabídne jí ruku a pohladí ji. Někdy ji zvedne do náruče a sedne si s ní do křesla, a když Koxa nechce, nechá ji být.
 
 ## 1.0.44 – 2026-12-24
