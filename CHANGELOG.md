@@ -7,6 +7,8 @@ Verze má tvar `1.0.1`: poslední číslo roste s každým vydáním, prostředn
 
 ## Nevydáno
 
+- Kočka: zábava zase klesá o něco rychleji, stejně jako ve verzi 1.0.38. Hraní Koxu těší pořád stejně.
+
 ## 1.0.46 – 2026-12-24
 
 - **Přelévání:** po výhře se vedle tvých tahů ukáže i nejmenší počet tahů, na který hra šla vyřešit.

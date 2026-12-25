@@ -198,8 +198,8 @@ function KockaEngine() {
   // needs falling per hour; [day, night or asleep] (fun: [morning/day, evening, night or asleep]); tuned so that two visits
   // a day with basic care keep her calm or happy (tools/kocka-test.js "Balance"); food 3.5 / 1.75 (70 a day, 2026-11-17):
   // one bowl of granule (35) twice a day keeps her fed now that she eats only what is in the bowl; love at 1.2× of
-  // the former rate (user's decision 2026-12-21); fun at 0.4× (halved 2026-12-21, a fifth less again 2026-12-24)
-  const RATE = deep({ food: [3.5, 1.75], water: [3.5, 2], fun: [1, 1.4, 0.2], love: [2.4, 0.6], coat: 0.5, energy: [3, 8] });
+  // the former rate (user's decision 2026-12-21); fun at half (2026-12-21; a fifth less on 2026-12-24 felt as if it did not fall at all, taken back 2026-12-25)
+  const RATE = deep({ food: [3.5, 1.75], water: [3.5, 2], fun: [1.25, 1.75, 0.25], love: [2.4, 0.6], coat: 0.5, energy: [3, 8] });
   // the lap (SPEC §12d): leaving is a seeded hazard per minute, so the step length does not matter
   const LAP = deep({
     leave: 0.35,          // per minute when content: a session of about 3 min (median 2), with gentle stroking 0.6× (about 5 min)

@@ -86,7 +86,7 @@ Dev pages: `tools/kocka-dev/art.html` (pose and scene sheet), `tools/kocka-dev/f
 
 **Tuned after the engine review (these numbers win over the table above; source: `RATE` in src/engine.js):**
 food 3.5 / 1.75 per hour (70 a day, 2026-11-17: one bowl of granule twice a day feeds her, §6a; before 4 / 2), water
-3.5 / 2, fun 1 (evening 1.4, resting 0.2; user's decision 2026-12-24, 1.25 / 1.75 / 0.25 before), love 2.4 / 0.6 (user's decision 2026-12-21: 1.2× the former 2 / 0.5); food and water rise only while she eats or drinks (§6a);
+3.5 / 2, fun 1.25 (evening 1.75, resting 0.25; user's decision 2026-12-25: 1 / 1.4 / 0.2 of 1.0.44 felt as if it did not fall), love 2.4 / 0.6 (user's decision 2026-12-21: 1.2× the former 2 / 0.5); food and water rise only while she eats or drinks (§6a);
 she grooms herself up to coat 50 unless ill or outside; `wants` is one of food, water, litter, coat, love, fun
 (`litter` → "Kočičí záchod potřebuje uklidit", `coat` → "Učeš ji"); a satisfied want gives bond +1 at most once an
 hour per need. Weight: average food < 30 → −0.08/day; < 4.2 kg and food ≥ 45 → +0.05 up to 4.2; food > 70 → +0.03
